@@ -57,6 +57,8 @@ struct App {
     kb_breath: f64,
     kb_octave: i32,
     kb_on: bool,
+    /// Audio buffer in frames (48 kHz); the stream is reopened when it changes.
+    buffer: u32,
     fft: Arc<dyn rustfft::Fft<f32>>,
 }
 
@@ -481,6 +483,19 @@ impl eframe::App for App {
                 });
                 }
                 ui.separator();
+                ui.horizontal(|ui| {
+                    ui.label("Audio buffer");
+                    let before = self.buffer;
+                    egui::ComboBox::from_id_salt("buffer").selected_text(format!("{} frames ({:.1} ms)", self.buffer, self.buffer as f64 / 48.0)).show_ui(ui, |ui| {
+                        for b in [64u32, 128, 256, 512, 1024, 2048] { ui.selectable_value(&mut self.buffer, b, format!("{b} frames ({:.1} ms)", b as f64 / 48.0)); }
+                    }).response.on_hover_text("Smaller is quicker to respond but drops out if the computer cannot keep up (watch 'dropouts'). The sound restarts when you change it.");
+                    if self.buffer != before {
+                        match build_stream(&sh, &self.model, &self.params, &self.chain, self.bend_range, self.buffer) {
+                            Ok(st) => { self._stream = st; self.status = format!("audio buffer {} frames; {}", self.buffer, openhorn_rt::rtprio::promote("cpal_alsa_out", 20)) }
+                            Err(e) => { self.status = format!("buffer {} not accepted: {e}", self.buffer); self.buffer = before }
+                        }
+                    }
+                });
                 ui.label(&self.status);
                 ui.label(egui::RichText::new(format!("audio load {:>3} %   dropouts {}   engine resets {}", sh.load.swap(0, Ordering::Relaxed), sh.xruns.load(Ordering::Relaxed), sh.resets.load(Ordering::Relaxed))).small().color(egui::Color32::from_gray(140)));
 
@@ -488,15 +503,15 @@ impl eframe::App for App {
         });
 
         egui::TopBottomPanel::bottom("keys").show(ctx, |ui| {
-            // A keyboard to try the instrument without a controller. It does what a controller does: sets the fingered key
-            // and the breath. Mouse: press a key; the lower on the key, the harder the breath. Computer keys: A W S E D F T G Y H U J K
-            // are one octave from C, Z and X shift the octave; they blow at the breath set here.
+            // A keyboard to try the instrument without a controller. It does what a controller does: sets the fingered key,
+            // the breath and the lip. Keys (mouse): press a key; dragging up from where you pressed bites the reed, down relaxes
+            // it (the lip sensor), at the breath set by the slider. Computer keys: A W S E D F T G Y H U J K are one octave from C, Z and X shift the octave.
             let (lo, hi) = (48u32, 84u32);
             ui.horizontal(|ui| {
                 ui.label("Keyboard");
                 ui.spacing_mut().slider_width = 140.0;
-                ui.add(egui::Slider::new(&mut self.kb_breath, 10.0..=127.0).text("breath for computer keys").fixed_decimals(0)).on_hover_text("How hard the computer keys blow. With the mouse, press lower on a key for more breath.");
-                ui.label(egui::RichText::new(format!("mouse: press a key, lower = harder   keys: A W S E D F T G Y H U J K, Z/X octave ({:+})", self.kb_octave)).small().color(egui::Color32::from_gray(140)));
+                ui.add(egui::Slider::new(&mut self.kb_breath, 10.0..=127.0).text("breath for the keys").fixed_decimals(0)).on_hover_text("How hard the keys blow, by mouse or computer keyboard.");
+                ui.label(egui::RichText::new(format!("hold a key and drag up to bite the reed, down to relax   computer keys: A W S E D F T G Y H U J K, Z/X octave ({:+})", self.kb_octave)).small().color(egui::Color32::from_gray(140)));
             });
             let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 86.0), egui::Sense::click_and_drag());
             let p = ui.painter_at(rect);
@@ -505,12 +520,16 @@ impl eframe::App for App {
             let white_rect = |i: usize| egui::Rect::from_min_size(egui::pos2(rect.left() + i as f32 * ww, rect.top()), egui::vec2(ww - 1.0, rect.height()));
             let black_rect = |k: u32| { let i = whites.iter().position(|w| *w == k - 1).unwrap(); egui::Rect::from_min_size(egui::pos2(rect.left() + (i as f32 + 0.68) * ww, rect.top()), egui::vec2(ww * 0.64, rect.height() * 0.6)) };
             let mut want: Option<(u32, f64)> = None;               // key and breath asked for this frame
+            let mut lip: i32 = 0;                                  // lip sensor asked for this frame (pitch-bend units)
             if let Some(pos) = resp.interact_pointer_pos().filter(|_| resp.is_pointer_button_down_on()) {
                 let black = (lo..=hi).filter(|k| [1, 3, 6, 8, 10].contains(&(k % 12))).find(|k| black_rect(*k).contains(pos));
                 let key = black.or_else(|| whites.iter().enumerate().find(|(i, _)| white_rect(*i).contains(pos)).map(|(_, k)| *k));
                 if let Some(k) = key {
                     let r = if black.is_some() { black_rect(k) } else { white_rect(whites.iter().position(|w| *w == k).unwrap()) };
-                    want = Some((k, 30.0 + 97.0 * ((pos.y - r.top()) / r.height()).clamp(0.0, 1.0) as f64));
+                    want = Some((k, self.kb_breath));
+                    // the lip starts neutral wherever you press; dragging up from there bites the reed, down relaxes it
+                    let y0 = resp.interact_pointer_pos().and(ui.input(|inp| inp.pointer.press_origin())).map(|o| o.y).unwrap_or(pos.y);
+                    lip = (((y0 - pos.y) / (r.height() * 0.6)).clamp(-1.0, 1.0) * 8191.0) as i32;
                 }
             }
             if want.is_none() && !ctx.wants_keyboard_input() {
@@ -524,8 +543,8 @@ impl eframe::App for App {
                 });
             }
             match want {
-                Some((k, b)) => { sh.key.store(k, Ordering::Relaxed); sh.breath.store(b as u32, Ordering::Relaxed); self.kb_on = true }
-                None => if self.kb_on { sh.breath.store(0, Ordering::Relaxed); self.kb_on = false },
+                Some((k, b)) => { sh.key.store(k, Ordering::Relaxed); sh.breath.store(b as u32, Ordering::Relaxed); sh.bend.store(lip, Ordering::Relaxed); self.kb_on = true }
+                None => if self.kb_on { sh.breath.store(0, Ordering::Relaxed); sh.bend.store(0, Ordering::Relaxed); self.kb_on = false },
             }
             let held = if self.kb_on { Some(sh.key.load(Ordering::Relaxed)) } else { None };
             for (i, k) in whites.iter().enumerate() {
@@ -555,6 +574,55 @@ impl eframe::App for App {
         if chain_changed { *sh.new_chain.lock().unwrap() = Some(self.chain.clone()) }
         if params_changed { *sh.new_params.lock().unwrap() = Some(self.params.clone()) }
     }
+}
+
+/// Open the sound card with the given buffer (frames at 48 kHz) and start playing the model from the shared controls.
+fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainParams, bend_range: f64, buffer: u32) -> Result<cpal::Stream, String> {
+    let host = cpal::default_host();
+    let dev = host.default_output_device().ok_or("no output device")?;
+    let cfg = cpal::StreamConfig { channels: 2, sample_rate: cpal::SampleRate(48000), buffer_size: cpal::BufferSize::Fixed(buffer) };
+    let mut voice = Voice::new(model, 3.0, bend_range, chain.clone());
+    voice.set_params(params);
+    let s3 = sh.clone();
+    let mut local = vec![0f32; 0];
+    let stream = dev.build_output_stream(&cfg, move |data: &mut [f32], _| {
+        #[cfg(target_arch = "x86_64")]
+        #[allow(deprecated)]
+        unsafe { std::arch::x86_64::_mm_setcsr(std::arch::x86_64::_mm_getcsr() | 0x8040) }
+        let t0 = std::time::Instant::now();
+        if let Ok(mut g) = s3.new_chain.try_lock() { if let Some(p) = g.take() { voice.chain.set_params(p) } }
+        if let Ok(mut g) = s3.new_params.try_lock() { if let Some(p) = g.take() { voice.set_params(&p) } }
+        voice.bend_range = f64::from_bits(s3.bend_range.load(Ordering::Relaxed));
+        voice.size = s3.size.load(Ordering::Relaxed);
+        let volume = f64::from_bits(s3.volume.load(Ordering::Relaxed));
+        let key = s3.key.load(Ordering::Relaxed);
+        let note = if key == 255 { 255 } else { (key as i32 + s3.transpose.load(Ordering::Relaxed)).clamp(0, 127) as u32 };
+        s3.note.store(note, Ordering::Relaxed);
+        voice.set_note(if note == 255 { None } else { Some(note as u8) });
+        let b = s3.breath.load(Ordering::Relaxed) as f64 / 127.0;
+        let lip = s3.bend.load(Ordering::Relaxed) as f64 / 8192.0;
+        let mut pk = 0.0f64;
+        local.clear();
+        for fr in data.chunks_mut(2) {
+            let (l, r) = voice.sample_stereo(b, lip);
+            let (l, r) = ((l * volume).tanh(), (r * volume).tanh());
+            pk = pk.max(l.abs()).max(r.abs());
+            fr[0] = l as f32;
+            fr[1] = r as f32;
+            local.push((0.5 * (l + r)) as f32);
+        }
+        if let Ok(mut g) = s3.scope.try_lock() {
+            let (buf, pos) = &mut *g;
+            for v in &local { buf[*pos] = *v; *pos = (*pos + 1) % SCOPE }
+        }
+        let old = f64::from_bits(s3.peak.load(Ordering::Relaxed));
+        if pk > old { s3.peak.store(pk.to_bits(), Ordering::Relaxed) }
+        s3.resets.store(voice.resets(), Ordering::Relaxed);
+        let pct = (t0.elapsed().as_secs_f64() / (data.len() as f64 / 2.0 / 48000.0) * 100.0) as u32;
+        s3.load.fetch_max(pct, Ordering::Relaxed);
+    }, { let s4 = sh.clone(); move |e| { s4.xruns.fetch_add(1, Ordering::Relaxed); eprintln!("audio: {e}") } }, None).map_err(|e| e.to_string())?;
+    stream.play().map_err(|e| e.to_string())?;
+    Ok(stream)
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -601,54 +669,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    let host = cpal::default_host();
-    let dev = host.default_output_device().ok_or("no output device")?;
-    let cfg = cpal::StreamConfig { channels: 2, sample_rate: cpal::SampleRate(48000), buffer_size: cpal::BufferSize::Fixed(buffer) };
-    let mut voice = Voice::new(&model, 3.0, bend_range, chain0.clone());
-    let s3 = sh.clone();
-    let mut local = vec![0f32; 0];
-    let stream = dev.build_output_stream(&cfg, move |data: &mut [f32], _| {
-        #[cfg(target_arch = "x86_64")]
-        #[allow(deprecated)]
-        unsafe { std::arch::x86_64::_mm_setcsr(std::arch::x86_64::_mm_getcsr() | 0x8040) }
-        let t0 = std::time::Instant::now();
-        if let Ok(mut g) = s3.new_chain.try_lock() { if let Some(p) = g.take() { voice.chain.set_params(p) } }
-        if let Ok(mut g) = s3.new_params.try_lock() { if let Some(p) = g.take() { voice.set_params(&p) } }
-        voice.bend_range = f64::from_bits(s3.bend_range.load(Ordering::Relaxed));
-        voice.size = s3.size.load(Ordering::Relaxed);
-        let volume = f64::from_bits(s3.volume.load(Ordering::Relaxed));
-        let key = s3.key.load(Ordering::Relaxed);
-        let note = if key == 255 { 255 } else { (key as i32 + s3.transpose.load(Ordering::Relaxed)).clamp(0, 127) as u32 };
-        s3.note.store(note, Ordering::Relaxed);
-        voice.set_note(if note == 255 { None } else { Some(note as u8) });
-        let b = s3.breath.load(Ordering::Relaxed) as f64 / 127.0;
-        let lip = s3.bend.load(Ordering::Relaxed) as f64 / 8192.0;
-        let mut pk = 0.0f64;
-        local.clear();
-        for fr in data.chunks_mut(2) {
-            let (l, r) = voice.sample_stereo(b, lip);
-            let (l, r) = ((l * volume).tanh(), (r * volume).tanh());
-            pk = pk.max(l.abs()).max(r.abs());
-            fr[0] = l as f32;
-            fr[1] = r as f32;
-            local.push((0.5 * (l + r)) as f32);
-        }
-        if let Ok(mut g) = s3.scope.try_lock() {
-            let (buf, pos) = &mut *g;
-            for v in &local { buf[*pos] = *v; *pos = (*pos + 1) % SCOPE }
-        }
-        let old = f64::from_bits(s3.peak.load(Ordering::Relaxed));
-        if pk > old { s3.peak.store(pk.to_bits(), Ordering::Relaxed) }
-        s3.resets.store(voice.resets(), Ordering::Relaxed);
-        let pct = (t0.elapsed().as_secs_f64() / (data.len() as f64 / 2.0 / 48000.0) * 100.0) as u32;
-        s3.load.fetch_max(pct, Ordering::Relaxed);
-    }, { let s4 = sh.clone(); move |e| { s4.xruns.fetch_add(1, Ordering::Relaxed); eprintln!("audio: {e}") } }, None)?;
-    stream.play()?;
+    let stream = build_stream(&sh, &model, &model.params, &chain0, bend_range, buffer)?;
     let rt_status = openhorn_rt::rtprio::promote("cpal_alsa_out", 20);
 
     let app = App {
         sh, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: 0, size: 0,
-        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: 0, model_path, model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false,
+        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: 0, model_path, model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };
     let opts = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([1250.0, 860.0]).with_title("OpenHorn").with_app_id("openhorn")

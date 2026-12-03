@@ -1,0 +1,20 @@
+# Measured alto saxophone bore
+
+The bore profiles in `postma_bore/` and the tone-hole diameters in `postma_alto_holes.json` are measurements by
+**M. Postma**, published on his site, http://sax.mpostma.nl/ (pages "Boringprofiel" and "Gaten", read December 2026).
+His site states that its texts are free to use with credit to the source. Thank you.
+
+- `postma_bore/*.txt`: internal diameter (mm) against distance from the neck entrance (cm) for three modern altos,
+  digitised by us from his published graph. Reading error about 0.15 mm on top of his stated 0.1 mm.
+- `postma_alto_holes.json`: his table of tone-hole diameters and hole/bore area ratios.
+
+What is ours, and therefore our error if it is wrong:
+- the digitisation (`realbore.py` reads it: a 1 cm median of the trace, never narrowing toward the bell);
+- the last 1.5 cm of bell to the rim, taken from A. Lefebvre's thesis (McGill 2010): a tangent arc of radius 17.77 mm
+  whose centre is 58 mm from the axis, with wavefronts treated as spherical caps;
+- the bow as a bend of 54 mm centre-line radius between 64 and 81 cm (less inertia, same volume);
+- tone-hole positions and sizes, which our tuner chooses (`mkreal.py`); hole positions are not published;
+- chimney heights (8 mm acoustic length open, 4 mm closed) and the octave vents, which are guesses.
+
+`alto_geom_v16.json` is the resulting horn; `rt/alto_v16.json` is the playable model built on it. The models are not
+copies of any maker's instrument and are not named after one.

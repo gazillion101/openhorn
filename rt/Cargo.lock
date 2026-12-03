@@ -2591,6 +2591,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "openhorn-rt"
+version = "0.1.0"
+dependencies = [
+ "cpal",
+ "eframe",
+ "egui_plot",
+ "midir",
+ "proptest",
+ "rustfft",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "orbclient"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4427,20 +4441,6 @@ name = "writeable"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
-
-[[package]]
-name = "openhorn-rt"
-version = "0.1.0"
-dependencies = [
- "cpal",
- "eframe",
- "egui_plot",
- "midir",
- "proptest",
- "rustfft",
- "serde",
- "serde_json",
-]
 
 [[package]]
 name = "x11-dl"
