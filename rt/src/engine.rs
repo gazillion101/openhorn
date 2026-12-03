@@ -133,21 +133,46 @@ pub struct Model {
     /// Fixed output low-pass (Hz), from the fit: the bell beams its highs and the listener is off its axis. 0 = off.
     #[serde(default)]
     pub out_lp_hz: f64,
-    /// Bore: radius at the mouthpiece end (m), cone tangent, tone-hole chimney height incl. the pad's end correction (m).
-    /// Default: the v1-v10 bore (alto.py BORE).
+    /// Bore. Default: the v1-v10 cone (alto.py BORE).
     #[serde(default = "bore0")]
-    pub bore: [f64; 3],
+    pub bore: Bore,
     pub params: Params,
 }
 
-fn bore0() -> [f64; 3] {
-    [R0, TAN, T_HOLE]
+/// Shape of the air column (alto.py `bore_arrays`, `mouthpiece`).
+#[derive(Deserialize, Clone)]
+#[serde(untagged)]
+pub enum Bore {
+    /// A straight cone: radius at the mouthpiece end (m), tangent, tone-hole chimney height incl. the pad's end correction (m).
+    Cone([f64; 3]),
+    /// Any tube: radius at the n_cells + 1 nodes and at the n_cells cell centres (m); the mouthpiece as the length (m)
+    /// and volume (m^3) of the cone tip it stands for; chimney height (m).
+    Profile { rp: Vec<f64>, rh: Vec<f64>, x0: f64, vmp: f64, t_hole: f64 },
+}
+
+fn bore0() -> Bore {
+    Bore::Cone([R0, TAN, T_HOLE])
 }
 
 impl Model {
     pub fn load(path: &str) -> Result<Model, String> {
         let s = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
-        serde_json::from_str(&s).map_err(|e| format!("{path}: {e}"))
+        let m: Model = serde_json::from_str(&s).map_err(|e| format!("{path}: {e}"))?;
+        if !m.valid() {
+            return Err(format!("{path}: not a valid horn (spec/HornFile.agda: 15 tone holes from the bell upward, holes and vents inside the bore, radius tables of n_cells + 1 and n_cells entries)"));
+        }
+        Ok(m)
+    }
+
+    /// The horn-file rule of spec/HornFile.agda.
+    pub fn valid(&self) -> bool {
+        let (rp, rh) = match &self.bore {
+            Bore::Cone(_) => (0, 0),
+            Bore::Profile { rp, rh, .. } => (rp.len(), rh.len()),
+        };
+        let holes: Vec<usize> = self.holes.iter().map(|h| h.node).collect();
+        let vents: Vec<usize> = self.vents.iter().map(|v| v.node).collect();
+        crate::control::horn_valid(self.n_cells, rp, rh, &holes, &vents)
     }
 }
 
@@ -213,18 +238,27 @@ pub struct Engine {
 impl Engine {
     pub fn new(m: &Model, pad_time: f64) -> Engine {
         let n = m.n_cells;
-        let [r0, tan, t_hole] = m.bore;
-        let rp: Vec<f64> = (0..=n).map(|i| r0 + tan * i as f64 * DX).collect();
-        let rh: Vec<f64> = (0..n).map(|i| r0 + tan * (i as f64 + 0.5) * DX).collect();
+        let (rp, rh, x0, vmp, t_hole): (Vec<f64>, Vec<f64>, f64, f64, f64) = match &m.bore {
+            Bore::Cone([r0, tan, th]) => (
+                (0..=n).map(|i| r0 + tan * i as f64 * DX).collect(),
+                (0..n).map(|i| r0 + tan * (i as f64 + 0.5) * DX).collect(),
+                r0 / tan,
+                PI * r0 * r0 * (r0 / tan) / 3.0,
+                *th,
+            ),
+            Bore::Profile { rp, rh, x0, vmp, t_hole } => {
+                assert!(rp.len() == n + 1 && rh.len() == n, "bore profile: need n_cells + 1 node radii and n_cells cell radii (Model::valid)");
+                (rp.clone(), rh.clone(), *x0, *vmp, *t_hole)
+            }
+        };
         let sp: Vec<f64> = rp.iter().map(|r| PI * r * r).collect();
         let sh: Vec<f64> = rh.iter().map(|r| PI * r * r).collect();
-        let vmp = PI * r0 * r0 * (r0 / tan) / 3.0;
         let mut cap_base: Vec<f64> = sp.iter().map(|s| s * DX).collect();
         cap_base[0] = vmp + sp[0] * DX / 2.0;
         let (mut a_kp, mut a_dtl, mut a_r) = (Vec::new(), Vec::new(), Vec::new());
         for k in 1..=m.apex {
             let av = vmp * 6.0 / (PI * PI * (k * k) as f64);
-            let wn = k as f64 * PI * C / (r0 / tan);
+            let wn = k as f64 * PI * C / x0;
             let al = RHO * C * C / (wn * wn * av);
             a_kp.push(av);
             a_dtl.push(al);

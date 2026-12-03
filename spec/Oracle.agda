@@ -1,7 +1,7 @@
 {-# OPTIONS --safe #-}
 -- Wire adapter only: one request line in, one JSON line out.
 --   "ops"                       → {"ops":["checksum",...]}
---   "<op> <int> <int> ..."      → {"v":N} | {"bytes":[...]} | {"data":[...]|null}
+--   "<op> <int> <int> ..."      → {"v":N} | {"v":true|false} | {"bytes":[...]} | {"data":[...]|null}
 --   anything that does not read → {"error":"Bad"}
 module Oracle where
 
@@ -22,13 +22,14 @@ import Data.Nat.Show as NS
 
 open import VlSysex
 open import WxControl
+import HornFile
 
 ------------------------------------------------------------------------
 -- Vocabulary
 
 data Op : Set where
   checksumOp requestOp paramOp bulkOp dumpOp s7decOp s7encOp clampOp : Op
-  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp : Op
+  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp : Op
 
 opText : Op → String
 opText checksumOp = "checksum"
@@ -44,6 +45,7 @@ opText wxHolesOp    = "wx.holes"
 opText wxVentOp     = "wx.vent"
 opText wxMidiOp     = "wx.midi"
 opText wxFingeredOp = "wx.fingered"
+opText wxHornOp     = "wx.horn"
 
 opP : String → Maybe Op
 opP "checksum" = just checksumOp
@@ -59,11 +61,12 @@ opP "wx.holes"    = just wxHolesOp
 opP "wx.vent"     = just wxVentOp
 opP "wx.midi"     = just wxMidiOp
 opP "wx.fingered" = just wxFingeredOp
+opP "wx.horn"     = just wxHornOp
 opP _          = nothing
 
 allOps : List Op
 allOps = checksumOp ∷ requestOp ∷ paramOp ∷ bulkOp ∷ dumpOp ∷ s7decOp ∷ s7encOp ∷ clampOp
-       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ []
+       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ []
 
 allOps-complete : ∀ o → o ∈ allOps
 allOps-complete checksumOp = here refl
@@ -79,6 +82,7 @@ allOps-complete wxHolesOp    = there (there (there (there (there (there (there (
 allOps-complete wxMidiOp     = there (there (there (there (there (there (there (there (there (there (here refl))))))))))
 allOps-complete wxFingeredOp = there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))
 allOps-complete wxVentOp     = there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))
+allOps-complete wxHornOp     = there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))
 
 opP-opText : ∀ o → opP (opText o) ≡ just o
 opP-opText checksumOp = refl
@@ -94,6 +98,7 @@ opP-opText wxHolesOp    = refl
 opP-opText wxVentOp     = refl
 opP-opText wxMidiOp     = refl
 opP-opText wxFingeredOp = refl
+opP-opText wxHornOp     = refl
 
 ------------------------------------------------------------------------
 -- Reading numbers
@@ -209,6 +214,12 @@ run wxFingeredOp ws with natsP ws
 ...   | just (just n) = vNat n
 ...   | just nothing  = "{\"v\":null}"
 ...   | nothing       = bad
+
+-- wx.horn CELLS NODE-RADII CELL-RADII HOLES h1 … hHOLES v1 … : is this horn file accepted?
+run wxHornOp ws with natsP ws
+... | just (cells ∷ rp ∷ rh ∷ nh ∷ rest) =
+        if HornFile.valid cells rp rh (List.take nh rest) (List.drop nh rest) then "{\"v\":true}" else "{\"v\":false}"
+... | _ = bad
 
 evaluate : String → String
 evaluate line with words line

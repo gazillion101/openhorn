@@ -1,7 +1,7 @@
-//! Control rules. The rules are spec/WxControl.agda; tests/spec.rs checks this file against the oracle.
+//! Control rules. The rules are spec/WxControl.agda and spec/HornFile.agda; tests/spec.rs checks this file against the oracle.
 
 /// Operations of the spec this module implements (vocabulary handshake).
-pub const OPS: [&str; 5] = ["wx.place", "wx.holes", "wx.vent", "wx.midi", "wx.fingered"];
+pub const OPS: [&str; 6] = ["wx.place", "wx.holes", "wx.vent", "wx.midi", "wx.fingered", "wx.horn"];
 
 pub const LOW_NOTE: u8 = 49;
 pub const FIRST_TOP: u8 = 64;
@@ -75,4 +75,17 @@ pub fn fingered(state: Option<u8>, ev: Event) -> Option<u8> {
         Event::NoteOn { key, .. } => Some(key),
         Event::NoteOff { .. } | Event::Breath(_) | Event::Bend(_) | Event::Ignored => state,
     }
+}
+
+/// Is this horn file accepted (spec/HornFile.agda `valid`)? Positions are cell numbers, 0 at the mouthpiece end.
+/// `node_radii` and `cell_radii` are the lengths of the bore's radius tables, both 0 for a cone.
+pub fn horn_valid(cells: usize, node_radii: usize, cell_radii: usize, holes: &[usize], vents: &[usize]) -> bool {
+    let in_bore = |p: &usize| 0 < *p && *p < cells;
+    let profile_ok = (node_radii == 0 && cell_radii == 0) || (node_radii == cells + 1 && cell_radii == cells);
+    cells > 1
+        && profile_ok
+        && holes.len() == (FIRST_TOP - LOW_NOTE) as usize
+        && holes.iter().all(in_bore)
+        && holes.windows(2).all(|w| w[1] < w[0])
+        && vents.iter().all(in_bore)
 }

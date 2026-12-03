@@ -89,6 +89,16 @@ proptest! {
     }
 
     #[test]
+    fn horn_matches(cells in 0usize..40, table in 0usize..3, off in 0usize..3, nh in 13usize..18, start in 0usize..45, gaps in proptest::collection::vec(0usize..4, 18), vents in proptest::collection::vec(0usize..45, 0..5)) {
+        // holes mostly descending from `start` (a gap of 0 repeats a place); tables: none, right, or off by `off`
+        let mut holes = Vec::new(); let mut p = start as i64;
+        for g in gaps.iter().take(nh) { holes.push(p.max(0) as usize); p -= *g as i64; }
+        let (rp, rh) = match table { 0 => (0, 0), 1 => (cells + 1, cells), _ => (cells + off, cells) };
+        let line = format!("wx.horn {cells} {rp} {rh} {} {} {}", holes.len(), holes.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "), vents.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "));
+        if let Some(v) = ask(line.trim_end()) { prop_assert_eq!(v["v"].as_bool().unwrap(), horn_valid(cells, rp, rh, &holes, &vents), "{}", line); }
+    }
+
+    #[test]
     fn fingered_matches(msgs in proptest::collection::vec((prop_oneof![Just(0x90u8), Just(0x80u8), Just(0xB0u8), Just(0xE0u8), 128u8..=255], 0u8..128, 0u8..128), 0..12)) {
         let line = msgs.iter().map(|(s, a, b)| format!("{s} {a} {b}")).collect::<Vec<_>>().join(" ");
         if let Some(v) = ask(format!("wx.fingered {line}").trim_end()) {

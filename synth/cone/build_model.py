@@ -15,7 +15,11 @@ if "out_lp_hz" in p: top["out_lp_hz"] = p.pop("out_lp_hz")
 for k in ("hole_nl", "out_gain"):
     if k in base: top[k] = base[k]
 if "hole_nl" in geom: top["hole_nl"] = geom["hole_nl"]
-if "bore" in geom: top["bore"] = geom["bore"]
+if isinstance(geom.get("bore"), dict):   # free profile: the radii the Python engine uses, written out so that the Rust engine has the same numbers
+    import alto as A
+    rp, rh = A.bore_arrays(geom["bore"], geom["N"]); x0, vmp, th = A.mouthpiece(geom["bore"])
+    top["bore"] = dict(rp=[float(v) for v in rp], rh=[float(v) for v in rh], x0=float(x0), vmp=float(vmp), t_hole=float(th))
+elif "bore" in geom: top["bore"] = geom["bore"]
 model = dict(note=f"geometry {sys.argv[1]}; fit {sys.argv[2]} ({fit.get('version', '')}, loss {fit['loss']:.2f})",
              n_cells=geom["N"], apex=geom.get("apex", 0), holes=[dict(node=n, radius=b) for n, b in geom["order"]],
              vents=base.get("vents", []), tune=[], params=p, **top)

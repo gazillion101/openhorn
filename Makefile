@@ -1,11 +1,12 @@
 # The Agda spec (spec/) compiles to the oracle that the conformance tests ask
 # Run inside the toolchain:
 #   env -u LD_LIBRARY_PATH nix develop --command make spec-check
-.PHONY: typecheck oracle spec-check clean
+.PHONY: typecheck oracle spec-check test clean
 
 AGDA ?= agda
 ORACLE := $(CURDIR)/build/Main
-SAFE_MODULES := VlSysex WxControl Oracle
+SAFE_MODULES := VlSysex WxControl HornFile Oracle
+PY := $(CURDIR)/synth/.venv/bin/python
 
 # Every rule module under --safe; Main.agda (the FFI IO boundary) cannot be.
 typecheck:
@@ -21,6 +22,11 @@ oracle: typecheck
 # missing oracle a failure rather than a skip.
 spec-check: oracle
 	cd rt && OPENHORN_ORACLE=$(CURDIR)/build/Main OPENHORN_REQUIRE_ORACLE=1 cargo test --release --test spec -q
+
+# Unit tests that need no oracle: the Python reference engine and fit helpers, the Rust engine and model files.
+test:
+	cd synth && $(PY) -m pytest -q tests/unit
+	cd rt && cargo test --release --test engine -q
 
 clean:
 	rm -rf build spec/_build

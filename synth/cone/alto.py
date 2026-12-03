@@ -29,7 +29,32 @@ def midi_f(m): return 440.0 * 2 ** ((m - 69) / 12)
 BORE = (R0, TAN, T_HOLE)                    # default bore: (radius at the mouthpiece end, cone tangent, chimney height)
 
 
-def radius(x, bore=BORE): return bore[0] + bore[1] * x
+# A bore is either the tuple above (a straight cone) or a dict: {"profile": [[x, r], ...] (metres from the mouthpiece end,
+# piecewise linear, continued with its last slope), "t_hole": chimney height, optional "x0", "vmp"}: any shape of tube.
+# x0 and vmp describe the mouthpiece: the length and volume of the cone tip it stands for (default: the tip of the first section).
+def radius(x, bore=BORE):
+    if isinstance(bore, dict):
+        P = np.asarray(bore["profile"], float); xs, rs = P[:, 0], P[:, 1]; x = np.asarray(x, float)
+        r = np.interp(x, xs, rs); sl = (rs[-1] - rs[-2]) / (xs[-1] - xs[-2])
+        return np.where(x > xs[-1], rs[-1] + sl * (x - xs[-1]), r)
+    return bore[0] + bore[1] * x
+
+
+def mouthpiece(bore):
+    """-> (x0, vmp, chimney height)"""
+    if isinstance(bore, dict):
+        P = bore["profile"]
+        if "x0" in bore: x0 = bore["x0"]
+        elif P[1][1] > P[0][1]: x0 = P[0][1] * (P[1][0] - P[0][0]) / (P[1][1] - P[0][1])
+        else: raise ValueError("the bore does not widen at the mouthpiece end: give the mouthpiece's x0 (and vmp)")
+        return x0, bore.get("vmp", np.pi * P[0][1] ** 2 * x0 / 3), bore["t_hole"]
+    x0 = bore[0] / bore[1]; return x0, np.pi * bore[0] ** 2 * x0 / 3, bore[2]
+
+
+def bore_arrays(bore, N):
+    """Radii at the N + 1 nodes and the N cell centres. For a cone: exactly the formulas the engines always used."""
+    if isinstance(bore, dict): return np.asarray(radius(np.arange(N + 1) * DX, bore), float), np.asarray(radius((np.arange(N) + 0.5) * DX, bore), float)
+    return bore[0] + bore[1] * (np.arange(N + 1) * DX), bore[0] + bore[1] * ((np.arange(N) + 0.5) * DX)
 
 
 # ---------------------------------------------------------------- impedance (for tuning)
@@ -37,7 +62,7 @@ def y_mouthpiece(w, apex=0, bore=BORE):
     """Admittance of the mouthpiece. apex = 0: a plain volume equal to the missing cone tip (right only at low frequency).
     apex = n: the missing tip itself, as its first n resonances (n pi c / X0) plus the remaining volume; with this the
     truncated cone keeps the resonances of a complete cone, so octaves and twelfths stay aligned for every fingering."""
-    x0 = bore[0] / bore[1]; vmp = np.pi * bore[0] ** 2 * x0 / 3
+    x0, vmp, _ = mouthpiece(bore)
     Y = 0.0; used = 0.0
     for n in range(1, apex + 1):
         Vn = vmp * 6 / (np.pi ** 2 * n ** 2); used += Vn; wn = n * np.pi * C / x0
@@ -46,16 +71,16 @@ def y_mouthpiece(w, apex=0, bore=BORE):
 
 
 @numba.njit(cache=True)
-def _zin(freqs, N, nodes, bs, opens, apex, r0, tan, th):
-    nf = len(freqs); Z = np.empty(nf, np.complex128); x0 = r0 / tan; vmp = np.pi * r0 ** 2 * x0 / 3
+def _zin(freqs, N, nodes, bs, opens, apex, rhs, a, x0, vmp, th):
+    nf = len(freqs); Z = np.empty(nf, np.complex128)
     hole = np.full(N + 1, -1, np.int64)
     for j in range(len(nodes)): hole[nodes[j]] = j
-    a = r0 + tan * N * DX; Se = np.pi * a ** 2; R = RHO * C / Se; L = RHO * 0.61 * a / Se
+    Se = np.pi * a ** 2; R = RHO * C / Se; L = RHO * 0.61 * a / Se
     for q in range(nf):
         f = freqs[q]; w = 2 * np.pi * f; fr_ = max(f, 1.0); sq = np.sqrt(fr_)
         z = 1j * w * L * R / (R + 1j * w * L)
         for i in range(N - 1, -1, -1):          # cell i spans node i .. i+1
-            rh = r0 + tan * (i + 0.5) * DX
+            rh = rhs[i]
             k = w / C * (1 + 1.65e-3 / (rh * sq)) - 1j * 2.96e-5 * sq / rh          # Keefe approx.
             Zc = RHO * C / (np.pi * rh ** 2); cs = np.cos(k * DX); sn = np.sin(k * DX)
             z = (z * cs + 1j * Zc * sn) / (1j * z * sn / Zc + cs)
@@ -78,7 +103,8 @@ def zin(freqs, N, holes, n_open, a_lo=0.25, apex=0, bore=BORE):
     nodes = np.array([nd for nd, _ in holes], np.int64); bs = np.array([b for _, b in holes], np.float64)
     opens = np.arange(len(holes)) >= len(holes) - n_open
     if len(nodes) and (nodes.min() < 0 or nodes.max() > N): raise ValueError("hole outside the bore")
-    return _zin(np.asarray(freqs, np.float64), N, nodes, bs, opens, apex, bore[0], bore[1], bore[2])
+    rp, rh = bore_arrays(bore, N); x0, vmp, th = mouthpiece(bore)
+    return _zin(np.asarray(freqs, np.float64), N, nodes, bs, opens, apex, rh, rp[N], x0, vmp, th)
 
 
 def peaks2(N, holes, n_open, f_guess, apex=0, bore=BORE):
@@ -99,7 +125,7 @@ def tune(ratio=0.7, passes=3, verbose=False, align=True, apex=0, bmin=0.25, span
     Bell length for Db3, then holes bottom-up; holes listed from the bell end upward (holes[-1] = highest)."""
     holes = []                                  # bell-end first; list order in zin: lowest n_open are the LAST? -> keep explicit
     n1 = 150 if quick else 600
-    X0 = bore[0] / bore[1]; radius = lambda x: bore[0] + bore[1] * x
+    X0 = mouthpiece(bore)[0]; radius = lambda x: float(globals()["radius"](x, bore))
     N = int((C / (2 * midi_f(FIRST[0])) - X0) / DX)
     order = []                                  # holes from bell upward
     for p in range(passes):
@@ -157,12 +183,11 @@ def tune(ratio=0.7, passes=3, verbose=False, align=True, apex=0, bmin=0.25, span
 
 # ---------------------------------------------------------------- time domain
 @numba.njit(cache=True)
-def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=False, a_phys=0.0, sched_t=None, sched_open=None, napex=0, hole_nl=0.0, lay=0.0, rnoise=0.0, layc=0.0, R0=6.0e-3, TAN=0.032, T_HOLE=4.0e-3):
+def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=False, a_phys=0.0, sched_t=None, sched_open=None, napex=0, hole_nl=0.0, lay=0.0, rnoise=0.0, layc=0.0, rp=None, rh=None, X0=R0 / TAN, VMP=VMP, T_HOLE=T_HOLE):
     """drive_flow: pm is a volume flow injected at the mouthpiece (no reed) -> p[0] gives the input impedance."""
     n = len(pm); nh = len(hnode); hopen = hopen0.copy(); si = 0
-    X0 = R0 / TAN; VMP = np.pi * R0 ** 2 * X0 / 3
     xs = np.arange(N + 1) * DX; xh = (np.arange(N) + 0.5) * DX
-    rp = R0 + TAN * xs; rh = R0 + TAN * xh
+    if rp is None: rp = R0 + TAN * xs; rh = R0 + TAN * xh
     Sp = np.pi * rp ** 2; Sh = np.pi * rh ** 2
     cap = Sp * DX
     cap[0] = VMP + Sp[0] * DX / 2; cap[N] = Sp[N] * DX / 2
@@ -246,7 +271,7 @@ def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=Fal
 
 class Alto:
     def __init__(self, geom, apex=0, hole_nl=0.0, lay=0.0, bore=BORE):
-        self.bore = tuple(bore); self.N, self.order = geom; self.apex = apex; self.hole_nl = hole_nl; self.lay = lay; self.rnoise = 0.0; self.layc = 0.0; self.vents = {}   # vents: note -> (node, radius), second register
+        self.bore = bore if isinstance(bore, dict) else tuple(bore); self.N, self.order = geom; self.apex = apex; self.hole_nl = hole_nl; self.lay = lay; self.rnoise = 0.0; self.layc = 0.0; self.vents = {}   # vents: note -> (node, radius), second register
         self.hnode = np.array([nd for nd, b in self.order], np.int64)
         self.hb = np.array([b for nd, b in self.order])
 
@@ -259,7 +284,7 @@ class Alto:
             hnode = np.append(hnode, np.int64(nd)); hb = np.append(hb, b)
         hopen = np.zeros(len(hnode), np.bool_); hopen[:k] = True
         if midi not in FIRST: hopen[-1] = True
-        return run(self.N, hnode, hb, hopen, pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, None, None, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *self.bore)
+        return run(self.N, hnode, hb, hopen, pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, None, None, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore))
 
     def phrase(self, notes, pm_env, H=0.5e-3, fr=1800.0, qr=0.3, pM=3500.0, a_lo=0.25, a_hi=0.0, wid=12e-3, a_phys=0.0):
         """notes: [(midi, start_seconds), ...] slurred: the fingering changes at each start; breath = pm_env."""
@@ -267,7 +292,7 @@ class Alto:
             h = np.zeros(len(self.order), np.bool_); h[:FIRST.index(m)] = True; return h
         st = np.array([int(t * FS) for _, t in notes[1:]], np.int64); so = np.array([fing(m) for m, _ in notes[1:]])
         if len(st) == 0: st = np.zeros(0, np.int64); so = np.zeros((0, len(self.order)), np.bool_)
-        return run(self.N, self.hnode, self.hb, fing(notes[0][0]), pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, st, so, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *self.bore)
+        return run(self.N, self.hnode, self.hb, fing(notes[0][0]), pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, st, so, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore))
 
 
 if __name__ == "__main__":
