@@ -203,7 +203,7 @@ $("midi").onclick = async () => {
     $("midi").textContent = n ? "MIDI connected (" + n + ")" : "No MIDI device found"; $("midinote").textContent = "";
   } catch (err) {
     $("midi").textContent = "MIDI not allowed";
-    $("midinote").textContent = ("The browser refused MIDI (" + err.name + (err.message ? ": " + err.message : "") + "). " + (/Firefox/.test(navigator.userAgent) ? "Firefox asks to add a small site permission add-on before it allows MIDI: press the button again and accept the prompt at the address bar. If no prompt comes, either this is a private window (Firefox allows no MIDI there) or a past refusal is remembered: open the site in a normal window, or clear the permission from the icon left of the address." : "Check the site permissions at the address bar."));
+    $("midinote").textContent = ("The browser refused MIDI (" + err.name + (err.message ? ": " + err.message : "") + "). " + (/Firefox/.test(navigator.userAgent) ? "Firefox refuses without asking when it sees no MIDI device. Plug the device in, restart Firefox, and try again; when it sees one, it asks to add a small permission add-on, which you accept. On Ubuntu, Firefox installed as a snap may not see MIDI devices at all: use Chrome there." : "Check the site permissions at the address bar."));
   }
 };
 function draw() {
