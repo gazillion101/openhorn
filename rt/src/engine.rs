@@ -11,6 +11,14 @@ pub const FS: f64 = 96000.0;
 pub const DT: f64 = 1.0 / FS;
 pub const DX: f64 = C * DT / 0.9;
 
+/// Number type of the air column's state (pressures, flows, loss sections): double precision by default, so that the
+/// engine matches the Python reference to rounding; single precision with the `single` feature, which is twice as
+/// wide in SIMD and what small processors want. Everything else (reed, holes, bell end) stays in double precision.
+#[cfg(not(feature = "single"))]
+pub type Fl = f64;
+#[cfg(feature = "single")]
+pub type Fl = f32;
+
 /// Speed of sound (m/s) and air density (kg/m^3) at `air_c` degrees Celsius. `C` and `RHO` are the values at 20 degrees;
 /// the cell length `DX` does not change with temperature (alto.py `air`).
 pub fn air(air_c: f64) -> (f64, f64) {
@@ -227,14 +235,14 @@ pub struct Engine {
     target: Vec<bool>,
     open: Vec<f64>,
     uh: Vec<f64>,
-    p: Vec<f64>,
-    u: Vec<f64>,
-    z: [Vec<f64>; 5],
-    acc: Vec<f64>,
-    inv_rh: Vec<f64>,
-    s1: Vec<f64>,
-    s2: Vec<f64>,
-    kcap: Vec<f64>,
+    p: Vec<Fl>,
+    u: Vec<Fl>,
+    z: [Vec<Fl>; 5],
+    acc: Vec<Fl>,
+    inv_rh: Vec<Fl>,
+    s1: Vec<Fl>,
+    s2: Vec<Fl>,
+    kcap: Vec<Fl>,
     nl: Vec<f64>,
     a_kp: Vec<f64>,
     a_dtl: Vec<f64>,
@@ -356,13 +364,13 @@ impl Engine {
             pad_step: if pad_time > 0.0 { DT / pad_time } else { 2.0 },
             resets: 0,
         };
-        e.inv_rh = e.rh.iter().map(|r| 1.0 / r).collect();
-        e.s1 = e.sig.iter().map(|s| (1.0 - 0.5 * DT * s) / (1.0 + 0.5 * DT * s)).collect();
-        e.s2 = (0..n).map(|i| DT / (rho * DX) * e.sh[i] / (1.0 + 0.5 * DT * e.sig[i])).collect();
+        e.inv_rh = e.rh.iter().map(|r| (1.0 / r) as Fl).collect();
+        e.s1 = e.sig.iter().map(|s| ((1.0 - 0.5 * DT * s) / (1.0 + 0.5 * DT * s)) as Fl).collect();
+        e.s2 = (0..n).map(|i| (DT / (rho * DX) * e.sh[i] / (1.0 + 0.5 * DT * e.sig[i])) as Fl).collect();
         e.kcap = vec![0.0; n + 1];
         e.refresh_caps();
         for i in 0..=n {
-            e.kcap[i] = DT * rho * c * c / e.cap[i];
+            e.kcap[i] = (DT * rho * c * c / e.cap[i]) as Fl;
         }
         e
     }
@@ -376,7 +384,7 @@ impl Engine {
         }
         if !self.kcap.is_empty() {
             for j in 0..self.hnode.len() {
-                self.kcap[self.hnode[j]] = DT * self.rho * self.c * self.c / self.cap[self.hnode[j]];
+                self.kcap[self.hnode[j]] = (DT * self.rho * self.c * self.c / self.cap[self.hnode[j]]) as Fl;
             }
         }
     }
@@ -424,7 +432,7 @@ impl Engine {
         // reed (y > 0 closes); hard lay at y = h
         let wr = self.wr;
         let mu = if self.k_reed > 0.0 { self.k_reed / (wr * wr) } else { self.pm_close / d.h / (wr * wr) };
-        let dp = d.pm - self.p[0];
+        let dp = d.pm - self.p[0] as f64;
         // end stop stiffness in units of the reed's own; the newer reed laws keep it inside what the time step can carry
         let kstop = if self.lay > 0.0 || self.lay_c > 1.0 { (1.4 / (wr * DT)).powi(2).min(100.0) } else { 100.0 };
         let mut ys = self.y;
@@ -452,7 +460,7 @@ impl Engine {
         if self.a_phys > 0.0 {
             self.acc.iter_mut().for_each(|a| *a = 0.0);
             for q in 0..5 {
-                let (ck, wkdt) = (CK[q], DT * self.wk[q]);
+                let (ck, wkdt) = (CK[q] as Fl, (DT * self.wk[q]) as Fl);
                 for ((z, a), u) in self.z[q].iter_mut().zip(self.acc.iter_mut()).zip(self.u.iter()) {
                     let dq = *u - *z;
                     *a += ck * dq;
@@ -460,10 +468,14 @@ impl Engine {
                 }
             }
         }
-        let ka = DT * self.a_phys;
-        let (pl, pr) = (&self.p[..n], &self.p[1..]);
-        for i in 0..n {
-            self.u[i] = self.u[i] * self.s1[i] - self.s2[i] * (pr[i] - pl[i]) - ka * self.acc[i] * self.inv_rh[i];
+        let ka = (DT * self.a_phys) as Fl;
+        // written over slices of equal length, so that the compiler can drop the bounds checks and use SIMD;
+        // the arithmetic per cell is unchanged
+        let (pl, pr) = (&self.p[..n], &self.p[1..n + 1]);
+        for (((((u, s1), s2), a), ir), (l, r)) in
+            self.u[..n].iter_mut().zip(&self.s1[..n]).zip(&self.s2[..n]).zip(&self.acc[..n]).zip(&self.inv_rh[..n]).zip(pl.iter().zip(pr))
+        {
+            *u = *u * *s1 - *s2 * (*r - *l) - ka * *a * *ir;
         }
         // tone holes
         let mut rad = 0.0;
@@ -471,7 +483,7 @@ impl Engine {
             let o = self.open[j];
             if o > 0.0 {
                 let closing = (1.0 - o) * 3000.0;
-                self.uh[j] += DT * (o * self.p[self.hnode[j]] / self.lh[j] - (self.a_lo / self.hb[j] + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs());
+                self.uh[j] += DT * (o * self.p[self.hnode[j]] as f64 / self.lh[j] - (self.a_lo / self.hb[j] + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs());
                 rad += self.uh[j];
             }
         }
@@ -479,24 +491,25 @@ impl Engine {
         let mut qa = 0.0;
         for k in 0..self.aq.len() {
             // same operation order as alto.py, so the two engines agree to rounding (a_dtl = L, a_kp = V)
-            self.aq[k] += DT * (self.p[0] - self.ap[k] - self.a_r[k] * self.aq[k]) / self.a_dtl[k];
+            self.aq[k] += DT * (self.p[0] as f64 - self.ap[k] - self.a_r[k] * self.aq[k]) / self.a_dtl[k];
             self.ap[k] += DT * self.rho * self.c * self.c / self.a_kp[k] * self.aq[k];
             qa += self.aq[k];
         }
-        self.p[0] += self.kcap[0] * (ur - self.u[0] - qa);
-        for i in 1..n {
-            self.p[i] -= self.kcap[i] * (self.u[i] - self.u[i - 1]);
+        self.p[0] += self.kcap[0] * ((ur - self.u[0] as f64 - qa) as Fl);
+        let (ua, ub) = (&self.u[..n - 1], &self.u[1..n]);
+        for ((p, k), (a, b)) in self.p[1..n].iter_mut().zip(&self.kcap[1..n]).zip(ua.iter().zip(ub)) {
+            *p -= *k * (*b - *a);
         }
         for j in 0..nh {
             if self.open[j] > 0.0 {
                 let nd = self.hnode[j];
-                self.p[nd] -= self.kcap[nd] * self.uh[j];
+                self.p[nd] -= self.kcap[nd] * self.uh[j] as Fl;
             }
         }
-        let kk = self.kcap[n];
-        self.p[n] = (self.p[n] + kk * (self.u[n - 1] - self.ul)) / (1.0 + kk / self.rr);
-        self.ul += DT * self.p[n] / self.lr;
-        rad += self.ul + self.p[n] / self.rr;
+        let kk = self.kcap[n] as f64;
+        self.p[n] = ((self.p[n] as f64 + kk * (self.u[n - 1] as f64 - self.ul)) / (1.0 + kk / self.rr)) as Fl;
+        self.ul += DT * self.p[n] as f64 / self.lr;
+        rad += self.ul + self.p[n] as f64 / self.rr;
         let out = (rad - self.last) / DT;
         self.last = rad;
         if !out.is_finite() {
@@ -520,8 +533,8 @@ impl Engine {
             self.a_phys = par.a_phys;
             for i in 0..self.n {
                 self.sig[i] = par.a_lo / self.rh[i];
-                self.s1[i] = (1.0 - 0.5 * DT * self.sig[i]) / (1.0 + 0.5 * DT * self.sig[i]);
-                self.s2[i] = DT / (self.rho * DX) * self.sh[i] / (1.0 + 0.5 * DT * self.sig[i]);
+                self.s1[i] = ((1.0 - 0.5 * DT * self.sig[i]) / (1.0 + 0.5 * DT * self.sig[i])) as Fl;
+                self.s2[i] = (DT / (self.rho * DX) * self.sh[i] / (1.0 + 0.5 * DT * self.sig[i])) as Fl;
             }
         }
     }

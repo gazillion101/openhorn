@@ -3,7 +3,7 @@
 # Needs the AWS CLI signed in to the account that owns the bucket. usage: docs/deploy.sh [distribution-id]
 set -e
 cd "$(dirname "$0")/../rt"
-cargo build --release --lib --target wasm32-unknown-unknown
+cargo build --release --lib --features single --target wasm32-unknown-unknown
 cp target/wasm32-unknown-unknown/release/*_rt.wasm ../docs/openhorn.wasm
 cd ../docs
 aws s3 sync . s3://openhorn-pixtorium/ --delete --exclude ".*" --exclude "deploy.sh" --cache-control "public, max-age=300"

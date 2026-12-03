@@ -1,2 +1,6 @@
 [build]
 rustflags = ["-C", "target-cpu=native"]
+
+# the browser build: WebAssembly SIMD (every current browser has it)
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

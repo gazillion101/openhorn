@@ -27,6 +27,8 @@ spec-check: oracle
 test:
 	cd synth && $(PY) -m pytest -q tests/unit
 	cd rt && cargo test --release --test engine -q
+	cd rt && cargo test --release --features single --target-dir target-single --test engine -q
+	cd rt && ./target/release/bench alto_v16.json 5 2>/dev/null || true
 
 clean:
 	rm -rf build spec/_build

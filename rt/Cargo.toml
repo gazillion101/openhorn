@@ -8,6 +8,11 @@ license = "Apache-2.0"
 [lib]
 crate-type = ["rlib", "cdylib"]     # cdylib: the WebAssembly build for the browser demo (docs/)
 
+[features]
+# The air column in single precision: twice the SIMD width and right for small processors. The default (double) is
+# the reference build, which matches synth/cone/alto.py to rounding.
+single = []
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
