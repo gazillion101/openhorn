@@ -180,11 +180,25 @@ $("start").onclick = async () => {
     draw();
   } catch (err) { status("Could not start: " + err.message); $("start").disabled = false; if (ctx) ctx.close(); ctx = null; }
 };
+// A wind controller sends breath (controller 2) itself. A keyboard never does, so its keys blow at the slider's breath,
+// and the last key still held sounds when another is let go.
+const devices = {};
+function fromDevice(id, d) {
+  if (d.length < 2 || d[0] < 0x80 || d[0] >= 0xF0) return;
+  const dev = devices[id] || (devices[id] = { wind: false, down: [] }), kind = d[0] >> 4, a = d[1], b = d.length > 2 ? d[2] : 0;
+  if (kind === 11 && a === 2) dev.wind = true;
+  midi(d[0], a, b);
+  if (dev.wind || (kind !== 8 && kind !== 9)) return;
+  dev.down = dev.down.filter((k) => k !== a);
+  if (kind === 9 && b > 0) { dev.down.push(a); midi(0xB0, 2, breath()); }
+  else if (dev.down.length) midi(0x90, dev.down[dev.down.length - 1], 100);
+  else midi(0xB0, 2, 0);
+}
 $("midi").onclick = async () => {
   try {
     $("midinote").textContent = "Waiting for the browser to allow MIDI. Look for a prompt at the address bar.";
     const access = await navigator.requestMIDIAccess();
-    const hook = () => { let n = 0; for (const inp of access.inputs.values()) { n++; inp.onmidimessage = (e) => { if (e.data.length === 3 && e.data[0] >= 0x80 && e.data[0] < 0xF0) midi(e.data[0], e.data[1], e.data[2]); }; } return n; };
+    const hook = () => { let n = 0; for (const inp of access.inputs.values()) { n++; inp.onmidimessage = (e) => fromDevice(inp.id, e.data); } return n; };
     const n = hook(); access.onstatechange = hook;
     $("midi").textContent = n ? "MIDI connected (" + n + ")" : "No MIDI device found"; $("midinote").textContent = "";
   } catch (err) {
