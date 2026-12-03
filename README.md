@@ -30,8 +30,12 @@ cone falls short.
 
 It is written by a physicist and programmer who has played a WX5 into a VL70-m for years and wants the instrument
 that should have come next: the same playing feel, a model that can be opened and understood, and controls an
-ordinary player can use. The VL70-m serves here as the reference for how such an instrument responds. This project
-is independent of Yamaha and Stanford and uses none of their code or voice data.
+ordinary player can use. The VL70-m serves here as the reference for how such an instrument responds.
+
+Openhorn is a descendant of that work in spirit only. It shares the idea of a physical model, not the method: there
+is no waveguide here, only the differential equations of the air column and the reed, solved numerically. Those
+equations are physics and belong to no one. The project is independent of Yamaha and Stanford and uses none of
+their code or voice data.
 
 ## What is here
 
