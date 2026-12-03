@@ -4,5 +4,8 @@
 pub mod chain;
 pub mod control;
 pub mod engine;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod rtprio;
 pub mod voice;
+#[cfg(target_arch = "wasm32")]
+pub mod web;

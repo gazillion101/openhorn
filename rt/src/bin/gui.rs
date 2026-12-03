@@ -46,9 +46,10 @@ struct App {
     transpose: i32,
     size: i32,
     status: String,
-    /// Which page of controls is shown: 0 = the instrument (horn, reed, player), 1 = effects after it, 2 = EQ and level, 3 = the room.
+    /// Which page of controls is shown: 0 = the instrument (horn, reed, player), 1 = effects after it, 2 = EQ and level, 3 = the room, 4 = the horn drawn, 5 = audio and controller, 6 = about.
     tab: usize,
     model_path: String,
+    midi_name: String,
     model: Model,
     peak_hold: f64,
     _stream: cpal::Stream,
@@ -324,6 +325,7 @@ impl eframe::App for App {
         self.peak_hold = (self.peak_hold * 0.9).max(pk);
         let (mut chain_changed, mut params_changed) = (false, false);
 
+        let mut top_chain_changed = false;
         egui::TopBottomPanel::top("status").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 let names = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
@@ -340,6 +342,14 @@ impl eframe::App for App {
                 ui.label("out");
                 ui.add(egui::ProgressBar::new(self.peak_hold as f32).desired_width(120.0).text(format!("{:.0} dBFS", 20.0 * (self.peak_hold + 1e-9).log10())));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // One click between the produced sound (effects, EQ, room: the default) and the bare model.
+                    let bare = !self.chain.enabled;
+                    if ui.add(egui::SelectableLabel::new(bare, if bare { "Bare instrument: ON" } else { "Bare instrument" }))
+                        .on_hover_text("Hear the physical model alone, with effects, EQ and room switched off. Click again for the produced sound.").clicked() {
+                        self.chain.enabled = bare;
+                        top_chain_changed = true;
+                    }
+                    ui.separator();
                     // Placeholder: presets are starting positions for the same knobs (player, reed, effects, room); every knob
                     // keeps working from one. For now there is only the loaded model with the loaded chain.
                     let name = std::path::Path::new(&self.model_path).file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
@@ -374,10 +384,52 @@ impl eframe::App for App {
                     ui.selectable_value(&mut self.tab, 1, egui::RichText::new("Effects").heading());
                     ui.selectable_value(&mut self.tab, 2, egui::RichText::new("EQ").heading());
                     ui.selectable_value(&mut self.tab, 3, egui::RichText::new("Room").heading());
+                    ui.selectable_value(&mut self.tab, 5, egui::RichText::new("Audio").heading());
+                    ui.selectable_value(&mut self.tab, 6, egui::RichText::new("About").heading());
                 });
                 ui.separator();
                 if self.tab == 4 {
                     horn_view(ui, &self.model, &self.params, note, breath as f64, lip as f64);
+                } else if self.tab == 5 {
+                ui.label("The sound card and the controller.");
+                group(ui, "Output");
+                ui.horizontal(|ui| {
+                    ui.label("Audio buffer");
+                    let before = self.buffer;
+                    egui::ComboBox::from_id_salt("buffer").selected_text(format!("{} frames ({:.1} ms)", self.buffer, self.buffer as f64 / 48.0)).show_ui(ui, |ui| {
+                        for b in [64u32, 128, 256, 512, 1024, 2048] { ui.selectable_value(&mut self.buffer, b, format!("{b} frames ({:.1} ms)", b as f64 / 48.0)); }
+                    }).response.on_hover_text("Smaller is quicker to respond but drops out if the computer cannot keep up (watch 'dropouts'). The sound restarts when you change it.");
+                    if self.buffer != before {
+                        match build_stream(&sh, &self.model, &self.params, &self.chain, self.bend_range, self.buffer) {
+                            Ok(st) => { self._stream = st; self.status = format!("audio buffer {} frames; {}", self.buffer, openhorn_rt::rtprio::promote("cpal_alsa_out", 20)) }
+                            Err(e) => { self.status = format!("buffer {} not accepted: {e}", self.buffer); self.buffer = before }
+                        }
+                    }
+                });
+                ui.label(egui::RichText::new(format!("audio load {:>3} %   dropouts {}   engine resets {}", sh.load.swap(0, Ordering::Relaxed), sh.xruns.load(Ordering::Relaxed), sh.resets.load(Ordering::Relaxed))));
+                ui.label(egui::RichText::new("Load is the share of real time the model needs. Dropouts count the times the sound card ran dry.").small().color(egui::Color32::from_gray(140)));
+                group(ui, "Controller");
+                ui.label(format!("MIDI input: {}", self.midi_name));
+                ui.label(egui::RichText::new("Breath is read from controller 2, the lip from pitch bend, as a WX5 sends them. Without a controller, use the keyboard at the bottom.").small().color(egui::Color32::from_gray(140)));
+                } else if self.tab == 6 {
+                    ui.add_space(6.0);
+                    ui.label(egui::RichText::new("OpenHorn").size(26.0).color(ACCENT).strong());
+                    ui.label(format!("version {}", env!("CARGO_PKG_VERSION")));
+                    ui.add_space(6.0);
+                    ui.label("A saxophone as physics: the air column with its tone holes, the mouthpiece and the reed, solved sample by sample. No samples, no oscillators.");
+                    ui.add_space(6.0);
+                    ui.label("Written by a physicist and programmer who plays a wind controller. A descendant in spirit of the physical-modelling instruments of the 1990s; it shares no method with them and is independent of any instrument maker.");
+                    group(ui, "Credits");
+                    ui.label("Bore measurements: M. Postma, sax.mpostma.nl, used with credit as his site allows.");
+                    ui.label("Bell shape: A. Lefebvre, thesis, McGill University, 2010.");
+                    ui.label("Reed and embouchure fitted to the University of Iowa Musical Instrument Samples.");
+                    ui.label("The model is not a copy of any maker's instrument and is not named after one.");
+                    group(ui, "Source and licence");
+                    ui.hyperlink_to("github.com/gazillion101/openhorn", "https://github.com/gazillion101/openhorn");
+                    ui.label("Apache License 2.0.");
+                    group(ui, "This session");
+                    ui.label(format!("model: {}", self.model_path));
+                    ui.label(format!("chain: {}", self.chain_path));
                 } else if self.tab >= 1 {
                 let (room, eq_tab) = (self.tab == 3, self.tab == 2);
                 ui.label(if room { "The space the instrument is heard in." } else if eq_tab { "Tone balance and level of what goes to the speakers." } else { "Effects applied after the instrument. They do not change how it plays." });
@@ -483,21 +535,7 @@ impl eframe::App for App {
                 });
                 }
                 ui.separator();
-                ui.horizontal(|ui| {
-                    ui.label("Audio buffer");
-                    let before = self.buffer;
-                    egui::ComboBox::from_id_salt("buffer").selected_text(format!("{} frames ({:.1} ms)", self.buffer, self.buffer as f64 / 48.0)).show_ui(ui, |ui| {
-                        for b in [64u32, 128, 256, 512, 1024, 2048] { ui.selectable_value(&mut self.buffer, b, format!("{b} frames ({:.1} ms)", b as f64 / 48.0)); }
-                    }).response.on_hover_text("Smaller is quicker to respond but drops out if the computer cannot keep up (watch 'dropouts'). The sound restarts when you change it.");
-                    if self.buffer != before {
-                        match build_stream(&sh, &self.model, &self.params, &self.chain, self.bend_range, self.buffer) {
-                            Ok(st) => { self._stream = st; self.status = format!("audio buffer {} frames; {}", self.buffer, openhorn_rt::rtprio::promote("cpal_alsa_out", 20)) }
-                            Err(e) => { self.status = format!("buffer {} not accepted: {e}", self.buffer); self.buffer = before }
-                        }
-                    }
-                });
                 ui.label(&self.status);
-                ui.label(egui::RichText::new(format!("audio load {:>3} %   dropouts {}   engine resets {}", sh.load.swap(0, Ordering::Relaxed), sh.xruns.load(Ordering::Relaxed), sh.resets.load(Ordering::Relaxed))).small().color(egui::Color32::from_gray(140)));
 
             });
         });
@@ -571,7 +609,7 @@ impl eframe::App for App {
             Plot::new("spectrum").height(h).include_y(-90.0).include_y(0.0).allow_scroll(false).show(ui, |pu| pu.line(Line::new(pts)));
         });
 
-        if chain_changed { *sh.new_chain.lock().unwrap() = Some(self.chain.clone()) }
+        if chain_changed || top_chain_changed { *sh.new_chain.lock().unwrap() = Some(self.chain.clone()) }
         if params_changed { *sh.new_params.lock().unwrap() = Some(self.params.clone()) }
     }
 }
@@ -673,8 +711,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rt_status = openhorn_rt::rtprio::promote("cpal_alsa_out", 20);
 
     let app = App {
-        sh, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: 0, size: 0,
-        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: 0, model_path, model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
+        sh, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: -9, size: 0,
+        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: 0, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };
     let opts = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([1250.0, 860.0]).with_title("OpenHorn").with_app_id("openhorn")

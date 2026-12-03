@@ -6,6 +6,9 @@ The horn is simulated as an air column: a conical bore with tone holes, a bell, 
 sample by sample. Notes are played the way the instrument plays them, by opening holes and blowing, so slurs,
 attacks, octave breaks and breath noise come out of the physics instead of being added afterwards.
 
+**Try it in your browser: https://openhorn.pixtorium.com** (no installation; play the on-screen keyboard, or connect a
+MIDI wind controller in Chrome or Edge).
+
 Status: research prototype. One instrument (an alto), two registers, playable live from a Yamaha WX5 over MIDI, or
 from the on-screen keyboard with no instrument at all. It is not finished, and the known faults are listed below.
 
@@ -44,6 +47,7 @@ their code or voice data.
 | `rt/` | Rust real-time engine. `play` and `gui` play live from MIDI; `render` and `replay` render offline. Model files are `rt/alto_v*.json`. |
 | `synth/cone/` | Python reference of the same model (`alto.py`), and the fit of its reed, loss and bore parameters to recordings of a real alto (`fit.py`). The Rust engine is checked against it sample by sample. `measured/` holds the measured bore and the tools that turn it into a horn. |
 | `synth/takes/` | Playability tests: a generated etude and replays of recorded performances, judged for wrong notes. |
+| `docs/` | The web demo: the same engine compiled to WebAssembly (`rt/src/web.rs`), running in an audio worklet. `docs/deploy.sh` builds and uploads it. |
 | `spec/` | Rules the code must follow, written in Agda and compiled to an oracle that the tests ask (MIDI decoding, note to fingering, register and size rules). |
 | `hardware/mouthpiece/` | CAD sketch of an instrumented test mouthpiece (visualisation only). |
 

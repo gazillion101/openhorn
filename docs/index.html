@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenHorn</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root { --bg: #17181c; --panel: #202228; --line: #33363f; --text: #e6e3dc; --dim: #9a978f; --brass: #d69e48; --key: #e4e1da; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; align-items: center; gap: 16px; }
+  header img { width: 64px; height: 64px; border-radius: 14px; }
+  h1 { font-size: 28px; margin: 0; font-weight: 600; }
+  h2 { font-size: 15px; color: var(--brass); margin: 28px 0 8px; font-weight: 600; }
+  p { margin: 8px 0; max-width: 70ch; }
+  a { color: var(--brass); }
+  .dim { color: var(--dim); font-size: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-top: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+  button, select { font: inherit; color: var(--text); background: #2c2f37; border: 1px solid var(--line); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+  button.primary { background: var(--brass); color: #1b1408; border-color: var(--brass); font-weight: 600; }
+  button[aria-pressed="true"] { background: var(--brass); color: #1b1408; }
+  button:disabled { opacity: .45; cursor: default; }
+  label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--dim); }
+  input[type=range] { accent-color: var(--brass); width: 150px; }
+  #status { font-size: 14px; color: var(--dim); min-height: 21px; margin-top: 10px; }
+  #keys { position: relative; height: 150px; margin-top: 14px; user-select: none; touch-action: none; border-radius: 6px; overflow: hidden; }
+  .w, .b { position: absolute; top: 0; border-radius: 0 0 4px 4px; }
+  .w { background: var(--key); height: 100%; border-right: 1px solid #8d8a84; }
+  .b { background: #15161a; height: 60%; z-index: 1; }
+  .w.on, .b.on { background: var(--brass); }
+  .w span { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 10px; color: #77746d; }
+  canvas { width: 100%; height: 120px; background: #101114; border-radius: 6px; margin-top: 12px; display: block; }
+  ul { padding-left: 20px; max-width: 70ch; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon.png" alt="">
+    <div>
+      <h1>OpenHorn</h1>
+      <div class="dim">A saxophone as physics: the air column, the tone holes and the reed, solved in your browser.</div>
+    </div>
+  </header>
+
+  <div class="panel">
+    <div class="row">
+      <button id="start" class="primary">Start sound</button>
+      <button id="bare" aria-pressed="false" disabled title="Hear the physical model alone, without effects, EQ and room">Bare instrument</button>
+      <label>Instrument
+        <select id="inst" title="The keys are written notes, as on the real instrument: an alto sounds a major sixth below them. Soprano and tenor are the same horn scaled.">
+          <option value="-2,7">Soprano (B♭)</option>
+          <option value="-9,0" selected>Alto (E♭)</option>
+          <option value="-14,-5">Tenor (B♭)</option>
+        </select>
+      </label>
+      <label>Volume <input id="vol" type="range" min="0.2" max="6" step="0.1" value="2.5"></label>
+      <label>Breath <input id="breath" type="range" min="10" max="127" step="1" value="92" title="How hard the keys blow"></label>
+      <button id="midi" disabled title="Play from a wind controller or any MIDI keyboard">Connect MIDI</button>
+    </div>
+    <div id="status">Press “Start sound”. Nothing plays until you do.</div>
+    <div id="keys" aria-label="Keyboard"></div>
+    <div class="dim" style="margin-top:8px">Hold a key and drag up to bite the reed, down to relax it. Computer keys: A W S E D F T G Y H U J K, Z and X shift the octave.</div>
+    <canvas id="scope" width="940" height="120" aria-label="Spectrum of the sound"></canvas>
+  </div>
+
+  <h2>What you are hearing</h2>
+  <p>There are no samples and no oscillators here. The page simulates the air inside an alto saxophone: 258 slices of
+  bore from the neck to the bell, fifteen tone holes that open as you play, a mouthpiece and a reed that beats against
+  it. Every sound, including the way notes start, slur and break, comes out of that simulation, 96,000 steps a second.</p>
+  <p>The bore is that of a real alto, measured by M. Postma. With the real bell, the bend of the bow and breath-warm
+  air, the model's tone holes land within about a centimetre of the real instrument's.</p>
+  <p>With a wind controller, breath (MIDI controller 2) blows the horn and the lip sensor (pitch bend) squeezes the reed.
+  A MIDI keyboard plays too, at the breath set by the slider.</p>
+
+  <h2>Known faults</h2>
+  <ul>
+    <li>The lowest notes speak later than the rest and can jump an octave on a hard attack, much as on a real alto.</li>
+    <li>Soft playing is brighter than it should be.</li>
+    <li>Notes above the second register are played on a scaled-down copy of the horn.</li>
+    <li>Phones may not keep up; the status line shows how much of real time the computation takes.</li>
+  </ul>
+
+  <h2>About</h2>
+  <p>OpenHorn is an open-source physical model of a saxophone, written by a physicist and programmer who plays a
+  wind controller. It descends in spirit from the physical-modelling instruments of the 1990s, but shares no method
+  with them: it solves the equations of the air column and the reed directly. It is independent of any instrument maker.</p>
+  <p>Source, measurements and the native application: <a href="https://github.com/gazillion101/openhorn">github.com/gazillion101/openhorn</a>. Apache License 2.0.</p>
+  <p class="dim">Credits: bore measurements by M. Postma (sax.mpostma.nl), used with credit as his site allows. Bell
+  shape from A. Lefebvre's thesis (McGill, 2010). Reed and embouchure fitted to the University of Iowa Musical
+  Instrument Samples. The model is not a copy of any maker's instrument and is not named after one.</p>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const status = (t) => { $("status").textContent = t; };
+let node = null, ctx = null, analyser = null, held = null, octave = 0, pressY = 0;
+const LO = 48, HI = 84, BLACK = [1, 3, 6, 8, 10];
+
+// ---- keyboard on the page: it sends the same three MIDI messages a wind controller does
+const midi = (s, a, b) => node && node.port.postMessage({ midi: [s, a, b] });
+const breath = () => +$("breath").value;
+function noteOn(k) { held = k; midi(0x90, k, 100); midi(0xB0, 2, breath()); paint(); }
+function noteOff() { if (held === null) return; midi(0xB0, 2, 0); midi(0xE0, 0, 64); held = null; paint(); }
+function bend(units) { const v = Math.max(0, Math.min(16383, Math.round(units) + 8192)); midi(0xE0, v & 127, v >> 7); }
+function paint() { for (const el of $("keys").children) el.classList.toggle("on", +el.dataset.k === held); }
+(function build() {
+  const box = $("keys"), whites = [];
+  for (let k = LO; k <= HI; k++) if (!BLACK.includes(k % 12)) whites.push(k);
+  const ww = 100 / whites.length;
+  whites.forEach((k, i) => {
+    const d = document.createElement("div"); d.className = "w"; d.dataset.k = k; d.style.left = i * ww + "%"; d.style.width = ww + "%";
+    if (k % 12 === 0) d.innerHTML = "<span>C" + (k / 12 - 1) + "</span>";
+    box.appendChild(d);
+  });
+  for (let k = LO; k <= HI; k++) if (BLACK.includes(k % 12)) {
+    const d = document.createElement("div"); d.className = "b"; d.dataset.k = k;
+    d.style.left = (whites.indexOf(k - 1) + 0.68) * ww + "%"; d.style.width = ww * 0.64 + "%";
+    box.appendChild(d);
+  }
+  const keyAt = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.dataset.k ? +el.dataset.k : null; };
+  box.addEventListener("pointerdown", (e) => { const k = keyAt(e); if (k === null) return; box.setPointerCapture(e.pointerId); pressY = e.clientY; noteOn(k); });
+  box.addEventListener("pointermove", (e) => {
+    if (held === null) return;
+    const k = keyAt(e);
+    if (k !== null && k !== held) { pressY = e.clientY; noteOn(k); }          // slide to another key: a slur
+    bend((pressY - e.clientY) / 90 * 8191);                                    // up from where you pressed bites the reed
+  });
+  for (const ev of ["pointerup", "pointercancel"]) box.addEventListener(ev, noteOff);
+})();
+const KEYS = "awsedftgyhujk"; let down = null;
+addEventListener("keydown", (e) => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  const c = e.key.toLowerCase();
+  if (c === "z") octave = Math.max(-2, octave - 1);
+  if (c === "x") octave = Math.min(2, octave + 1);
+  const i = KEYS.indexOf(c);
+  if (i >= 0 && c.length === 1) { down = c; noteOn(60 + 12 * octave + i); }
+});
+addEventListener("keyup", (e) => { if (e.key.toLowerCase() === down) { down = null; noteOff(); } });
+addEventListener("blur", () => { down = null; noteOff(); });      // never leave a note hanging when the page loses focus
+
+// ---- settings
+function settings() { if (node) node.port.postMessage({ set: { transpose: +$("inst").value.split(",")[0], size: +$("inst").value.split(",")[1], volume: +$("vol").value, bare: $("bare").getAttribute("aria-pressed") === "true" } }); }
+$("inst").onchange = settings; $("vol").oninput = settings;
+$("bare").onclick = () => { const b = $("bare"); b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"); settings(); };
+
+// ---- sound
+$("start").onclick = async () => {
+  $("start").disabled = true;
+  try {
+    status("Loading the instrument…");
+    const bytes = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ": " + r.status); return new Uint8Array(await r.arrayBuffer()); };
+    const [wasm, model, chain] = await Promise.all([bytes("openhorn.wasm"), bytes("alto.json"), bytes("chain.json")]);
+    ctx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
+    if (ctx.sampleRate !== 48000) throw new Error("this browser will not run audio at 48 kHz (it gave " + ctx.sampleRate + " Hz)");
+    await ctx.audioWorklet.addModule("worklet.js");
+    node = new AudioWorkletNode(ctx, "openhorn", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm, model, chain } });
+    node.port.onmessage = (e) => {
+      if (e.data.ready === false) status("The instrument file was refused by the engine.");
+      if (e.data.ready === true) { status("Ready. Play the keys below."); settings(); }
+      if (e.data.load !== undefined) status("Playing. The model takes " + Math.round(e.data.load * 100) + " % of real time on this device" + (e.data.load > 0.8 ? ": too slow, expect dropouts." : "."));
+    };
+    analyser = new AnalyserNode(ctx, { fftSize: 4096, smoothingTimeConstant: 0.6 });
+    node.connect(analyser); node.connect(ctx.destination);
+    await ctx.resume();
+    $("bare").disabled = false; $("midi").disabled = !navigator.requestMIDIAccess;
+    if (!navigator.requestMIDIAccess) $("midi").title = "This browser has no Web MIDI; the on-screen keyboard still works.";
+    $("start").textContent = "Sound is on";
+    draw();
+  } catch (err) { status("Could not start: " + err.message); $("start").disabled = false; }
+};
+$("midi").onclick = async () => {
+  try {
+    const access = await navigator.requestMIDIAccess();
+    const hook = () => { let n = 0; for (const inp of access.inputs.values()) { n++; inp.onmidimessage = (e) => { if (e.data.length === 3 && e.data[0] >= 0x80 && e.data[0] < 0xF0) midi(e.data[0], e.data[1], e.data[2]); }; } return n; };
+    const n = hook(); access.onstatechange = hook;
+    $("midi").textContent = n ? "MIDI connected (" + n + ")" : "No MIDI device found";
+  } catch (err) { $("midi").textContent = "MIDI not allowed"; }
+};
+function draw() {
+  const c = $("scope"), g = c.getContext("2d"), bins = new Float32Array(analyser.frequencyBinCount);
+  (function frame() {
+    analyser.getFloatFrequencyData(bins);
+    g.clearRect(0, 0, c.width, c.height); g.strokeStyle = "#d69e48"; g.lineWidth = 1.5; g.beginPath();
+    const top = Math.round(8000 / (ctx.sampleRate / 2) * bins.length);
+    for (let i = 1; i < top; i++) { const x = i / top * c.width, y = (1 - (Math.max(-110, bins[i]) + 110) / 100) * c.height; i === 1 ? g.moveTo(x, y) : g.lineTo(x, y); }
+    g.stroke();
+    requestAnimationFrame(frame);
+  })();
+}
+</script>
+</body>
+</html>

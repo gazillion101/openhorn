@@ -5,9 +5,15 @@ edition = "2021"
 description = "Openhorn real-time prototype: cone alto physical model played from a WX5 over MIDI"
 license = "Apache-2.0"
 
+[lib]
+crate-type = ["rlib", "cdylib"]     # cdylib: the WebAssembly build for the browser demo (docs/)
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# sound card, MIDI and window: the native programs only
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 midir = "0.10"
 cpal = "0.15"
 eframe = "0.29"
