@@ -1,0 +1,26 @@
+# The Agda spec (spec/) compiles to the oracle that the conformance tests ask
+# Run inside the toolchain:
+#   env -u LD_LIBRARY_PATH nix develop --command make spec-check
+.PHONY: typecheck oracle spec-check clean
+
+AGDA ?= agda
+ORACLE := $(CURDIR)/build/Main
+SAFE_MODULES := VlSysex WxControl Oracle
+
+# Every rule module under --safe; Main.agda (the FFI IO boundary) cannot be.
+typecheck:
+	cd spec && for m in $(SAFE_MODULES); do $(AGDA) --safe $$m.agda || exit 1; done
+	cd spec && $(AGDA) Main.agda
+
+# -O0: the oracle answers short one-line queries; optimisation buys nothing.
+oracle: typecheck
+	mkdir -p build
+	cd spec && $(AGDA) --compile --ghc-flag=-O0 --compile-dir=$(CURDIR)/build Main.agda
+
+# The Rust code against the compiled spec. OPENHORN_REQUIRE_ORACLE makes a
+# missing oracle a failure rather than a skip.
+spec-check: oracle
+	cd rt && OPENHORN_ORACLE=$(CURDIR)/build/Main OPENHORN_REQUIRE_ORACLE=1 cargo test --release --test spec -q
+
+clean:
+	rm -rf build spec/_build

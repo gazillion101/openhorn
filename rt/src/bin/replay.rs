@@ -1,0 +1,56 @@
+//! Offline replay of a recorded take's MIDI through the voice (model + chain) -> 16-bit mono WAV at 48 kHz.
+//! usage: replay MODEL.json TAKE_midi.json OUT.wav [--chain chain.json] [--volume V] [--bend SEMITONES] [--transpose N]
+//! The take's MIDI file is a JSON list of [seconds, status, data1, data2] (see synth/takes/).
+use std::io::Write;
+use openhorn_rt::chain::{self, ChainParams};
+use openhorn_rt::control::{decode, fingered, Event};
+use openhorn_rt::engine::Model;
+use openhorn_rt::voice::Voice;
+
+fn arg(args: &[String], name: &str) -> Option<String> {
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1).cloned())
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    if a.len() < 3 { eprintln!("usage: replay MODEL.json TAKE_midi.json OUT.wav [--chain F] [--volume V] [--bend S] [--transpose N]"); std::process::exit(2) }
+    let model = Model::load(&a[0])?;
+    let ev: Vec<Vec<f64>> = serde_json::from_str(&std::fs::read_to_string(&a[1])?)?;
+    let chain = match arg(&a, "--chain") { Some(p) => chain::load(&p)?, None => ChainParams::default() };
+    let volume: f64 = arg(&a, "--volume").map(|v| v.parse().unwrap()).unwrap_or(3.0);
+    let bend: f64 = arg(&a, "--bend").map(|v| v.parse().unwrap()).unwrap_or(2.0);
+    let transpose: i32 = arg(&a, "--transpose").map(|v| v.parse().unwrap()).unwrap_or(0);
+    let mut voice = Voice::new(&model, 3.0, bend, chain);
+    voice.size = arg(&a, "--size").map(|v| v.parse().unwrap()).unwrap_or(0);
+    let dur = ev.last().map(|e| e[0]).unwrap_or(0.0) + 1.0;
+    let n = (dur * 48000.0) as usize;
+    let (mut breath, mut lip, mut state, mut i) = (0.0f64, 0.0f64, None, 0usize);
+    let mut pcm: Vec<u8> = Vec::with_capacity(n * 2);
+    let t0 = std::time::Instant::now();
+    for k in 0..n {
+        let t = k as f64 / 48000.0;
+        while i < ev.len() && ev[i][0] <= t {
+            if ev[i].len() == 4 {
+                let e = decode(ev[i][1] as u8, ev[i][2] as u8, ev[i][3] as u8);
+                state = fingered(state, e);
+                match e {
+                    Event::Breath(v) => breath = v as f64 / 127.0,
+                    Event::Bend(v) => lip = v as f64 / 8192.0,
+                    Event::NoteOn { .. } => voice.set_note(state.map(|k| (k as i32 + transpose).clamp(0, 127) as u8)),
+                    Event::NoteOff { .. } | Event::Ignored => {}
+                }
+            }
+            i += 1;
+        }
+        let o = (voice.sample(breath, lip) * volume).tanh();
+        pcm.extend_from_slice(&((o * 32767.0) as i16).to_le_bytes());
+    }
+    let mut f = std::fs::File::create(&a[2])?;
+    let len = pcm.len() as u32;
+    f.write_all(b"RIFF")?; f.write_all(&(36 + len).to_le_bytes())?; f.write_all(b"WAVEfmt ")?;
+    f.write_all(&16u32.to_le_bytes())?; f.write_all(&1u16.to_le_bytes())?; f.write_all(&1u16.to_le_bytes())?;
+    f.write_all(&48000u32.to_le_bytes())?; f.write_all(&96000u32.to_le_bytes())?; f.write_all(&2u16.to_le_bytes())?; f.write_all(&16u16.to_le_bytes())?;
+    f.write_all(b"data")?; f.write_all(&len.to_le_bytes())?; f.write_all(&pcm)?;
+    eprintln!("{dur:.1} s replayed in {:.1} s; model resets {}", t0.elapsed().as_secs_f64(), voice.resets());
+    Ok(())
+}

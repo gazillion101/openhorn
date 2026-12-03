@@ -1,0 +1,553 @@
+//! Cone alto physical model: port of synth/cone/alto.py `run` (v4: one-mass reed on a hard lay, conical bore
+//! as a staggered finite-difference Webster line, sqrt(f) wall loss as 5 relaxation sections, tone holes,
+//! bell radiation). Runs at 96 kHz. Addition over the Python reference: pads move over `pad_time` seconds
+//! instead of instantly (pad_time = 0 reproduces the reference sample for sample).
+use serde::Deserialize;
+use std::f64::consts::PI;
+
+pub const RHO: f64 = 1.2;
+pub const C: f64 = 343.0;
+pub const FS: f64 = 96000.0;
+pub const DT: f64 = 1.0 / FS;
+pub const DX: f64 = C * DT / 0.9;
+pub const R0: f64 = 6.0e-3;
+pub const TAN: f64 = 0.032;
+pub const T_HOLE: f64 = 4.0e-3;
+/// Damping (Q) of the cone-tip resonances in the mouthpiece model (alto.py APEX_Q).
+pub const APEX_Q: f64 = 30.0;
+const WK_HZ: [f64; 5] = [60.0, 250.0, 1000.0, 4000.0, 12000.0];
+const CK: [f64; 5] = [0.2588, 0.0897, 0.5224, 0.5058, 1.8241];
+
+#[derive(Deserialize, Clone)]
+pub struct Hole {
+    pub node: usize,
+    pub radius: f64,
+}
+
+#[derive(Deserialize, serde::Serialize, Clone, PartialEq, Debug)]
+#[allow(non_snake_case)]
+pub struct Params {
+    pub fr: f64,
+    pub pM: f64,
+    pub a_lo: f64,
+    pub a_phys: f64,
+    pub wid: f64,
+    pub g_pp: f64,
+    pub g_mf: f64,
+    pub g_ff: f64,
+    pub H_pp: f64,
+    pub H_mf: f64,
+    pub H_ff: f64,
+    pub qr_pp: f64,
+    pub qr_mf: f64,
+    pub qr_ff: f64,
+    /// Voicing of vented (second-register) notes: factors on reed opening, lip damping and blowing pressure.
+    #[serde(default = "one")]
+    pub vent_h: f64,
+    #[serde(default = "one")]
+    pub vent_qr: f64,
+    #[serde(default = "one")]
+    pub vent_g: f64,
+    /// Voicing of the lowest notes (below `low_below` on the horn, first register): factor on blowing pressure.
+    #[serde(default = "one")]
+    pub low_g: f64,
+    /// The same for reed opening and lip damping on the lowest notes.
+    #[serde(default = "one")]
+    pub low_h: f64,
+    #[serde(default = "one")]
+    pub low_qr: f64,
+    /// Notes on the horn below this one get the low-note voicing (first register only).
+    #[serde(default = "low_default")]
+    pub low_below: f64,
+    /// Smoothing time of breath and lip (ms): how fast the mouth pressure can rise.
+    #[serde(default = "four")]
+    pub breath_ms: f64,
+    /// Upper register, after the note has locked: the reed opening relaxes to `vent_open` times its tight starting
+    /// value over `vent_settle_ms`. A player starts an upper note tight and then opens up; a fixed tight embouchure
+    /// leaves the lowest upper-register notes dull, a fixed open one lets them drop an octave. 1.0 = no relaxing.
+    /// Reed stiffness in Pa per metre of opening. 0 = old behaviour (closing pressure fixed at pM whatever the
+    /// opening). > 0 = a physical reed: closing pressure = k_reed * opening, so a looser lip (larger opening) needs
+    /// and takes more blowing pressure; g_* are then fractions of that closing pressure (gamma in the literature).
+    #[serde(default)]
+    pub k_reed: f64,
+    /// > 0: the reed rolls onto the curved facing once it is half closed, so it stiffens progressively and never
+    /// slams shut: spring force K*y up to half the opening, then K*h^2/(4*gap). 0 = linear spring with a hard stop.
+    #[serde(default)]
+    pub lay: f64,
+    /// Turbulence in the jet through the reed gap: the flow fluctuates by this fraction (rms). The source of breath noise.
+    #[serde(default)]
+    pub reed_noise: f64,
+    /// > 1 (with `lay` 0): a reed that stiffens past half closure and does shut, at `lay_c` times the linear closing
+    /// pressure (contact force growing with the square of the travel past half closure).
+    #[serde(default)]
+    pub lay_c: f64,
+    #[serde(default = "one")]
+    pub vent_open: f64,
+    #[serde(default = "hundred")]
+    pub vent_settle_ms: f64,
+}
+
+fn hundred() -> f64 {
+    100.0
+}
+
+fn low_default() -> f64 {
+    56.0
+}
+
+fn four() -> f64 {
+    4.0
+}
+
+fn one() -> f64 {
+    1.0
+}
+
+#[derive(Deserialize, Clone)]
+pub struct Vent {
+    pub note: u8,
+    pub node: usize,
+    pub radius: f64,
+}
+
+#[derive(Deserialize, Clone)]
+pub struct Model {
+    pub n_cells: usize,
+    pub holes: Vec<Hole>,
+    #[serde(default)]
+    pub vents: Vec<Vent>,
+    /// Tuning table: cents each note on the horn (49, 50, …) sounds off; the voice corrects it by resizing the horn.
+    #[serde(default)]
+    pub tune: Vec<f64>,
+    /// Mouthpiece model: 0 = a plain volume equal to the missing cone tip; n = the tip as its first n resonances
+    /// plus the remaining volume (alto.py y_mouthpiece), which keeps octaves and twelfths aligned for every fingering.
+    #[serde(default)]
+    pub apex: usize,
+    /// Jet loss at the holes: pressure drop = hole_nl * rho * v|v| (alto.py hole_nl). Negligible in wide tone holes,
+    /// large in a narrow register vent. 0 = off (models up to v4).
+    #[serde(default)]
+    pub hole_nl: f64,
+    /// Output level of this model relative to the v4 alto (1.0), so that models are equally loud at full breath.
+    #[serde(default = "one")]
+    pub out_gain: f64,
+    /// Fixed output low-pass (Hz), from the fit: the bell beams its highs and the listener is off its axis. 0 = off.
+    #[serde(default)]
+    pub out_lp_hz: f64,
+    /// Bore: radius at the mouthpiece end (m), cone tangent, tone-hole chimney height incl. the pad's end correction (m).
+    /// Default: the v1-v10 bore (alto.py BORE).
+    #[serde(default = "bore0")]
+    pub bore: [f64; 3],
+    pub params: Params,
+}
+
+fn bore0() -> [f64; 3] {
+    [R0, TAN, T_HOLE]
+}
+
+impl Model {
+    pub fn load(path: &str) -> Result<Model, String> {
+        let s = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+        serde_json::from_str(&s).map_err(|e| format!("{path}: {e}"))
+    }
+}
+
+/// What the player does at one instant: mouth pressure (Pa), reed rest opening (m), reed/lip damping.
+#[derive(Clone, Copy, Debug)]
+pub struct Drive {
+    pub pm: f64,
+    pub h: f64,
+    pub qr: f64,
+}
+
+pub struct Engine {
+    n: usize,
+    sh: Vec<f64>,
+    rh: Vec<f64>,
+    cap_base: Vec<f64>,
+    cap: Vec<f64>,
+    sig: Vec<f64>,
+    hnode: Vec<usize>,
+    n_tone: usize,
+    vent_notes: Vec<u8>,
+    hb: Vec<f64>,
+    lh: Vec<f64>,
+    hvol: Vec<f64>,
+    target: Vec<bool>,
+    open: Vec<f64>,
+    uh: Vec<f64>,
+    p: Vec<f64>,
+    u: Vec<f64>,
+    z: [Vec<f64>; 5],
+    acc: Vec<f64>,
+    inv_rh: Vec<f64>,
+    s1: Vec<f64>,
+    s2: Vec<f64>,
+    kcap: Vec<f64>,
+    nl: Vec<f64>,
+    a_kp: Vec<f64>,
+    a_dtl: Vec<f64>,
+    a_r: Vec<f64>,
+    aq: Vec<f64>,
+    ap: Vec<f64>,
+    wk: [f64; 5],
+    y: f64,
+    v: f64,
+    ul: f64,
+    last: f64,
+    rr: f64,
+    lr: f64,
+    wr: f64,
+    pm_close: f64,
+    k_reed: f64,
+    lay: f64,
+    reed_noise: f64,
+    rs: i64,
+    lay_c: f64,
+    a_lo: f64,
+    a_phys: f64,
+    wid: f64,
+    pad_step: f64,
+    pub resets: u32,
+}
+
+impl Engine {
+    pub fn new(m: &Model, pad_time: f64) -> Engine {
+        let n = m.n_cells;
+        let [r0, tan, t_hole] = m.bore;
+        let rp: Vec<f64> = (0..=n).map(|i| r0 + tan * i as f64 * DX).collect();
+        let rh: Vec<f64> = (0..n).map(|i| r0 + tan * (i as f64 + 0.5) * DX).collect();
+        let sp: Vec<f64> = rp.iter().map(|r| PI * r * r).collect();
+        let sh: Vec<f64> = rh.iter().map(|r| PI * r * r).collect();
+        let vmp = PI * r0 * r0 * (r0 / tan) / 3.0;
+        let mut cap_base: Vec<f64> = sp.iter().map(|s| s * DX).collect();
+        cap_base[0] = vmp + sp[0] * DX / 2.0;
+        let (mut a_kp, mut a_dtl, mut a_r) = (Vec::new(), Vec::new(), Vec::new());
+        for k in 1..=m.apex {
+            let av = vmp * 6.0 / (PI * PI * (k * k) as f64);
+            let wn = k as f64 * PI * C / (r0 / tan);
+            let al = RHO * C * C / (wn * wn * av);
+            a_kp.push(av);
+            a_dtl.push(al);
+            a_r.push(wn * al / APEX_Q);
+            cap_base[0] -= av;
+        }
+        cap_base[n] = sp[n] * DX / 2.0;
+        let nh = m.holes.len() + m.vents.len();
+        let hb: Vec<f64> = m.holes.iter().map(|h| h.radius).chain(m.vents.iter().map(|v| v.radius)).collect();
+        let sho: Vec<f64> = hb.iter().map(|b| PI * b * b).collect();
+        let lh: Vec<f64> = (0..nh).map(|j| RHO * (t_hole + 1.4 * hb[j]) / sho[j]).collect();
+        // closed tone holes add their chimney volume; closed vents are taken as sealed flush (no volume)
+        let hvol: Vec<f64> = (0..nh).map(|j| if j < m.holes.len() { sho[j] * t_hole } else { 0.0 }).collect();
+        let nl: Vec<f64> = (0..nh).map(|j| m.hole_nl * RHO / (sho[j] * sho[j] * lh[j])).collect();
+        let a = rp[n];
+        let se = PI * a * a;
+        let mut e = Engine {
+            n,
+            sig: rh.iter().map(|r| m.params.a_lo / r).collect(),
+            sh,
+            rh,
+            cap: cap_base.clone(),
+            cap_base,
+            hnode: m.holes.iter().map(|h| h.node).chain(m.vents.iter().map(|v| v.node)).collect(),
+            n_tone: m.holes.len(),
+            vent_notes: m.vents.iter().map(|v| v.note).collect(),
+            hb,
+            lh,
+            hvol,
+            target: vec![false; nh],
+            open: vec![0.0; nh],
+            uh: vec![0.0; nh],
+            p: vec![0.0; n + 1],
+            u: vec![0.0; n],
+            z: std::array::from_fn(|_| vec![0.0; n]),
+            acc: vec![0.0; n],
+            inv_rh: Vec::new(),
+            s1: Vec::new(),
+            s2: Vec::new(),
+            kcap: Vec::new(),
+            nl,
+            aq: vec![0.0; a_kp.len()],
+            ap: vec![0.0; a_kp.len()],
+            a_kp,
+            a_dtl,
+            a_r,
+            wk: WK_HZ.map(|f| 2.0 * PI * f),
+            y: 0.0,
+            v: 0.0,
+            ul: 0.0,
+            last: 0.0,
+            rr: RHO * C / se,
+            lr: RHO * 0.61 * a / se,
+            wr: 2.0 * PI * m.params.fr,
+            pm_close: m.params.pM,
+            k_reed: m.params.k_reed,
+            lay: m.params.lay,
+            reed_noise: m.params.reed_noise,
+            rs: 12345,
+            lay_c: m.params.lay_c,
+            a_lo: m.params.a_lo,
+            a_phys: m.params.a_phys,
+            wid: m.params.wid,
+            pad_step: if pad_time > 0.0 { DT / pad_time } else { 2.0 },
+            resets: 0,
+        };
+        e.inv_rh = e.rh.iter().map(|r| 1.0 / r).collect();
+        e.s1 = e.sig.iter().map(|s| (1.0 - 0.5 * DT * s) / (1.0 + 0.5 * DT * s)).collect();
+        e.s2 = (0..n).map(|i| DT / (RHO * DX) * e.sh[i] / (1.0 + 0.5 * DT * e.sig[i])).collect();
+        e.kcap = vec![0.0; n + 1];
+        e.refresh_caps();
+        for i in 0..=n {
+            e.kcap[i] = DT * RHO * C * C / e.cap[i];
+        }
+        e
+    }
+
+    fn refresh_caps(&mut self) {
+        for j in 0..self.hnode.len() {
+            self.cap[self.hnode[j]] = self.cap_base[self.hnode[j]];
+        }
+        for j in 0..self.hnode.len() {
+            self.cap[self.hnode[j]] += (1.0 - self.open[j]) * self.hvol[j];       // holes may share a node
+        }
+        if !self.kcap.is_empty() {
+            for j in 0..self.hnode.len() {
+                self.kcap[self.hnode[j]] = DT * RHO * C * C / self.cap[self.hnode[j]];
+            }
+        }
+    }
+
+    /// Fingering: the `n_open` tone holes nearest the bell are open; `vent_for` opens that note's octave vent.
+    /// `instant` skips the pad travel (start-up).
+    pub fn set_fingering(&mut self, n_open: usize, vent_for: Option<u8>, instant: bool) {
+        for j in 0..self.target.len() {
+            self.target[j] = if j < self.n_tone { j < n_open } else { vent_for == Some(self.vent_notes[j - self.n_tone]) };
+            if instant {
+                self.open[j] = if self.target[j] { 1.0 } else { 0.0 };
+                if !self.target[j] {
+                    self.uh[j] = 0.0;
+                }
+            }
+        }
+        self.refresh_caps();
+    }
+
+    pub fn set_open_holes(&mut self, n_open: usize, instant: bool) {
+        self.set_fingering(n_open, None, instant)
+    }
+
+    /// One 96 kHz sample. Returns the radiated sound (d/dt of all flows leaving the bell and open holes).
+    #[inline]
+    pub fn step(&mut self, d: Drive) -> f64 {
+        let n = self.n;
+        let nh = self.hnode.len();
+        // pads
+        let mut moved = false;
+        for j in 0..nh {
+            let t = if self.target[j] { 1.0 } else { 0.0 };
+            if self.open[j] != t {
+                let o = self.open[j] + (t - self.open[j]).clamp(-self.pad_step, self.pad_step);
+                self.open[j] = o;
+                if o == 0.0 {
+                    self.uh[j] = 0.0;
+                }
+                moved = true;
+            }
+        }
+        if moved {
+            self.refresh_caps();
+        }
+        // reed (y > 0 closes); hard lay at y = h
+        let wr = self.wr;
+        let mu = if self.k_reed > 0.0 { self.k_reed / (wr * wr) } else { self.pm_close / d.h / (wr * wr) };
+        let dp = d.pm - self.p[0];
+        // end stop stiffness in units of the reed's own; the newer reed laws keep it inside what the time step can carry
+        let kstop = if self.lay > 0.0 || self.lay_c > 1.0 { (1.4 / (wr * DT)).powi(2).min(100.0) } else { 100.0 };
+        let mut ys = self.y;
+        if self.lay > 0.0 && self.y > 0.5 * d.h {
+            let (gap, gm) = (d.h - self.y, 0.5 * d.h / kstop.sqrt());
+            ys = if gap > gm { d.h * d.h / (4.0 * gap) } else { d.h * d.h / (4.0 * gm) + kstop * (gm - gap) };
+        }
+        if self.lay == 0.0 && self.lay_c > 1.0 && self.y > 0.5 * d.h {
+            let q = (self.y.min(d.h) - 0.5 * d.h) / (0.5 * d.h);
+            ys = self.y + (self.lay_c - 1.0) * d.h * q * q;
+        }
+        let mut f = dp / mu - d.qr * wr * self.v - wr * wr * ys;
+        if self.lay == 0.0 && self.y > d.h {
+            f -= kstop * wr * wr * (self.y - d.h);
+        }
+        self.v += DT * f;
+        self.y += DT * self.v;
+        let h = d.h - self.y;
+        let mut ur = if h > 0.0 { self.wid * h * (2.0 * dp.abs() / RHO).sqrt() * dp.signum() } else { 0.0 };
+        if self.reed_noise > 0.0 {
+            self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
+            ur *= 1.0 + self.reed_noise * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
+        }
+        // flows (u_new = s1*u - s2*(p[i+1]-p[i]) - DT*a_phys*acc/r, acc from the 5 loss sections on the old u)
+        if self.a_phys > 0.0 {
+            self.acc.iter_mut().for_each(|a| *a = 0.0);
+            for q in 0..5 {
+                let (ck, wkdt) = (CK[q], DT * self.wk[q]);
+                for ((z, a), u) in self.z[q].iter_mut().zip(self.acc.iter_mut()).zip(self.u.iter()) {
+                    let dq = *u - *z;
+                    *a += ck * dq;
+                    *z += wkdt * dq;
+                }
+            }
+        }
+        let ka = DT * self.a_phys;
+        let (pl, pr) = (&self.p[..n], &self.p[1..]);
+        for i in 0..n {
+            self.u[i] = self.u[i] * self.s1[i] - self.s2[i] * (pr[i] - pl[i]) - ka * self.acc[i] * self.inv_rh[i];
+        }
+        // tone holes
+        let mut rad = 0.0;
+        for j in 0..nh {
+            let o = self.open[j];
+            if o > 0.0 {
+                let closing = (1.0 - o) * 3000.0;
+                self.uh[j] += DT * (o * self.p[self.hnode[j]] / self.lh[j] - (self.a_lo / self.hb[j] + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs());
+                rad += self.uh[j];
+            }
+        }
+        // pressures
+        let mut qa = 0.0;
+        for k in 0..self.aq.len() {
+            // same operation order as alto.py, so the two engines agree to rounding (a_dtl = L, a_kp = V)
+            self.aq[k] += DT * (self.p[0] - self.ap[k] - self.a_r[k] * self.aq[k]) / self.a_dtl[k];
+            self.ap[k] += DT * RHO * C * C / self.a_kp[k] * self.aq[k];
+            qa += self.aq[k];
+        }
+        self.p[0] += self.kcap[0] * (ur - self.u[0] - qa);
+        for i in 1..n {
+            self.p[i] -= self.kcap[i] * (self.u[i] - self.u[i - 1]);
+        }
+        for j in 0..nh {
+            if self.open[j] > 0.0 {
+                let nd = self.hnode[j];
+                self.p[nd] -= self.kcap[nd] * self.uh[j];
+            }
+        }
+        let kk = self.kcap[n];
+        self.p[n] = (self.p[n] + kk * (self.u[n - 1] - self.ul)) / (1.0 + kk / self.rr);
+        self.ul += DT * self.p[n] / self.lr;
+        rad += self.ul + self.p[n] / self.rr;
+        let out = (rad - self.last) / DT;
+        self.last = rad;
+        if !out.is_finite() {
+            self.reset();
+            return 0.0;
+        }
+        out
+    }
+
+    /// Change reed and loss settings while running (GUI).
+    pub fn set_params(&mut self, par: &Params) {
+        self.wr = 2.0 * PI * par.fr;
+        self.pm_close = par.pM;
+        self.k_reed = par.k_reed;
+        self.lay = par.lay;
+        self.reed_noise = par.reed_noise;
+        self.lay_c = par.lay_c;
+        self.wid = par.wid;
+        if par.a_lo != self.a_lo || par.a_phys != self.a_phys {
+            self.a_lo = par.a_lo;
+            self.a_phys = par.a_phys;
+            for i in 0..self.n {
+                self.sig[i] = par.a_lo / self.rh[i];
+                self.s1[i] = (1.0 - 0.5 * DT * self.sig[i]) / (1.0 + 0.5 * DT * self.sig[i]);
+                self.s2[i] = DT / (RHO * DX) * self.sh[i] / (1.0 + 0.5 * DT * self.sig[i]);
+            }
+        }
+    }
+
+    /// Clear the acoustic state (after a numerical blow-up); fingering and parameters stay.
+    pub fn reset(&mut self) {
+        self.p.iter_mut().for_each(|x| *x = 0.0);
+        self.u.iter_mut().for_each(|x| *x = 0.0);
+        self.uh.iter_mut().for_each(|x| *x = 0.0);
+        self.aq.iter_mut().for_each(|x| *x = 0.0);
+        self.ap.iter_mut().for_each(|x| *x = 0.0);
+        for z in self.z.iter_mut() {
+            z.iter_mut().for_each(|x| *x = 0.0);
+        }
+        self.y = 0.0;
+        self.v = 0.0;
+        self.ul = 0.0;
+        self.last = 0.0;
+        self.resets += 1;
+    }
+}
+
+/// Turns controller values (breath 0..1, lip -1..1) into the reed drive, using the three fitted player
+/// settings (pp, mf, ff) as anchors, and smooths them (the WX5 sends 7-bit steps).
+pub struct Player {
+    par: Params,
+    breath: f64,
+    lip: f64,
+    smooth: f64,
+    voicing: f64,
+    lowv: f64,
+    settle: f64,
+}
+
+impl Player {
+    pub fn new(par: &Params) -> Player {
+        Player { par: par.clone(), breath: 0.0, lip: 0.0, smooth: 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp(), voicing: 0.0, lowv: 0.0, settle: 0.0 }
+    }
+
+    /// Breath b in 0..1: below 0.2 the pressure rises to the pp setting; 0.2 → pp, 0.6 → mf, 1.0 → ff.
+    pub fn drive_for(par: &Params, b: f64, lip: f64, vented: bool) -> Drive {
+        let lerp = |a: f64, c: f64, t: f64| a + (c - a) * t;
+        let (g, h, qr) = if b < 0.2 {
+            (par.g_pp * b / 0.2, par.H_pp, par.qr_pp)
+        } else if b < 0.6 {
+            let t = (b - 0.2) / 0.4;
+            (lerp(par.g_pp, par.g_mf, t), lerp(par.H_pp, par.H_mf, t), lerp(par.qr_pp, par.qr_mf, t))
+        } else {
+            let t = ((b - 0.6) / 0.4).min(1.0);
+            (lerp(par.g_mf, par.g_ff, t), lerp(par.H_mf, par.H_ff, t), lerp(par.qr_mf, par.qr_ff, t))
+        };
+        // lip (pitch-bend sensor): biting closes the reed opening, relaxing opens it (±30 %)
+        let (vg, vh, vq) = if vented { (par.vent_g, par.vent_h, par.vent_qr) } else { (1.0, 1.0, 1.0) };
+        // blowing pressure is a fraction of the closing pressure of the embouchure chosen for this breath and register;
+        // the lip sensor then bends the opening without changing the breath
+        let close = if par.k_reed > 0.0 { par.k_reed * h * vh } else { par.pM };
+        Drive { pm: g * vg * close, h: h * vh * (1.0 - 0.3 * lip.clamp(-1.0, 1.0)), qr: qr * vq }
+    }
+
+    /// A new note starts: the upper-register embouchure goes back to its tight starting position.
+    pub fn retrigger(&mut self) {
+        self.settle = 0.0;
+    }
+
+    pub fn low_below(&self) -> f64 {
+        self.par.low_below
+    }
+
+    pub fn set_params(&mut self, par: &Params) {
+        self.par = par.clone();
+        self.smooth = 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp();
+    }
+
+    #[inline]
+    pub fn next(&mut self, breath_target: f64, lip_target: f64, vented: bool, low: bool) -> Drive {
+        self.breath += self.smooth * (breath_target - self.breath);
+        self.lip += self.smooth * (lip_target - self.lip);
+        self.voicing += self.smooth * ((if vented { 1.0 } else { 0.0 }) - self.voicing);
+        let a = Self::drive_for(&self.par, self.breath, self.lip, false);
+        let mut b = Self::drive_for(&self.par, self.breath, self.lip, true);
+        if vented && self.breath > 0.05 {
+            self.settle += (1.0 - (-DT / (self.par.vent_settle_ms.max(1.0) / 1000.0)).exp()) * (1.0 - self.settle);
+        } else {
+            self.settle = 0.0;
+        }
+        b.h *= 1.0 + (self.par.vent_open - 1.0) * self.settle;
+        let v = self.voicing;
+        self.lowv += self.smooth * ((if low { 1.0 } else { 0.0 }) - self.lowv);
+        let lg = 1.0 + (self.par.low_g - 1.0) * self.lowv;
+        let lh = 1.0 + (self.par.low_h - 1.0) * self.lowv;
+        let lq = 1.0 + (self.par.low_qr - 1.0) * self.lowv;
+        Drive { pm: (a.pm + (b.pm - a.pm) * v) * lg, h: (a.h + (b.h - a.h) * v) * lh, qr: (a.qr + (b.qr - a.qr) * v) * lq }
+    }
+}

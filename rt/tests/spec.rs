@@ -1,0 +1,99 @@
+//! Property tests: rt/src/control.rs against the Agda oracle (build/Main). Run via `make spec-check`.
+//! Skipped (pass) unless OPENHORN_ORACLE is set; OPENHORN_REQUIRE_ORACLE=1 makes a missing oracle a failure.
+use proptest::prelude::*;
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::Mutex;
+use openhorn_rt::control::*;
+
+struct Oracle {
+    _child: Child,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+}
+
+static ORACLE: Mutex<Option<Oracle>> = Mutex::new(None);
+
+fn ask(line: &str) -> Option<serde_json::Value> {
+    let path = match std::env::var("OPENHORN_ORACLE") {
+        Ok(p) => p,
+        Err(_) => {
+            assert!(std::env::var("OPENHORN_REQUIRE_ORACLE").is_err(), "OPENHORN_ORACLE not set");
+            return None;
+        }
+    };
+    let mut g = ORACLE.lock().unwrap();
+    if g.is_none() {
+        let mut child = Command::new(&path).env_remove("LD_LIBRARY_PATH").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("start oracle");
+        let stdin = child.stdin.take().unwrap();
+        let stdout = BufReader::new(child.stdout.take().unwrap());
+        *g = Some(Oracle { _child: child, stdin, stdout });
+    }
+    let o = g.as_mut().unwrap();
+    writeln!(o.stdin, "{line}").unwrap();
+    o.stdin.flush().unwrap();
+    let mut out = String::new();
+    o.stdout.read_line(&mut out).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&out).expect("oracle JSON");
+    assert!(v.get("error").is_none(), "oracle rejected {line:?}: {out}");
+    Some(v)
+}
+
+fn event_json(e: Event) -> serde_json::Value {
+    use serde_json::json;
+    match e {
+        Event::NoteOn { key, vel } => json!({"ev":"on","key":key,"vel":vel}),
+        Event::NoteOff { key } => json!({"ev":"off","key":key}),
+        Event::Breath(v) => json!({"ev":"breath","v":v}),
+        Event::Bend(v) => json!({"ev":"bend","v":v}),
+        Event::Ignored => json!({"ev":"ignored"}),
+    }
+}
+
+#[test]
+fn vocabulary_handshake() {
+    if let Some(v) = ask("ops") {
+        let mut spec: Vec<String> = v["ops"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).filter(|x| x.starts_with("wx.")).collect();
+        let mut ours: Vec<String> = OPS.iter().map(|s| s.to_string()).collect();
+        spec.sort();
+        ours.sort();
+        assert_eq!(spec, ours, "vocabulary drifted between spec/Oracle.agda and rt/src/control.rs");
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(400))]
+
+    #[test]
+    fn place_matches(n in 0u8..128) {
+        if let Some(v) = ask(&format!("wx.place {n}")) {
+            let p = place(n);
+            prop_assert_eq!(v["note"].as_u64().unwrap(), p.on_horn as u64);
+            prop_assert_eq!(v["oct"].as_i64().unwrap(), p.oct as i64);
+        }
+    }
+
+    #[test]
+    fn holes_matches(n in 49u8..=73) {
+        if let Some(v) = ask(&format!("wx.holes {n}")) { prop_assert_eq!(v["v"].as_u64().unwrap(), holes(n) as u64); }
+    }
+
+    #[test]
+    fn vent_matches(n in 0u8..128) {
+        if let Some(v) = ask(&format!("wx.vent {n}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), vent(n)); }
+    }
+
+    #[test]
+    fn decode_matches(s in 128u8..=255, a in 0u8..128, b in 0u8..128) {
+        if let Some(v) = ask(&format!("wx.midi {s} {a} {b}")) { prop_assert_eq!(v, event_json(decode(s, a, b))); }
+    }
+
+    #[test]
+    fn fingered_matches(msgs in proptest::collection::vec((prop_oneof![Just(0x90u8), Just(0x80u8), Just(0xB0u8), Just(0xE0u8), 128u8..=255], 0u8..128, 0u8..128), 0..12)) {
+        let line = msgs.iter().map(|(s, a, b)| format!("{s} {a} {b}")).collect::<Vec<_>>().join(" ");
+        if let Some(v) = ask(format!("wx.fingered {line}").trim_end()) {
+            let ours = msgs.iter().fold(None, |st, (s, a, b)| fingered(st, decode(*s, *a, *b)));
+            prop_assert_eq!(v["v"].as_u64().map(|x| x as u8), ours);
+        }
+    }
+}

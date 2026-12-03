@@ -1,0 +1,92 @@
+//! One playable voice at 48 kHz: controller values in, sound out. Used by `play` (live) and `replay` (offline).
+use crate::chain::{Chain, ChainParams};
+use crate::control::{holes, place, vent};
+use crate::engine::{Engine, Model, Params, Player};
+
+pub const OUT_SCALE: f64 = 1.0 / 60.0;       // model units -> roughly ±0.3 at full breath
+
+pub struct Voice {
+    eng: Engine,
+    player: Player,
+    pub chain: Chain,
+    cur_note: Option<u8>,
+    vented: bool,
+    low: bool,
+    oct: f64,
+    phase: f64,
+    prev: f64,
+    cur: f64,
+    lp: f64,
+    pub bend_range: f64,
+    out_gain: f64,
+    out_lp: f64,
+    lp2: f64,
+    tune: Vec<f64>,
+    tune_oct: f64,
+    tune_s: f64,
+    /// Horn size in semitones (0 = the alto-sized horn as designed; -5 = a tenor-sized one; +7 soprano; -12 baritone).
+    /// The fingering is taken for `note - size`, and the whole horn is scaled to sound `size` semitones higher.
+    pub size: i32,
+    last_size: i32,
+}
+
+impl Voice {
+    pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
+        Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
+                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, size: 0, last_size: 0 }
+    }
+
+    pub fn resets(&self) -> u32 { self.eng.resets }
+
+    /// Change reed, loss and player settings while running.
+    pub fn set_params(&mut self, par: &Params) {
+        self.eng.set_params(par);
+        self.player.set_params(par);
+    }
+
+    /// `note`: the fingered MIDI note (after transpose), if any yet.
+    pub fn set_note(&mut self, note: Option<u8>) {
+        if let Some(n) = note {
+            if self.cur_note != Some(n) || self.size != self.last_size {
+                self.last_size = self.size;
+                let pl = place((n as i32 - self.size).clamp(0, 127) as u8);
+                self.eng.set_fingering(holes(pl.on_horn), if vent(pl.on_horn) { Some(pl.on_horn) } else { None }, self.cur_note.is_none());
+                self.oct = pl.oct as f64;
+                self.vented = vent(pl.on_horn);
+                self.player.retrigger();
+                self.low = (pl.on_horn as f64) < self.player.low_below();
+                self.tune_oct = -self.tune.get((pl.on_horn as usize).saturating_sub(49)).copied().unwrap_or(0.0) / 1200.0;
+                self.cur_note = Some(n);
+            }
+        }
+    }
+
+    /// One 48 kHz sample. breath 0..1, lip -1..1.
+    #[inline]
+    pub fn sample(&mut self, breath: f64, lip: f64) -> f64 {
+        let (l, r) = self.sample_stereo(breath, lip);
+        0.5 * (l + r)
+    }
+
+    /// One 48 kHz stereo sample (echo and reverb are stereo).
+    #[inline]
+    pub fn sample_stereo(&mut self, breath: f64, lip: f64) -> (f64, f64) {
+        self.tune_s += 0.01 * (self.tune_oct - self.tune_s);          // glide the correction over ~2 ms
+        let ratio = 2f64.powf(self.oct + self.tune_s + (self.size as f64 + lip * self.bend_range) / 12.0);
+        self.phase += 2.0 * ratio;                    // engine steps (96 kHz at ratio 1) per output sample
+        let k = self.phase.floor() as usize;
+        self.phase -= k as f64;
+        let mut sum = 0.0;
+        for _ in 0..k {
+            let d = self.player.next(breath, lip, self.vented, self.low);
+            let x = self.eng.step(d);
+            self.prev = self.cur;
+            self.cur = x;
+            sum += x;
+        }
+        let y = if k >= 2 { sum / k as f64 } else { self.prev + (self.cur - self.prev) * self.phase };
+        self.lp += 0.6 * (y - self.lp);
+        self.lp2 += self.out_lp * (self.lp - self.lp2);
+        self.chain.process_stereo(self.lp2 * OUT_SCALE * self.out_gain, breath)
+    }
+}

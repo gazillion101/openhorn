@@ -1,0 +1,9 @@
+/build/
+/spec/_build/
+/synth/.venv/
+__pycache__/
+/rt/target/
+*.wav
+*.flac
+*.mp3
+*.mp4

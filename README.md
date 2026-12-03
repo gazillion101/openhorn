@@ -1,0 +1,58 @@
+# Openhorn
+
+A physical model of a saxophone that you play from a wind controller, in real time.
+
+The horn is simulated as an air column: a conical bore with tone holes, a bell, a mouthpiece and a reed, solved
+sample by sample. Notes are played the way the instrument plays them, by opening holes and blowing, so slurs,
+attacks, octave breaks and breath noise come out of the physics instead of being added afterwards.
+
+Status: research prototype. One instrument (an alto), two registers, playable live from a Yamaha WX5 over MIDI.
+It is not finished, and the known faults are listed below.
+
+## What is here
+
+| Path | What it is |
+|---|---|
+| `rt/` | Rust real-time engine. `play` and `gui` play live from MIDI; `render` and `replay` render offline. Model files are `rt/alto_v*.json`. |
+| `synth/cone/` | Python reference of the same model (`alto.py`), and the fit of its reed, loss and bore parameters to recordings of a real alto (`fit.py`). The Rust engine is checked against it sample by sample. |
+| `synth/takes/` | Playability tests: a generated etude and replays of recorded performances, judged for wrong notes. |
+| `spec/` | Rules the code must follow, written in Agda and compiled to an oracle that the tests ask (MIDI decoding, note to fingering, register and size rules). |
+| `hardware/mouthpiece/` | CAD sketch of an instrumented test mouthpiece (visualisation only). |
+
+## Run it
+
+```
+cd rt
+cargo build --release
+./target/release/gui alto_v14.json --chain chain_natural.json
+```
+
+The GUI listens on the first MIDI input. It expects breath on CC 2 and lip on pitch bend, as a WX5 sends them.
+`chain_natural.json` switches the effects off, apart from a little room reverb.
+
+The Python side needs `numpy`, `numba`, `cma` and `soundfile`.
+
+## How the model was made
+
+The tone holes of a given bore are placed and sized from its input impedance (`alto.tune`). Reed stiffness and
+resonance, wall loss, the player's embouchure at three dynamics and the bore's end radius, taper and chimney height
+are then fitted so that the radiated spectrum, noise level and attack time match anechoic recordings of a real
+alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
+Instrument Samples.
+
+## Known faults (model `alto_v14`)
+
+- The top two notes of the second register (sounding C5, C#5) can jump an octave when tongued.
+- Tongued low notes (sounding D3, E3) can jump an octave.
+- Soft playing is brighter than a real alto; loud playing is darker above about 1.6 kHz.
+- Notes above the second register are played on a scaled-down copy of the same horn.
+- The bore is a straight cone. A real saxophone is not, and the measurements show where that matters.
+
+## Spec
+
+`spec/VlSysex.agda` describes the SysEx framing of a Yamaha VL70-m, which the project uses as a reference device.
+Its implementation is not part of this repository.
+
+## Licence
+
+Apache License 2.0, see `LICENSE`.

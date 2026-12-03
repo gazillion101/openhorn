@@ -1,0 +1,219 @@
+{-# OPTIONS --safe #-}
+-- Wire adapter only: one request line in, one JSON line out.
+--   "ops"                       → {"ops":["checksum",...]}
+--   "<op> <int> <int> ..."      → {"v":N} | {"bytes":[...]} | {"data":[...]|null}
+--   anything that does not read → {"error":"Bad"}
+module Oracle where
+
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
+open import Data.Char.Base using (Char)
+open import Data.Integer.Base as ℤ using (ℤ; +_; -[1+_])
+open import Data.List.Base as List using (List; []; _∷_; map)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.Maybe.Base using (Maybe; just; nothing)
+open import Data.Nat.Base using (ℕ; suc)
+open import Data.Nat.Show as NatShow using (readMaybe)
+open import Data.String.Base as String using (String; _++_; words; intersperse; toList; fromList)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+
+import Data.Integer.Show as IntShow
+import Data.Nat.Show as NS
+
+open import VlSysex
+open import WxControl
+
+------------------------------------------------------------------------
+-- Vocabulary
+
+data Op : Set where
+  checksumOp requestOp paramOp bulkOp dumpOp s7decOp s7encOp clampOp : Op
+  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp : Op
+
+opText : Op → String
+opText checksumOp = "checksum"
+opText requestOp  = "request"
+opText paramOp    = "param"
+opText bulkOp     = "bulk"
+opText dumpOp     = "dump"
+opText s7decOp    = "s7dec"
+opText s7encOp    = "s7enc"
+opText clampOp    = "clamp"
+opText wxPlaceOp     = "wx.place"
+opText wxHolesOp    = "wx.holes"
+opText wxVentOp     = "wx.vent"
+opText wxMidiOp     = "wx.midi"
+opText wxFingeredOp = "wx.fingered"
+
+opP : String → Maybe Op
+opP "checksum" = just checksumOp
+opP "request"  = just requestOp
+opP "param"    = just paramOp
+opP "bulk"     = just bulkOp
+opP "dump"     = just dumpOp
+opP "s7dec"    = just s7decOp
+opP "s7enc"    = just s7encOp
+opP "clamp"    = just clampOp
+opP "wx.place"     = just wxPlaceOp
+opP "wx.holes"    = just wxHolesOp
+opP "wx.vent"     = just wxVentOp
+opP "wx.midi"     = just wxMidiOp
+opP "wx.fingered" = just wxFingeredOp
+opP _          = nothing
+
+allOps : List Op
+allOps = checksumOp ∷ requestOp ∷ paramOp ∷ bulkOp ∷ dumpOp ∷ s7decOp ∷ s7encOp ∷ clampOp
+       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ []
+
+allOps-complete : ∀ o → o ∈ allOps
+allOps-complete checksumOp = here refl
+allOps-complete requestOp  = there (here refl)
+allOps-complete paramOp    = there (there (here refl))
+allOps-complete bulkOp     = there (there (there (here refl)))
+allOps-complete dumpOp     = there (there (there (there (here refl))))
+allOps-complete s7decOp    = there (there (there (there (there (here refl)))))
+allOps-complete s7encOp    = there (there (there (there (there (there (here refl))))))
+allOps-complete clampOp    = there (there (there (there (there (there (there (here refl)))))))
+allOps-complete wxPlaceOp     = there (there (there (there (there (there (there (there (here refl))))))))
+allOps-complete wxHolesOp    = there (there (there (there (there (there (there (there (there (here refl)))))))))
+allOps-complete wxMidiOp     = there (there (there (there (there (there (there (there (there (there (here refl))))))))))
+allOps-complete wxFingeredOp = there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))
+allOps-complete wxVentOp     = there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))
+
+opP-opText : ∀ o → opP (opText o) ≡ just o
+opP-opText checksumOp = refl
+opP-opText requestOp  = refl
+opP-opText paramOp    = refl
+opP-opText bulkOp     = refl
+opP-opText dumpOp     = refl
+opP-opText s7decOp    = refl
+opP-opText s7encOp    = refl
+opP-opText clampOp    = refl
+opP-opText wxPlaceOp     = refl
+opP-opText wxHolesOp    = refl
+opP-opText wxVentOp     = refl
+opP-opText wxMidiOp     = refl
+opP-opText wxFingeredOp = refl
+
+------------------------------------------------------------------------
+-- Reading numbers
+
+natP : String → Maybe ℕ
+natP = readMaybe 10
+
+intP : String → Maybe ℤ
+intP s with toList s
+... | '-' ∷ cs with natP (fromList cs)
+...   | just 0       = just (+ 0)
+...   | just (suc n) = just -[1+ n ]
+...   | nothing      = nothing
+intP s | _ = Data.Maybe.Base.map +_ (natP s)
+
+natsP : List String → Maybe (List ℕ)
+natsP []       = just []
+natsP (w ∷ ws) with natP w | natsP ws
+... | just n | just ns = just (n ∷ ns)
+... | _      | _       = nothing
+
+------------------------------------------------------------------------
+-- Printing
+
+showNat : ℕ → String
+showNat = NS.show
+
+showInt : ℤ → String
+showInt = IntShow.show
+
+jsonList : List ℕ → String
+jsonList xs = "[" ++ intersperse "," (map showNat xs) ++ "]"
+
+quoted : String → String
+quoted s = "\"" ++ s ++ "\""
+
+bad : String
+bad = "{\"error\":\"Bad\"}"
+
+vNat : ℕ → String
+vNat n = "{\"v\":" ++ showNat n ++ "}"
+
+vInt : ℤ → String
+vInt z = "{\"v\":" ++ showInt z ++ "}"
+
+bytesOut : List ℕ → String
+bytesOut bs = "{\"bytes\":" ++ jsonList bs ++ "}"
+
+------------------------------------------------------------------------
+-- Evaluate
+
+eventOut : Event → String
+eventOut (noteOn k v) = "{\"ev\":\"on\",\"key\":" ++ showNat k ++ ",\"vel\":" ++ showNat v ++ "}"
+eventOut (noteOff k)  = "{\"ev\":\"off\",\"key\":" ++ showNat k ++ "}"
+eventOut (breath v)   = "{\"ev\":\"breath\",\"v\":" ++ showNat v ++ "}"
+eventOut (bend v)     = "{\"ev\":\"bend\",\"v\":" ++ showInt v ++ "}"
+eventOut ignored      = "{\"ev\":\"ignored\"}"
+
+-- wx.fingered: fold a message sequence (s d1 d2 triples) into the fingered note: {"v":N} or {"v":null}
+fingeredAll : Maybe ℕ → List ℕ → Maybe (Maybe ℕ)
+fingeredAll st [] = just st
+fingeredAll st (s ∷ a ∷ b ∷ rest) = fingeredAll (fingered st (decode s a b)) rest
+fingeredAll _ _ = nothing
+
+run : Op → List String → String
+run checksumOp ws with natsP ws
+... | just bs = vNat (checksum bs)
+... | nothing = bad
+run requestOp ws with natsP ws
+... | just (d ∷ ah ∷ am ∷ al ∷ []) = bytesOut (request d ah am al)
+... | _ = bad
+run paramOp ws with natsP ws
+... | just (d ∷ ah ∷ am ∷ al ∷ dd ∷ []) = bytesOut (paramChange d ah am al dd)
+... | _ = bad
+run bulkOp ws with natsP ws
+... | just (d ∷ ah ∷ am ∷ al ∷ dat) = bytesOut (bulk d ah am al dat)
+... | _ = bad
+run dumpOp ws with natsP ws
+... | just (d ∷ ah ∷ am ∷ al ∷ msg) with parseDump d ah am al msg
+...   | just dat = "{\"data\":" ++ jsonList dat ++ "}"
+...   | nothing  = "{\"data\":null}"
+run dumpOp ws | _ = bad
+run s7decOp (w ∷ []) with natP w
+... | just b = vInt (decS7 b)
+... | nothing = bad
+run s7decOp _ = bad
+run s7encOp (w ∷ []) with intP w
+... | just z = vNat (encS7 z)
+... | nothing = bad
+run s7encOp _ = bad
+run clampOp (a ∷ b ∷ c ∷ []) with intP a | intP b | intP c
+... | just lo | just hi | just v = vInt (clamp lo hi v)
+... | _ | _ | _ = bad
+run clampOp _ = bad
+run wxPlaceOp (w ∷ []) with natP w
+... | just n = "{\"note\":" ++ showNat (Place.onHorn (place n)) ++ ",\"oct\":" ++ showInt (Place.oct (place n)) ++ "}"
+... | nothing = bad
+run wxPlaceOp _ = bad
+run wxVentOp (w ∷ []) with natP w
+... | just n = if vent n then "{\"v\":true}" else "{\"v\":false}"
+... | nothing = bad
+run wxVentOp _ = bad
+run wxHolesOp (w ∷ []) with natP w
+... | just n = vNat (holes n)
+... | nothing = bad
+run wxHolesOp _ = bad
+run wxMidiOp ws with natsP ws
+... | just (s ∷ a ∷ b ∷ []) = eventOut (decode s a b)
+... | _ = bad
+run wxFingeredOp ws with natsP ws
+... | nothing = bad
+... | just ns with fingeredAll nothing ns
+...   | just (just n) = vNat n
+...   | just nothing  = "{\"v\":null}"
+...   | nothing       = bad
+
+evaluate : String → String
+evaluate line with words line
+... | "ops" ∷ [] = "{\"ops\":[" ++ intersperse "," (map (λ o → quoted (opText o)) allOps) ++ "]}"
+... | w ∷ ws with opP w
+...   | just o  = run o ws
+...   | nothing = bad
+evaluate line | [] = bad
