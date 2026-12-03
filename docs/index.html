@@ -26,7 +26,8 @@
   label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--dim); }
   input[type=range] { accent-color: var(--brass); width: 150px; }
   #status { font-size: 14px; color: var(--dim); min-height: 21px; margin-top: 10px; }
-  #keys { position: relative; height: 150px; margin-top: 14px; user-select: none; touch-action: none; border-radius: 6px; overflow: hidden; }
+  #keys, #keys * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #keys { position: relative; height: 150px; margin-top: 14px; touch-action: none; border-radius: 6px; overflow: hidden; }
   .w, .b { position: absolute; top: 0; border-radius: 0 0 4px 4px; }
   .w { background: var(--key); height: 100%; border-right: 1px solid #8d8a84; }
   .b { background: #15161a; height: 60%; z-index: 1; }
@@ -123,7 +124,8 @@ function paint() { for (const el of $("keys").children) el.classList.toggle("on"
     box.appendChild(d);
   }
   const keyAt = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.dataset.k ? +el.dataset.k : null; };
-  box.addEventListener("pointerdown", (e) => { const k = keyAt(e); if (k === null) return; box.setPointerCapture(e.pointerId); pressY = e.clientY; noteOn(k); });
+  for (const ev of ["touchstart", "touchmove", "contextmenu", "selectstart"]) box.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  box.addEventListener("pointerdown", (e) => { e.preventDefault(); const k = keyAt(e); if (k === null) return; box.setPointerCapture(e.pointerId); pressY = e.clientY; noteOn(k); });
   box.addEventListener("pointermove", (e) => {
     if (held === null) return;
     const k = keyAt(e);
@@ -153,26 +155,29 @@ $("bare").onclick = () => { const b = $("bare"); b.setAttribute("aria-pressed", 
 $("start").onclick = async () => {
   $("start").disabled = true;
   try {
+    // Made first, inside the tap: a phone only lets sound start from a touch. "playback" keeps an iPhone's silent switch from muting it.
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+    ctx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
+    ctx.resume();
     status("Loading the instrument…");
     const bytes = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ": " + r.status); return new Uint8Array(await r.arrayBuffer()); };
     const [wasm, model, chain] = await Promise.all([bytes("openhorn.wasm"), bytes("alto.json"), bytes("chain.json")]);
-    ctx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
     if (ctx.sampleRate !== 48000) throw new Error("this browser will not run audio at 48 kHz (it gave " + ctx.sampleRate + " Hz)");
     await ctx.audioWorklet.addModule("worklet.js");
     node = new AudioWorkletNode(ctx, "openhorn", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm, model, chain } });
     node.port.onmessage = (e) => {
       if (e.data.ready === false) status("The instrument file was refused by the engine.");
-      if (e.data.ready === true) { status("Ready. Play the keys below."); settings(); }
+      if (e.data.ready === true) { status("Ready. Play the keys below." + (/iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.audioSession ? " If you hear nothing, switch off silent mode (the switch on the side of the phone)." : "")); settings(); }
       if (e.data.load !== undefined) status("Playing. The model takes " + Math.round(e.data.load * 100) + " % of real time on this device" + (e.data.load > 0.8 ? ": too slow, expect dropouts." : "."));
     };
     analyser = new AnalyserNode(ctx, { fftSize: 4096, smoothingTimeConstant: 0.6 });
     node.connect(analyser); node.connect(ctx.destination);
     await ctx.resume();
     $("bare").disabled = false; $("midi").disabled = !navigator.requestMIDIAccess;
-    if (!navigator.requestMIDIAccess) $("midi").title = "This browser has no Web MIDI; the on-screen keyboard still works.";
+    if (!navigator.requestMIDIAccess) $("midi").textContent = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "No MIDI on iPhone or iPad browsers" : "This browser has no Web MIDI";
     $("start").textContent = "Sound is on";
     draw();
-  } catch (err) { status("Could not start: " + err.message); $("start").disabled = false; }
+  } catch (err) { status("Could not start: " + err.message); $("start").disabled = false; if (ctx) ctx.close(); ctx = null; }
 };
 $("midi").onclick = async () => {
   try {
