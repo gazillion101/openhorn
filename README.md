@@ -9,6 +9,24 @@ attacks, octave breaks and breath noise come out of the physics instead of being
 Status: research prototype. One instrument (an alto), two registers, playable live from a Yamaha WX5 over MIDI.
 It is not finished, and the known faults are listed below.
 
+## Background
+
+Physical modelling of wind instruments reached players through Stanford. Julius Smith's digital waveguide work at
+CCRMA was licensed to Yamaha in 1989, and Yamaha's development led to the VL1 in 1994 and the VL70-m module that
+many wind-controller players still use. Stanford's own physical-modelling project, Sondius, started in 1993, and
+in 1997 Stanford and Yamaha pooled their patents (more than 400 patents and applications) into the joint
+Sondius-XG licensing programme. The early patents have since expired, and the hardware of that generation has not
+been made for a long time.
+
+A waveguide was the way to make a physical model fit the processors of the 1990s. Today a laptop can solve the air
+column directly: the bore as it is shaped, every tone hole, the reed as a moving part. That is what this project
+does.
+
+It is written by a physicist and programmer who has played a WX5 into a VL70-m for years and wants the instrument
+that should have come next: the same playing feel, a model that can be opened and understood, and controls an
+ordinary player can use. The VL70-m serves here as the reference for how such an instrument responds. This project
+is independent of Yamaha and Stanford and uses none of their code or voice data.
+
 ## What is here
 
 | Path | What it is |
