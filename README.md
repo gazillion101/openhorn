@@ -22,6 +22,12 @@ A waveguide was the way to make a physical model fit the processors of the 1990s
 column directly: the bore as it is shaped, every tone hole, the reed as a moving part. That is what this project
 does.
 
+It also means the horn no longer has to be simplified to fit the method. The solver works on a bore of any
+profile, cell by cell, so the model can follow a real instrument: the neck's own taper, the bow, the flare of the
+bell, each tone hole at its measured place and size. The current model still uses a straight cone; moving to a
+realistic, freely shaped bore is the next step, and the measurements against a real alto already show where the
+cone falls short.
+
 It is written by a physicist and programmer who has played a WX5 into a VL70-m for years and wants the instrument
 that should have come next: the same playing feel, a model that can be opened and understood, and controls an
 ordinary player can use. The VL70-m serves here as the reference for how such an instrument responds. This project
