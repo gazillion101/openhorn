@@ -64,6 +64,7 @@
       <button id="midi" disabled title="Play from a wind controller or any MIDI keyboard">Connect MIDI</button>
     </div>
     <div id="status">Press “Start sound”. Nothing plays until you do.</div>
+    <div id="midinote" class="dim"></div>
     <div id="keys" aria-label="Keyboard"></div>
     <div class="dim" style="margin-top:8px">Hold a key and drag up to bite the reed, down to relax it. Computer keys: A W S E D F T G Y H U J K, Z and X shift the octave.</div>
     <canvas id="scope" width="940" height="120" aria-label="Spectrum of the sound"></canvas>
@@ -181,13 +182,14 @@ $("start").onclick = async () => {
 };
 $("midi").onclick = async () => {
   try {
+    $("midinote").textContent = "Waiting for the browser to allow MIDI. Look for a prompt at the address bar.";
     const access = await navigator.requestMIDIAccess();
     const hook = () => { let n = 0; for (const inp of access.inputs.values()) { n++; inp.onmidimessage = (e) => { if (e.data.length === 3 && e.data[0] >= 0x80 && e.data[0] < 0xF0) midi(e.data[0], e.data[1], e.data[2]); }; } return n; };
     const n = hook(); access.onstatechange = hook;
-    $("midi").textContent = n ? "MIDI connected (" + n + ")" : "No MIDI device found";
+    $("midi").textContent = n ? "MIDI connected (" + n + ")" : "No MIDI device found"; $("midinote").textContent = "";
   } catch (err) {
     $("midi").textContent = "MIDI not allowed";
-    status("The browser refused MIDI (" + err.name + (err.message ? ": " + err.message : "") + "). " + (/Firefox/.test(navigator.userAgent) ? "Firefox asks to add a small site permission add-on before it allows MIDI: press the button again and accept the prompt at the address bar. If no prompt comes, a past refusal is remembered: clear it from the padlock icon." : "Check the site permissions at the address bar."));
+    $("midinote").textContent = ("The browser refused MIDI (" + err.name + (err.message ? ": " + err.message : "") + "). " + (/Firefox/.test(navigator.userAgent) ? "Firefox asks to add a small site permission add-on before it allows MIDI: press the button again and accept the prompt at the address bar. If no prompt comes, either this is a private window (Firefox allows no MIDI there) or a past refusal is remembered: open the site in a normal window, or clear the permission from the icon left of the address." : "Check the site permissions at the address bar."));
   }
 };
 function draw() {
