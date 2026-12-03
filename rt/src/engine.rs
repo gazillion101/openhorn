@@ -10,6 +10,13 @@ pub const C: f64 = 343.0;
 pub const FS: f64 = 96000.0;
 pub const DT: f64 = 1.0 / FS;
 pub const DX: f64 = C * DT / 0.9;
+
+/// Speed of sound (m/s) and air density (kg/m^3) at `air_c` degrees Celsius. `C` and `RHO` are the values at 20 degrees;
+/// the cell length `DX` does not change with temperature (alto.py `air`).
+pub fn air(air_c: f64) -> (f64, f64) {
+    let k = (273.15 + air_c) / 293.15;
+    (C * k.sqrt(), RHO * (1.0 / k))
+}
 pub const R0: f64 = 6.0e-3;
 pub const TAN: f64 = 0.032;
 pub const T_HOLE: f64 = 4.0e-3;
@@ -133,6 +140,12 @@ pub struct Model {
     /// Fixed output low-pass (Hz), from the fit: the bell beams its highs and the listener is off its axis. 0 = off.
     #[serde(default)]
     pub out_lp_hz: f64,
+    /// Temperature of the air in the bore, degrees Celsius (spec/HornFile.agda: 0 to 45; none given = 20).
+    #[serde(default = "air0")]
+    pub air_c: f64,
+    /// Bell end correction as a fraction of the end radius (spec/HornFile.agda: 0.05 to 1; none given = 0.61).
+    #[serde(default = "end0")]
+    pub end_corr: f64,
     /// Bore. Default: the v1-v10 cone (alto.py BORE).
     #[serde(default = "bore0")]
     pub bore: Bore,
@@ -147,7 +160,17 @@ pub enum Bore {
     Cone([f64; 3]),
     /// Any tube: radius at the n_cells + 1 nodes and at the n_cells cell centres (m); the mouthpiece as the length (m)
     /// and volume (m^3) of the cone tip it stands for; chimney height (m).
-    Profile { rp: Vec<f64>, rh: Vec<f64>, x0: f64, vmp: f64, t_hole: f64 },
+    /// `t_hole` is the acoustic length of an open hole (chimney plus the pad's end correction); `t_closed` the height
+    /// of air a closed hole adds (the chimney alone; default `t_hole`).
+    Profile { rp: Vec<f64>, rh: Vec<f64>, x0: f64, vmp: f64, t_hole: f64, #[serde(default)] t_closed: Option<f64> },
+}
+
+fn end0() -> f64 {
+    crate::control::DEFAULT_END as f64 / 1000.0
+}
+
+fn air0() -> f64 {
+    crate::control::DEFAULT_AIR as f64 / 10.0
 }
 
 fn bore0() -> Bore {
@@ -159,7 +182,7 @@ impl Model {
         let s = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
         let m: Model = serde_json::from_str(&s).map_err(|e| format!("{path}: {e}"))?;
         if !m.valid() {
-            return Err(format!("{path}: not a valid horn (spec/HornFile.agda: 15 tone holes from the bell upward, holes and vents inside the bore, radius tables of n_cells + 1 and n_cells entries)"));
+            return Err(format!("{path}: not a valid horn (spec/HornFile.agda: 15 tone holes from the bell upward, holes and vents inside the bore, radius tables of n_cells + 1 and n_cells entries, air between 0 and 45 degrees, bell end correction between 0.05 and 1)"));
         }
         Ok(m)
     }
@@ -172,7 +195,8 @@ impl Model {
         };
         let holes: Vec<usize> = self.holes.iter().map(|h| h.node).collect();
         let vents: Vec<usize> = self.vents.iter().map(|v| v.node).collect();
-        crate::control::horn_valid(self.n_cells, rp, rh, &holes, &vents)
+        crate::control::horn_valid(self.n_cells, rp, rh, &holes, &vents) && crate::control::air_valid((self.air_c * 10.0).round() as i64)
+            && crate::control::end_valid((self.end_corr * 1000.0).round() as i64)
     }
 }
 
@@ -185,6 +209,9 @@ pub struct Drive {
 }
 
 pub struct Engine {
+    /// Speed of sound and air density at the horn's air temperature.
+    c: f64,
+    rho: f64,
     n: usize,
     sh: Vec<f64>,
     rh: Vec<f64>,
@@ -238,17 +265,19 @@ pub struct Engine {
 impl Engine {
     pub fn new(m: &Model, pad_time: f64) -> Engine {
         let n = m.n_cells;
-        let (rp, rh, x0, vmp, t_hole): (Vec<f64>, Vec<f64>, f64, f64, f64) = match &m.bore {
+        let (c, rho) = air(m.air_c);
+        let (rp, rh, x0, vmp, t_hole, t_closed): (Vec<f64>, Vec<f64>, f64, f64, f64, f64) = match &m.bore {
             Bore::Cone([r0, tan, th]) => (
                 (0..=n).map(|i| r0 + tan * i as f64 * DX).collect(),
                 (0..n).map(|i| r0 + tan * (i as f64 + 0.5) * DX).collect(),
                 r0 / tan,
                 PI * r0 * r0 * (r0 / tan) / 3.0,
                 *th,
+                *th,
             ),
-            Bore::Profile { rp, rh, x0, vmp, t_hole } => {
+            Bore::Profile { rp, rh, x0, vmp, t_hole, t_closed } => {
                 assert!(rp.len() == n + 1 && rh.len() == n, "bore profile: need n_cells + 1 node radii and n_cells cell radii (Model::valid)");
-                (rp.clone(), rh.clone(), *x0, *vmp, *t_hole)
+                (rp.clone(), rh.clone(), *x0, *vmp, *t_hole, t_closed.unwrap_or(*t_hole))
             }
         };
         let sp: Vec<f64> = rp.iter().map(|r| PI * r * r).collect();
@@ -258,8 +287,8 @@ impl Engine {
         let (mut a_kp, mut a_dtl, mut a_r) = (Vec::new(), Vec::new(), Vec::new());
         for k in 1..=m.apex {
             let av = vmp * 6.0 / (PI * PI * (k * k) as f64);
-            let wn = k as f64 * PI * C / x0;
-            let al = RHO * C * C / (wn * wn * av);
+            let wn = k as f64 * PI * c / x0;
+            let al = rho * c * c / (wn * wn * av);
             a_kp.push(av);
             a_dtl.push(al);
             a_r.push(wn * al / APEX_Q);
@@ -269,10 +298,10 @@ impl Engine {
         let nh = m.holes.len() + m.vents.len();
         let hb: Vec<f64> = m.holes.iter().map(|h| h.radius).chain(m.vents.iter().map(|v| v.radius)).collect();
         let sho: Vec<f64> = hb.iter().map(|b| PI * b * b).collect();
-        let lh: Vec<f64> = (0..nh).map(|j| RHO * (t_hole + 1.4 * hb[j]) / sho[j]).collect();
+        let lh: Vec<f64> = (0..nh).map(|j| rho * (t_hole + 1.4 * hb[j]) / sho[j]).collect();
         // closed tone holes add their chimney volume; closed vents are taken as sealed flush (no volume)
-        let hvol: Vec<f64> = (0..nh).map(|j| if j < m.holes.len() { sho[j] * t_hole } else { 0.0 }).collect();
-        let nl: Vec<f64> = (0..nh).map(|j| m.hole_nl * RHO / (sho[j] * sho[j] * lh[j])).collect();
+        let hvol: Vec<f64> = (0..nh).map(|j| if j < m.holes.len() { sho[j] * t_closed } else { 0.0 }).collect();
+        let nl: Vec<f64> = (0..nh).map(|j| m.hole_nl * rho / (sho[j] * sho[j] * lh[j])).collect();
         let a = rp[n];
         let se = PI * a * a;
         let mut e = Engine {
@@ -310,8 +339,10 @@ impl Engine {
             v: 0.0,
             ul: 0.0,
             last: 0.0,
-            rr: RHO * C / se,
-            lr: RHO * 0.61 * a / se,
+            rr: rho * c / se,
+            lr: rho * m.end_corr * a / se,
+            c,
+            rho,
             wr: 2.0 * PI * m.params.fr,
             pm_close: m.params.pM,
             k_reed: m.params.k_reed,
@@ -327,11 +358,11 @@ impl Engine {
         };
         e.inv_rh = e.rh.iter().map(|r| 1.0 / r).collect();
         e.s1 = e.sig.iter().map(|s| (1.0 - 0.5 * DT * s) / (1.0 + 0.5 * DT * s)).collect();
-        e.s2 = (0..n).map(|i| DT / (RHO * DX) * e.sh[i] / (1.0 + 0.5 * DT * e.sig[i])).collect();
+        e.s2 = (0..n).map(|i| DT / (rho * DX) * e.sh[i] / (1.0 + 0.5 * DT * e.sig[i])).collect();
         e.kcap = vec![0.0; n + 1];
         e.refresh_caps();
         for i in 0..=n {
-            e.kcap[i] = DT * RHO * C * C / e.cap[i];
+            e.kcap[i] = DT * rho * c * c / e.cap[i];
         }
         e
     }
@@ -345,7 +376,7 @@ impl Engine {
         }
         if !self.kcap.is_empty() {
             for j in 0..self.hnode.len() {
-                self.kcap[self.hnode[j]] = DT * RHO * C * C / self.cap[self.hnode[j]];
+                self.kcap[self.hnode[j]] = DT * self.rho * self.c * self.c / self.cap[self.hnode[j]];
             }
         }
     }
@@ -412,7 +443,7 @@ impl Engine {
         self.v += DT * f;
         self.y += DT * self.v;
         let h = d.h - self.y;
-        let mut ur = if h > 0.0 { self.wid * h * (2.0 * dp.abs() / RHO).sqrt() * dp.signum() } else { 0.0 };
+        let mut ur = if h > 0.0 { self.wid * h * (2.0 * dp.abs() / self.rho).sqrt() * dp.signum() } else { 0.0 };
         if self.reed_noise > 0.0 {
             self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
             ur *= 1.0 + self.reed_noise * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
@@ -449,7 +480,7 @@ impl Engine {
         for k in 0..self.aq.len() {
             // same operation order as alto.py, so the two engines agree to rounding (a_dtl = L, a_kp = V)
             self.aq[k] += DT * (self.p[0] - self.ap[k] - self.a_r[k] * self.aq[k]) / self.a_dtl[k];
-            self.ap[k] += DT * RHO * C * C / self.a_kp[k] * self.aq[k];
+            self.ap[k] += DT * self.rho * self.c * self.c / self.a_kp[k] * self.aq[k];
             qa += self.aq[k];
         }
         self.p[0] += self.kcap[0] * (ur - self.u[0] - qa);
@@ -490,7 +521,7 @@ impl Engine {
             for i in 0..self.n {
                 self.sig[i] = par.a_lo / self.rh[i];
                 self.s1[i] = (1.0 - 0.5 * DT * self.sig[i]) / (1.0 + 0.5 * DT * self.sig[i]);
-                self.s2[i] = DT / (RHO * DX) * self.sh[i] / (1.0 + 0.5 * DT * self.sig[i]);
+                self.s2[i] = DT / (self.rho * DX) * self.sh[i] / (1.0 + 0.5 * DT * self.sig[i]);
             }
         }
     }

@@ -61,6 +61,18 @@ fn vocabulary_handshake() {
     }
 }
 
+#[test]
+fn default_air_matches() {
+    if let Some(v) = ask("wx.air") { assert_eq!(v["v"].as_i64().unwrap(), DEFAULT_AIR); }
+    assert!(!air_valid(-1));
+}
+
+#[test]
+fn default_end_matches() {
+    if let Some(v) = ask("wx.end") { assert_eq!(v["v"].as_i64().unwrap(), DEFAULT_END); }
+    assert!(!end_valid(-1));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(400))]
 
@@ -96,6 +108,16 @@ proptest! {
         let (rp, rh) = match table { 0 => (0, 0), 1 => (cells + 1, cells), _ => (cells + off, cells) };
         let line = format!("wx.horn {cells} {rp} {rh} {} {} {}", holes.len(), holes.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "), vents.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "));
         if let Some(v) = ask(line.trim_end()) { prop_assert_eq!(v["v"].as_bool().unwrap(), horn_valid(cells, rp, rh, &holes, &vents), "{}", line); }
+    }
+
+    #[test]
+    fn air_matches(t in 0i64..700) {
+        if let Some(v) = ask(&format!("wx.air {t}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), air_valid(t)); }
+    }
+
+    #[test]
+    fn end_matches(e in 0i64..1300) {
+        if let Some(v) = ask(&format!("wx.end {e}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), end_valid(e)); }
     }
 
     #[test]

@@ -29,7 +29,7 @@ import HornFile
 
 data Op : Set where
   checksumOp requestOp paramOp bulkOp dumpOp s7decOp s7encOp clampOp : Op
-  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp : Op
+  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp : Op
 
 opText : Op → String
 opText checksumOp = "checksum"
@@ -46,6 +46,8 @@ opText wxVentOp     = "wx.vent"
 opText wxMidiOp     = "wx.midi"
 opText wxFingeredOp = "wx.fingered"
 opText wxHornOp     = "wx.horn"
+opText wxAirOp      = "wx.air"
+opText wxEndOp      = "wx.end"
 
 opP : String → Maybe Op
 opP "checksum" = just checksumOp
@@ -62,11 +64,13 @@ opP "wx.vent"     = just wxVentOp
 opP "wx.midi"     = just wxMidiOp
 opP "wx.fingered" = just wxFingeredOp
 opP "wx.horn"     = just wxHornOp
+opP "wx.air"      = just wxAirOp
+opP "wx.end"      = just wxEndOp
 opP _          = nothing
 
 allOps : List Op
 allOps = checksumOp ∷ requestOp ∷ paramOp ∷ bulkOp ∷ dumpOp ∷ s7decOp ∷ s7encOp ∷ clampOp
-       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ []
+       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ []
 
 allOps-complete : ∀ o → o ∈ allOps
 allOps-complete checksumOp = here refl
@@ -83,6 +87,8 @@ allOps-complete wxMidiOp     = there (there (there (there (there (there (there (
 allOps-complete wxFingeredOp = there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))
 allOps-complete wxVentOp     = there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))
 allOps-complete wxHornOp     = there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))
+allOps-complete wxAirOp      = there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))
+allOps-complete wxEndOp      = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))
 
 opP-opText : ∀ o → opP (opText o) ≡ just o
 opP-opText checksumOp = refl
@@ -99,6 +105,8 @@ opP-opText wxVentOp     = refl
 opP-opText wxMidiOp     = refl
 opP-opText wxFingeredOp = refl
 opP-opText wxHornOp     = refl
+opP-opText wxAirOp      = refl
+opP-opText wxEndOp      = refl
 
 ------------------------------------------------------------------------
 -- Reading numbers
@@ -220,6 +228,23 @@ run wxHornOp ws with natsP ws
 ... | just (cells ∷ rp ∷ rh ∷ nh ∷ rest) =
         if HornFile.valid cells rp rh (List.take nh rest) (List.drop nh rest) then "{\"v\":true}" else "{\"v\":false}"
 ... | _ = bad
+
+-- wx.air            → the temperature (tenths of a degree C) of a horn file that gives none
+-- wx.air TENTHS     → is this air temperature accepted? (a negative one does not read as a number here: the
+--                     implementation refuses it before asking)
+run wxAirOp [] = vNat HornFile.defaultAir
+run wxAirOp (w ∷ []) with natP w
+... | just t = if HornFile.airOk t then "{\"v\":true}" else "{\"v\":false}"
+... | nothing = bad
+run wxAirOp _ = bad
+
+-- wx.end                → the bell end correction (thousandths of the end radius) of a horn file that gives none
+-- wx.end THOUSANDTHS    → is this end correction accepted?
+run wxEndOp [] = vNat HornFile.defaultEnd
+run wxEndOp (w ∷ []) with natP w
+... | just e = if HornFile.endOk e then "{\"v\":true}" else "{\"v\":false}"
+... | nothing = bad
+run wxEndOp _ = bad
 
 evaluate : String → String
 evaluate line with words line

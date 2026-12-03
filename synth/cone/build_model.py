@@ -18,8 +18,10 @@ if "hole_nl" in geom: top["hole_nl"] = geom["hole_nl"]
 if isinstance(geom.get("bore"), dict):   # free profile: the radii the Python engine uses, written out so that the Rust engine has the same numbers
     import alto as A
     rp, rh = A.bore_arrays(geom["bore"], geom["N"]); x0, vmp, th = A.mouthpiece(geom["bore"])
-    top["bore"] = dict(rp=[float(v) for v in rp], rh=[float(v) for v in rh], x0=float(x0), vmp=float(vmp), t_hole=float(th))
+    top["bore"] = dict(rp=[float(v) for v in rp], rh=[float(v) for v in rh], x0=float(x0), vmp=float(vmp), t_hole=float(th), t_closed=float(A.closed_chimney(geom["bore"])))
 elif "bore" in geom: top["bore"] = geom["bore"]
+if isinstance(geom.get("bore"), dict) and "air_c" in geom["bore"]: top["air_c"] = geom["bore"]["air_c"]
+if isinstance(geom.get("bore"), dict) and "end_corr" in geom["bore"]: top["end_corr"] = geom["bore"]["end_corr"]
 model = dict(note=f"geometry {sys.argv[1]}; fit {sys.argv[2]} ({fit.get('version', '')}, loss {fit['loss']:.2f})",
              n_cells=geom["N"], apex=geom.get("apex", 0), holes=[dict(node=n, radius=b) for n, b in geom["order"]],
              vents=base.get("vents", []), tune=[], params=p, **top)

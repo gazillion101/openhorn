@@ -130,3 +130,35 @@ def test_model_builder_writes_the_radius_tables(tmp_path):
     m = json.loads((tmp_path / "m.json").read_text())
     assert len(m["bore"]["rp"]) == 41 and len(m["bore"]["rh"]) == 40 and m["bore"]["t_hole"] == BORE[2]
     assert m["params"]["k_reed"] == P["K"] and m["out_lp_hz"] == P["out_lp_hz"] and len(m["holes"]) == 15
+
+
+def test_twenty_degrees_is_the_old_air_exactly_and_warm_air_is_faster():
+    assert A.air(BORE) == (A.C, A.RHO) and A.air(as_table(BORE)) == (A.C, A.RHO)
+    c, rho = A.air(dict(as_table(BORE), air_c=27.0))
+    assert c == pytest.approx(347.07, abs=0.02) and rho == pytest.approx(1.172, abs=0.001)
+
+
+def test_warm_air_raises_every_resonance_by_the_speed_of_sound():
+    cold = as_table(BORE); warm = dict(cold, air_c=27.0)
+    for k in (0, 8, 15):
+        fc = A.peak(V14["N"], HOLES[::-1], k, A.midi_f(A.FIRST[k]), apex=3, bore=cold)
+        fw = A.peak(V14["N"], HOLES[::-1], k, A.midi_f(A.FIRST[k]), apex=3, bore=warm)
+        assert 1200 * np.log2(fw / fc) == pytest.approx(1200 * np.log2(347.07 / 343.0), abs=3.0), k
+
+
+def test_a_shorter_bell_end_correction_raises_the_lowest_note():
+    plain = as_table(BORE); assert A.end_corr(plain) == 0.61 and A.end_corr(BORE) == 0.61
+    f1 = A.peak(V14["N"], HOLES[::-1], 0, A.midi_f(49), apex=3, bore=plain)
+    f2 = A.peak(V14["N"], HOLES[::-1], 0, A.midi_f(49), apex=3, bore=dict(plain, end_corr=0.2))
+    a = BORE[0] + BORE[1] * V14["N"] * A.DX                       # the tube is shorter by 0.41 end radii
+    assert 1200 * np.log2(f2 / f1) == pytest.approx(1200 * np.log2(1 + 0.41 * a / (V14["N"] * A.DX + BORE[0] / BORE[1] + 0.61 * a)), abs=4.0)
+
+
+def test_a_bend_widens_the_cells_but_not_the_nodes_and_raises_the_low_notes_only():
+    straight = as_table(BORE); bent = dict(straight, bends=[[0.64, 0.81, 0.054]])
+    rp0, rh0 = A.bore_arrays(straight, 233); rp1, rh1 = A.bore_arrays(bent, 233)
+    xh = (np.arange(233) + 0.5) * A.DX; inside = (xh >= 0.64) & (xh <= 0.81)
+    assert np.array_equal(rp0, rp1) and np.array_equal(rh0[~inside], rh1[~inside]) and (rh1[inside] > rh0[inside]).all()
+    B = 0.5; assert B ** 2 / (2 * (1 - np.sqrt(1 - B ** 2))) == pytest.approx(0.933, abs=0.001)      # Nederveen's factor at r / R = 0.5
+    up = lambda k: 1200 * np.log2(A.peak(V14["N"], HOLES[::-1], k, A.midi_f(A.FIRST[k]), apex=3, bore=bent) / A.peak(V14["N"], HOLES[::-1], k, A.midi_f(A.FIRST[k]), apex=3, bore=straight))
+    assert 3 < up(0) < 25 and abs(up(12)) < 2

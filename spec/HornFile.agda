@@ -11,10 +11,21 @@
 --    Vents may share a position (each vented note names its own vent; only one is open at a time).
 --  * The bore is either a cone (no radius table: both lengths 0) or a free profile with a radius at each of the
 --    cells + 1 nodes and at each of the cells cell centres.
+--  * Air temperature (2026-12-03). A horn file may give the temperature of the air in the bore; the engine takes
+--    the speed of sound and the air density from it. Written here in tenths of a degree Celsius. Accepted: 0 to
+--    45 degrees inclusive. A file that gives none is played at 20 degrees (all horns up to v14 were made so).
+--    The file's value is rounded to the nearest tenth before it is judged.
+--  * Bell end correction (2026-12-03). The open end of the bore acts as if the tube were longer by a fraction of
+--    its end radius. A horn file may give that fraction, written here in thousandths. Accepted: 0.05 to 1 inclusive.
+--    A file that gives none uses 0.61, the value for a plain pipe end (all horns up to v14 were made so). A flaring
+--    bell needs less; until the bell is modelled as a horn, the value is calibrated on a measured instrument.
+--    The file's value is rounded to the nearest thousandth before it is judged.
 -- Not decided here: limits on radii, hole sizes, the mouthpiece; the engine takes what the file says.
+-- Physics, not a rule (rt/src/engine.rs, synth/cone/alto.py): c = 343 m/s * sqrt((273.15 + T) / 293.15),
+-- density = 1.2 kg/m^3 * 293.15 / (273.15 + T); the length of a cell does not change with temperature.
 module HornFile where
 
-open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_)
+open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Nat.Base using (ℕ; zero; suc; _∸_; _<ᵇ_; _≡ᵇ_)
@@ -40,6 +51,23 @@ valid cells rp rh hs vs =
   (1 <ᵇ cells) ∧ profileOk cells rp rh ∧ (length hs ≡ᵇ toneHoles)
   ∧ all (inBore cells) hs ∧ descending hs ∧ all (inBore cells) vs
 
+-- Air temperature in tenths of a degree Celsius.
+defaultAir maxAir : ℕ
+defaultAir = 200
+maxAir     = 450
+
+airOk : (tenths : ℕ) → Bool
+airOk t = not (maxAir <ᵇ t)
+
+-- Bell end correction in thousandths of the end radius.
+defaultEnd minEnd maxEnd : ℕ
+defaultEnd = 610
+minEnd     = 50
+maxEnd     = 1000
+
+endOk : (thousandths : ℕ) → Bool
+endOk e = not (e <ᵇ minEnd) ∧ not (maxEnd <ᵇ e)
+
 -- Proved by computation.
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
@@ -60,3 +88,22 @@ at-bell-rejected = refl
 
 short-table-rejected : valid 20 20 20 (15 ∷ 14 ∷ 13 ∷ 12 ∷ 11 ∷ 10 ∷ 9 ∷ 8 ∷ 7 ∷ 6 ∷ 5 ∷ 4 ∷ 3 ∷ 2 ∷ 1 ∷ []) [] ≡ false
 short-table-rejected = refl
+
+-- The default is itself accepted; a played horn (27 degrees) is; 45.1 degrees is not.
+default-air-ok : airOk defaultAir ≡ true
+default-air-ok = refl
+
+played-air-ok : airOk 270 ≡ true
+played-air-ok = refl
+
+hot-air-rejected : airOk 451 ≡ false
+hot-air-rejected = refl
+
+default-end-ok : endOk defaultEnd ≡ true
+default-end-ok = refl
+
+no-end-rejected : endOk 49 ≡ false
+no-end-rejected = refl
+
+long-end-rejected : endOk 1001 ≡ false
+long-end-rejected = refl

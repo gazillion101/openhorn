@@ -129,6 +129,7 @@ fn a_cone_written_as_a_table_is_the_same_horn() {
         x0: r0 / tan,
         vmp: std::f64::consts::PI * r0 * r0 * (r0 / tan) / 3.0,
         t_hole: th,
+        t_closed: None,
     };
     assert!(t.valid());
     assert_eq!(blow(&m, 55, 0.6, 0.1), blow(&t, 55, 0.6, 0.1));
@@ -155,4 +156,45 @@ fn notes_outside_the_horn_are_placed_on_it() {
         assert!((49..=73).contains(&p.on_horn), "note {n}");
         assert!((holes(p.on_horn) as usize) <= 15);
     }
+}
+
+#[test]
+fn twenty_degrees_is_the_old_air_exactly() {
+    assert_eq!(air(20.0), (C, RHO));
+    let (c27, rho27) = air(27.0);
+    assert!((c27 - 347.07).abs() < 0.02 && (rho27 - 1.172).abs() < 0.001);
+}
+
+#[test]
+fn warmer_air_plays_sharper_by_the_speed_of_sound() {
+    let m = model("alto_v14.json");
+    let mut w = m.clone();
+    w.air_c = 27.0;
+    assert!(w.valid());
+    let f0 = 440.0 * 2f64.powf((55.0 - 69.0) / 12.0);
+    let (a, b) = (blow(&m, 55, 0.6, 0.6), blow(&w, 55, 0.6, 0.6));
+    let cents = 1200.0 * (pitch(&b[b.len() / 2..], f0) / pitch(&a[a.len() / 2..], f0)).log2();
+    assert!((cents - 20.5).abs() < 8.0, "27 against 20 degrees: {cents:.1} cents, expected about 20.5");
+    let mut hot = m.clone();
+    hot.air_c = 45.1;
+    assert!(!hot.valid());
+    hot.air_c = -0.1;
+    assert!(!hot.valid());
+}
+
+#[test]
+fn a_shorter_bell_end_correction_plays_the_bell_note_sharper() {
+    let m = model("alto_v14.json");
+    assert_eq!(m.end_corr, 0.61);
+    let mut w = m.clone();
+    w.end_corr = 0.2;
+    assert!(w.valid());
+    let f0 = 440.0 * 2f64.powf((49.0 - 69.0) / 12.0);
+    let (a, b) = (blow(&m, 49, 0.6, 0.8), blow(&w, 49, 0.6, 0.8));
+    let cents = 1200.0 * (pitch(&b[b.len() / 2..], f0) / pitch(&a[a.len() / 2..], f0)).log2();
+    assert!(cents > 5.0 && cents < 40.0, "end correction 0.2 against 0.61 on the bell note: {cents:.1} cents");
+    w.end_corr = 0.04;
+    assert!(!w.valid());
+    w.end_corr = 1.01;
+    assert!(!w.valid());
 }

@@ -1,7 +1,7 @@
 //! Control rules. The rules are spec/WxControl.agda and spec/HornFile.agda; tests/spec.rs checks this file against the oracle.
 
 /// Operations of the spec this module implements (vocabulary handshake).
-pub const OPS: [&str; 6] = ["wx.place", "wx.holes", "wx.vent", "wx.midi", "wx.fingered", "wx.horn"];
+pub const OPS: [&str; 8] = ["wx.place", "wx.holes", "wx.vent", "wx.midi", "wx.fingered", "wx.horn", "wx.air", "wx.end"];
 
 pub const LOW_NOTE: u8 = 49;
 pub const FIRST_TOP: u8 = 64;
@@ -88,4 +88,24 @@ pub fn horn_valid(cells: usize, node_radii: usize, cell_radii: usize, holes: &[u
         && holes.iter().all(in_bore)
         && holes.windows(2).all(|w| w[1] < w[0])
         && vents.iter().all(in_bore)
+}
+
+/// Air temperature of a horn file that gives none, in tenths of a degree Celsius (spec/HornFile.agda `defaultAir`).
+pub const DEFAULT_AIR: i64 = 200;
+pub const MAX_AIR: i64 = 450;
+
+/// Is this air temperature (tenths of a degree Celsius) accepted (spec/HornFile.agda `airOk`; the spec counts in
+/// naturals, so anything below zero is refused here)?
+pub fn air_valid(tenths: i64) -> bool {
+    (0..=MAX_AIR).contains(&tenths)
+}
+
+/// Bell end correction of a horn file that gives none, in thousandths of the end radius (spec/HornFile.agda `defaultEnd`).
+pub const DEFAULT_END: i64 = 610;
+pub const MIN_END: i64 = 50;
+pub const MAX_END: i64 = 1000;
+
+/// Is this bell end correction (thousandths of the end radius) accepted (spec/HornFile.agda `endOk`)?
+pub fn end_valid(thousandths: i64) -> bool {
+    (MIN_END..=MAX_END).contains(&thousandths)
 }
