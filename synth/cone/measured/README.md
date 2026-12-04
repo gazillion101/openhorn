@@ -14,8 +14,11 @@ Soprano and tenor (2026-12-04), from the same site:
 - Tone-hole diameters from his tables (pages "Gaten", soprano and tenor), written into `mkhorn.py`.
 - `mkhorn.py` builds the horn (`soprano_geom_v1.json`, `tenor_geom_v1.json`), `mkmodel.py` the playable model
   (`rt/soprano_v1.json`, `rt/tenor_v1.json`); `synth/takes/etude.py` chooses the octave vents and the tuning table.
-- Ours for these two: the soprano's last 2.5 cm of cone before the bell arc (its trace cannot be read there; calibrated
-  on the lowest note and checked against the resonance ratios in Chen, Smith and Wolfe, Acoustics Australia 2009), the
+- Soprano, current (`soprano_geom_v2.json`, `rt/soprano_v2.json`): the geometry as read, a mouthpiece of 4 cc (a real
+  soprano mouthpiece with its reed: Chen, Smith and Wolfe, Acoustics Australia 2009), and the air temperature, that
+  is the speed of sound, as the one calibration: 15.3 degrees brings the lowest note to pitch. The first version (v1)
+  added 2.5 cm of cone before the bell arc instead; it is kept for comparison.
+- Ours for these two: the calibration just described, the
   bell arcs (the alto's, scaled), the tenor's bow (88 to 108 cm), chimney heights, and the reed and player, which are
   the alto's scaled to the horn and then adjusted for steadiness, not fitted to recordings.
 

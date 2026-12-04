@@ -256,7 +256,7 @@ fn bare_instrument_can_be_played_as_loud_as_the_effects_and_is_exact_when_not_as
 #[test]
 fn soprano_and_tenor_horns_sound_their_own_pitch_with_the_altos_fingerings() {
     // spec/HornFile.agda: a horn file says how far from the alto it sounds; the fingerings are the alto's
-    for (file, semis) in [("soprano_v1.json", 7), ("tenor_v1.json", -5)] {
+    for (file, semis) in [("soprano_v2.json", 7), ("soprano_v1.json", 7), ("tenor_v1.json", -5)] {
         let m = model(file);
         assert!(m.valid() && m.pitch == semis);
         for note in [52u8, 57, 61] {

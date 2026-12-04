@@ -182,18 +182,18 @@ def tune(ratio=0.7, passes=3, verbose=False, align=True, apex=0, bmin=0.25, span
             N = int(round(length / DX)); t0 = midi_f(FIRST[0])
             def fbell(key, v):
                 bore[key] = v; return peak(N, H(0)[0], 0, t0, apex, bore, n1)
-            def solve(key, lo, hi):               # the note rises as the value falls
-                if fbell(key, lo) < t0: bore[key] = lo; return False
-                if fbell(key, hi) > t0: bore[key] = hi; return False
+            def solve(key, lo, hi, up=False):     # the note rises as the value falls (up: as it rises, the air temperature)
+                if (fbell(key, lo) < t0) != up: bore[key] = lo; return False
+                if (fbell(key, hi) > t0) != up: bore[key] = hi; return False
                 for _ in range(20):
                     v = (lo + hi) / 2
-                    if fbell(key, v) > t0: lo = v
+                    if (fbell(key, v) > t0) != up: lo = v
                     else: hi = v
                 bore[key] = (lo + hi) / 2; return True
             if p == 0: vmp0 = bore["vmp"]
             done = False
             for key in calibrate:                 # in the order given; the next one only if the one before runs out of range
-                done = solve(key, 0.05, 1.0) if key == "end_corr" else solve("vmp", 0.3 * vmp0, 2.0 * vmp0)
+                done = solve(key, 0.05, 1.0) if key == "end_corr" else solve(key, 0.0, 45.0, up=True) if key == "air_c" else solve("vmp", 0.3 * vmp0, 2.0 * vmp0)
                 if done: break
             if not done: raise ValueError("this tube cannot be brought to its lowest note with " + " or ".join(calibrate))
         for _ in range(60 if length is None else 0):

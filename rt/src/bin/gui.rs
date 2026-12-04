@@ -767,7 +767,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut horns = vec![model.clone()];
     if !given {
-        for t in [include_str!("../../soprano_v1.json"), include_str!("../../tenor_v1.json")] { horns.push(Model::parse(t, "built-in horn")?) }
+        for t in [include_str!("../../soprano_v2.json"), include_str!("../../tenor_v1.json")] { horns.push(Model::parse(t, "built-in horn")?) }
     }
     let sh = Arc::new(Shared {
         breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(255), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),

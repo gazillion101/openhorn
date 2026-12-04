@@ -20,7 +20,7 @@
 --    A file that gives none uses 0.61, the value for a plain pipe end (all horns up to v14 were made so). A flaring
 --    bell needs less; until the bell is modelled as a horn, the value is calibrated on a measured instrument.
 --    The file's value is rounded to the nearest thousandth before it is judged.
---  * Pitch of the horn (2026-12-04; ours, to confirm). The fingerings are those of the alto on every horn (the same
+--  * Pitch of the horn (confirmed by the owner 2026-12-04). The fingerings are those of the alto on every horn (the same
 --    15 tone holes, the same two registers), as the written notes are the same on every saxophone. A horn file may
 --    say how many whole semitones above or below the alto its notes sound: a soprano 7 above, a tenor 5 below. A file
 --    that gives none is an alto (0). Accepted: up to 24 semitones either way. The player's "horn size" then scales
