@@ -6,7 +6,7 @@ use openhorn_rt::voice::Voice;
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let model = Model::load(args.first().map(|s| s.as_str()).unwrap_or("alto_v17.json"))?;
+    let model = Model::load(args.first().map(|s| s.as_str()).unwrap_or("alto_v18.json"))?;
     let secs: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(10.0);
     let mut chain = ChainParams::default();
     for (label, enabled) in [("engine alone", false), ("engine + effects, EQ, room", true)] {

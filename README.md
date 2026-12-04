@@ -39,7 +39,7 @@ does.
 
 It also means the horn no longer has to be simplified to fit the method. The solver works on a bore of any
 profile, cell by cell, so the model can follow a real instrument: the neck's own taper, the bow, the flare of the
-bell. The current model (`alto_v17`) is built on the measured bore of a real alto. With the real bell, the bend of
+bell. The current model (`alto_v18`) is built on the measured bore of a real alto. With the real bell, the bend of
 the bow, breath-warm air and nothing calibrated, the tone holes our tuner places land within about a centimetre of
 the real instrument's, and the top of the second register, which no straight cone could hold, simply plays.
 
@@ -86,7 +86,7 @@ are then fitted so that the radiated spectrum, noise level and attack time match
 alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
 Instrument Samples.
 
-## Known faults (model `alto_v17`)
+## Known faults (model `alto_v18`)
 
 - The lowest notes need a looser embouchure, as on a real alto; the player model supplies one, and they speak later
   than the middle of the range (50-65 ms to half level at full breath, against about 35-45 ms).
@@ -96,11 +96,12 @@ Instrument Samples.
   harmonics; the tube is taken as straight for this, so the bow and the upturned bell are not followed.
 - A few low notes still jump an octave on hard tongued attacks.
 - Notes above the second register are played on a scaled-down copy of the same horn: the palm-key holes are not there yet.
-- Tone-hole positions, chimney heights and the octave vents are ours (tuned or guessed), not measured.
+- Tone-hole positions and chimney heights are ours (tuned or guessed), not measured. Each horn has two register vents,
+  a body vent and a neck vent, as a real saxophone does; their places and size are found by search, not measured.
 
 ## The measured bore
 
-The bore of `alto_v17` comes from measurements by **M. Postma**, published at http://sax.mpostma.nl/ and reused here
+The bore of `alto_v18` comes from measurements by **M. Postma**, published at http://sax.mpostma.nl/ and reused here
 with credit, as his site allows. See `synth/cone/measured/README.md` for exactly what is his and what is ours. The
 model is not a copy of any maker's instrument and is not named after one.
 

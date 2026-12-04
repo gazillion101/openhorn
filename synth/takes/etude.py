@@ -2,7 +2,9 @@
 from the top of the low register, between neighbours) at three breath levels, replayed with small random variations.
 Each occurrence of the target note is judged: wrong pitch (sustain), slow to speak (early window), octave-low component
 underneath, and cents. Vents are chosen for stability; the remaining pitch error goes into a per-note tuning table.
-usage: etude.py search|measure MODEL.json OUT.json"""
+usage: etude.py search|measure MODEL.json OUT.json
+Note (2026-12-04): `search` picks a vent for every note separately, which finds large holes that each suit one note. The
+current horns have two small register vents instead, placed by two_vents.py (which uses this file's etudes and cost)."""
 import sys, json, subprocess, tempfile, os, numpy as np, soundfile as sf
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor

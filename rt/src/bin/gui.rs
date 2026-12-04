@@ -750,14 +750,14 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v17.json".into());
+    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v18.json".into());
     let chain_path = arg(&args, "--chain").unwrap_or_else(|| "chain.json".into());
     let buffer: u32 = arg(&args, "--buffer").map(|v| v.parse().unwrap()).unwrap_or(256);
     let want = arg(&args, "--midi").unwrap_or_else(|| "USB MIDI".into());
     let any_midi = arg(&args, "--midi").is_none();
     let given = args.iter().any(|a| a.ends_with(".json") && !a.contains("chain"));
     let (model, model_path) = if given || std::path::Path::new(&model_path).exists() { (Model::load(&model_path)?, model_path) }
-        else { (Model::parse(include_str!("../../alto_v17.json"), "built-in horn")?, "built-in horn".to_string()) };
+        else { (Model::parse(include_str!("../../alto_v18.json"), "built-in horn")?, "built-in horn".to_string()) };
     let chain0 = if std::path::Path::new(&chain_path).exists() { chain::load(&chain_path)? } else { serde_json::from_str(include_str!("../../chain.json"))? };
     let (volume, bend_range) = (3.0f64, 2.0f64);
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
@@ -776,7 +776,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut horns = vec![model.clone()];
     if !given {
-        for t in [include_str!("../../soprano_v2.json"), include_str!("../../tenor_v1.json")] { horns.push(Model::parse(t, "built-in horn")?) }
+        for t in [include_str!("../../soprano_v3.json"), include_str!("../../tenor_v2.json")] { horns.push(Model::parse(t, "built-in horn")?) }
     }
     let sh = Arc::new(Shared {
         breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(255), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),
