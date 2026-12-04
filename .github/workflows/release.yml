@@ -13,7 +13,7 @@ jobs:
         include:
           - os: windows-latest
             asset: OpenHorn-windows-x64.exe
-          - os: macos-14
+          - os: macos-latest
             asset: OpenHorn-macos-arm64.zip
     runs-on: ${{ matrix.os }}
     steps:
