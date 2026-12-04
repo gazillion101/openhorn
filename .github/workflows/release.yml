@@ -1,5 +1,5 @@
 # Builds the native app for Windows (x64) and macOS (Apple silicon) when a version tag is pushed, and attaches both
-# to the GitHub release of that tag. The downloads are not code-signed.
+# to the GitHub release of that tag. The maintainer then signs both and replaces them on the release.
 name: release
 on:
   push:
@@ -51,5 +51,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "${{ github.ref_name }}" >/dev/null 2>&1 || gh release create "${{ github.ref_name }}" --title "OpenHorn ${{ github.ref_name }}" --notes "Native app for Windows (x64) and macOS (Apple silicon). Not code-signed: see the README for how to open it."
+          gh release view "${{ github.ref_name }}" >/dev/null 2>&1 || gh release create "${{ github.ref_name }}" --title "OpenHorn ${{ github.ref_name }}" --notes "Native app for Windows (x64) and macOS (Apple silicon)."
           gh release upload "${{ github.ref_name }}" "${{ matrix.asset }}" --clobber

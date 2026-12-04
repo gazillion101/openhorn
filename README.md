@@ -13,8 +13,7 @@ MIDI wind controller in Chrome or Edge).
 [Windows, 64-bit](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64.exe) ·
 [macOS, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.zip) ·
 Linux: build from source, below.
-The downloads are not code-signed. On Windows choose "More info", then "Run anyway". On macOS, after the first refused
-start, open System Settings, Privacy & Security, and choose "Open Anyway". Any MIDI wind controller or keyboard that is
+Both are signed; the macOS one is notarized by Apple. Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays.
 The app has twelve preset tones for alto, tenor and soprano (`rt/presets/`): each is a starting position for the
 same controls, and every control keeps working from it.
