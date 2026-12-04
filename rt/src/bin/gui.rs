@@ -366,8 +366,9 @@ impl eframe::App for App {
                     let cur = self.presets[self.preset].0.clone();
                     let mut pick = None;
                     egui::ComboBox::from_id_salt("preset").selected_text(cur).width(260.0).show_ui(ui, |ui| {
+                        // only the presets made for the instrument chosen ("As started" belongs to all)
                         for (i, pr) in self.presets.iter().enumerate() {
-                            if ui.selectable_label(i == self.preset, &pr.0).clicked() { pick = Some(i) }
+                            if (i == 0 || pr.3 == self.size) && ui.selectable_label(i == self.preset, &pr.0).clicked() { pick = Some(i) }
                         }
                     }).response.on_hover_text("A preset is a starting position for the same knobs: every knob keeps working from it.");
                     if let Some(i) = pick {
@@ -392,7 +393,7 @@ impl eframe::App for App {
                 if slider(ui, "lip bend (semitones)", &mut self.bend_range, 0.0..=12.0, false) { sh.bend_range.store(self.bend_range.to_bits(), Ordering::Relaxed) }
                 ui.horizontal(|ui| {
                     ui.label("Instrument:");
-                    for (name, tr, sz) in [("Soprano", -2, 7), ("Alto", -9, 0), ("Tenor", -14, -5), ("Baritone", -21, -12), ("Concert", 0, 0)] {
+                    for (name, tr, sz) in [("Soprano", -2, 7), ("Alto", -9, 0), ("Tenor", -14, -5), ("Baritone", -21, -12)] {
                         if ui.selectable_label(self.transpose == tr && self.size == sz, name).clicked() { self.transpose = tr; self.size = sz }
                     }
                 });
@@ -400,6 +401,14 @@ impl eframe::App for App {
                 row(ui, "horn size (semitones; 0 = alto)", &mut self.size, -17..=12, false);
                 sh.transpose.store(self.transpose, Ordering::Relaxed);
                 sh.size.store(self.size, Ordering::Relaxed);
+                // a preset of another instrument does not stay chosen: back to the settings the app started with
+                if self.preset != 0 && self.presets[self.preset].3 != self.size {
+                    self.preset = 0;
+                    self.chain = ChainParams { enabled: self.chain.enabled, ..self.presets[0].1.clone() };
+                    top_chain_changed = true;
+                    self.preset_params();
+                    *sh.new_params.lock().unwrap() = Some(self.params.clone());
+                }
                 // The horn built for this size, if there is one (soprano, tenor); any other size is the alto, scaled.
                 let want = self.horns.iter().position(|h| h.pitch == self.size).unwrap_or(0);
                 if want != self.horn {
