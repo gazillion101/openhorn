@@ -41,8 +41,8 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 struct App {
     sh: Arc<Shared>,
     chain: ChainParams,
-    /// Presets: name, chain, transpose, horn size. The first is the chain the app was started with.
-    presets: Vec<(String, ChainParams, i32, i32)>,
+    /// Presets: name, chain, transpose, horn size, player settings that differ from the loaded model's ("params"). The first is the chain the app was started with.
+    presets: Vec<(String, ChainParams, i32, i32, serde_json::Value)>,
     preset: usize,
     chain_path: String,
     params: Params,
@@ -368,7 +368,11 @@ impl eframe::App for App {
                         }
                     }).response.on_hover_text("A preset is a starting position for the same knobs: every knob keeps working from it.");
                     if let Some(i) = pick {
-                        let (_, c, tr, sz) = self.presets[i].clone();
+                        let (_, c, tr, sz, over) = self.presets[i].clone();
+                        // the player and reed as loaded, with the preset's own values on top
+                        let mut v = serde_json::to_value(&self.params0).unwrap_or_default();
+                        if let (Some(o), Some(m)) = (over.as_object(), v.as_object_mut()) { for (k, x) in o { m.insert(k.clone(), x.clone()); } }
+                        if let Ok(p) = serde_json::from_value::<Params>(v) { self.params = p; *sh.new_params.lock().unwrap() = Some(self.params.clone()) }
                         self.preset = i;
                         self.chain = ChainParams { enabled: self.chain.enabled, ..c };
                         self.transpose = tr;
@@ -712,10 +716,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (volume, bend_range) = (3.0f64, 2.0f64);
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
     // also carry "name", "transpose" and "size".
-    let mut presets = vec![("As started".to_string(), chain0.clone(), -9, 0)];
+    let mut presets = vec![("As started".to_string(), chain0.clone(), -9, 0, serde_json::Value::Null)];
     let mut add = |t: &str, fallback: &str| -> Result<(), Box<dyn std::error::Error>> {
         let (c, v): (ChainParams, serde_json::Value) = (serde_json::from_str(t)?, serde_json::from_str(t)?);
-        presets.push((v["name"].as_str().unwrap_or(fallback).to_string(), c, v["transpose"].as_i64().unwrap_or(-9) as i32, v["size"].as_i64().unwrap_or(0) as i32));
+        presets.push((v["name"].as_str().unwrap_or(fallback).to_string(), c, v["transpose"].as_i64().unwrap_or(-9) as i32, v["size"].as_i64().unwrap_or(0) as i32, v["params"].clone()));
         Ok(())
     };
     for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json")] { add(t, "preset")? }

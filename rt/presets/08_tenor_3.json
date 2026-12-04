@@ -4,7 +4,7 @@
  "enh_drive_breath": 40.0,
  "enh_wet": 1.2,
  "enh_hpf_hz": 400.0,
- "filt_lo_hz": 350.0,
+ "filt_lo_hz": 2500.0,
  "filt_hi_hz": 18000.0,
  "filt_curve": 2.0,
  "filt_q": 0.9,
@@ -46,8 +46,12 @@
  "rev_mix": 0.22,
  "rev_size": 0.72,
  "rev_damp": 0.35,
- "dyn_db": -8.5,
+ "dyn_db": -0.5,
  "name": "Tenor 3",
  "transpose": -14,
- "size": -5
+ "size": -5,
+ "params": {
+  "g_pp": 0.43,
+  "H_pp": 0.0007
+ }
 }
