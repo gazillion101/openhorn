@@ -1,0 +1,53 @@
+{
+ "enabled": true,
+ "enh_drive": 0.2,
+ "enh_drive_breath": 40.0,
+ "enh_wet": 1.2,
+ "enh_hpf_hz": 400.0,
+ "filt_lo_hz": 350.0,
+ "filt_hi_hz": 18000.0,
+ "filt_curve": 2.0,
+ "filt_q": 0.9,
+ "noise": 0.02,
+ "hpf_hz": 60.0,
+ "eq": [
+  [
+   296.8,
+   -6.77,
+   3.0
+  ],
+  [
+   802.9,
+   -4.02,
+   3.0
+  ],
+  [
+   3037.8,
+   12.0,
+   0.73
+  ],
+  [
+   3678.7,
+   -4.58,
+   3.0
+  ],
+  [
+   8499.1,
+   8.09,
+   3.0
+  ]
+ ],
+ "res_wet": 0.2,
+ "res_fb": 0.35,
+ "gain": 0.55,
+ "echo_mix": 0.12,
+ "echo_ms": 330.0,
+ "echo_fb": 0.3,
+ "rev_mix": 0.22,
+ "rev_size": 0.72,
+ "rev_damp": 0.35,
+ "dyn_db": -18.2,
+ "name": "Soprano 1",
+ "transpose": -2,
+ "size": 7
+}

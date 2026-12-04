@@ -447,6 +447,12 @@ impl eframe::App for App {
                     group(ui, "Source and licence");
                     ui.hyperlink_to("github.com/gazillion101/openhorn", "https://github.com/gazillion101/openhorn");
                     ui.label("Apache License 2.0.");
+                    group(ui, "The author");
+                    ui.hyperlink_to("igorplotnikov.com: writing, on Substack", "https://igorplotnikov.com");
+                    ui.hyperlink_to("How OpenHorn was built: A physical model of saxophone", "https://www.igorplotnikov.com/p/a-physical-model-of-saxophone");
+                    ui.hyperlink_to("Pixtorium: an image editor", "https://pixtorium.com");
+                    ui.hyperlink_to("Yovico: an AI management team", "https://yovico.ai");
+                    ui.hyperlink_to("Seamless Speech: an accent tutor", "https://seamlessspeech.pixtorium.com");
                     group(ui, "This session");
                     ui.label(format!("model: {}", self.model_path));
                     ui.label(format!("chain: {}", self.chain_path));
@@ -704,16 +710,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         else { (Model::parse(include_str!("../../alto_v17.json"), "built-in horn")?, "built-in horn".to_string()) };
     let chain0 = if std::path::Path::new(&chain_path).exists() { chain::load(&chain_path)? } else { serde_json::from_str(include_str!("../../chain.json"))? };
     let (volume, bend_range) = (3.0f64, 2.0f64);
-    // --presets DIR: every .json there is a chain file that may also carry "name", "transpose" and "size"
+    // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
+    // also carry "name", "transpose" and "size".
     let mut presets = vec![("As started".to_string(), chain0.clone(), -9, 0)];
+    let mut add = |t: &str, fallback: &str| -> Result<(), Box<dyn std::error::Error>> {
+        let (c, v): (ChainParams, serde_json::Value) = (serde_json::from_str(t)?, serde_json::from_str(t)?);
+        presets.push((v["name"].as_str().unwrap_or(fallback).to_string(), c, v["transpose"].as_i64().unwrap_or(-9) as i32, v["size"].as_i64().unwrap_or(0) as i32));
+        Ok(())
+    };
+    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json")] { add(t, "preset")? }
     if let Some(dir) = arg(&args, "--presets") {
         let mut files: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "json")).collect();
         files.sort();
-        for f in files {
-            let t = std::fs::read_to_string(&f)?;
-            let (c, v): (ChainParams, serde_json::Value) = (serde_json::from_str(&t)?, serde_json::from_str(&t)?);
-            presets.push((v["name"].as_str().map(|s| s.to_string()).unwrap_or_else(|| f.file_stem().unwrap().to_string_lossy().to_string()), c, v["transpose"].as_i64().unwrap_or(-9) as i32, v["size"].as_i64().unwrap_or(0) as i32));
-        }
+        for f in files { add(&std::fs::read_to_string(&f)?, &f.file_stem().unwrap().to_string_lossy())? }
     }
     let sh = Arc::new(Shared {
         breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(255), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),

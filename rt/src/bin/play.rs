@@ -37,12 +37,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let bend_range: f64 = arg(&args, "--bend").map(|v| v.parse().unwrap()).unwrap_or(2.0);
     let buffer: u32 = arg(&args, "--buffer").map(|v| v.parse().unwrap()).unwrap_or(256);
     let want = arg(&args, "--midi").unwrap_or_else(|| "USB MIDI".into());
-    let model = Model::load(&model_path)?;
+    // without a horn file beside it, the built-in horn
+    let model = if std::path::Path::new(&model_path).exists() || args.iter().any(|a| a.ends_with(".json") && !a.contains("chain")) { Model::load(&model_path)? }
+        else { Model::parse(include_str!("../../alto_v17.json"), "built-in horn")? };
     if !std::path::Path::new(&chain_path).exists() {
         std::fs::write(&chain_path, serde_json::to_string_pretty(&ChainParams::default())?)?;
         println!("wrote default {chain_path}");
     }
-    let chain0 = chain::load(&chain_path)?;
+    let chain0 = if std::path::Path::new(&chain_path).exists() { chain::load(&chain_path)? } else { serde_json::from_str(include_str!("../../chain.json"))? };
     let sh = Arc::new(Shared { breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), peak: AtomicU64::new(0),
                                xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0), new_chain: Mutex::new(None) });
 

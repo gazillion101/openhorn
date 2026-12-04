@@ -16,8 +16,10 @@ Linux: build from source, below.
 The downloads are not code-signed. On Windows choose "More info", then "Run anyway". On macOS, after the first refused
 start, open System Settings, Privacy & Security, and choose "Open Anyway". Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays.
+The app has twelve preset tones for alto, tenor and soprano (`rt/presets/`): each is a starting position for the
+same controls, and every control keeps working from it.
 
-How it was built: [A physical model of saxophone](https://www.igorplotnikov.com/p/a-physical-model-of-saxophone).
+How it was built: [A physical model of saxophone](https://www.igorplotnikov.com/p/a-physical-model-of-saxophone). More writing by the author: https://igorplotnikov.com
 
 Status: research prototype. One instrument (an alto), two registers, playable live from a Yamaha WX5 over MIDI, or
 from the on-screen keyboard with no instrument at all. It is not finished, and the known faults are listed below.

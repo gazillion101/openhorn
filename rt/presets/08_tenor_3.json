@@ -1,0 +1,53 @@
+{
+ "enabled": true,
+ "enh_drive": 0.2,
+ "enh_drive_breath": 40.0,
+ "enh_wet": 1.2,
+ "enh_hpf_hz": 400.0,
+ "filt_lo_hz": 350.0,
+ "filt_hi_hz": 18000.0,
+ "filt_curve": 2.0,
+ "filt_q": 0.9,
+ "noise": 0.02,
+ "hpf_hz": 60.0,
+ "eq": [
+  [
+   243.8,
+   6.99,
+   3.0
+  ],
+  [
+   989.2,
+   -11.38,
+   2.32
+  ],
+  [
+   1184.3,
+   10.42,
+   3.0
+  ],
+  [
+   4350.9,
+   9.01,
+   0.86
+  ],
+  [
+   9000.0,
+   9.17,
+   0.57
+  ]
+ ],
+ "res_wet": 0.2,
+ "res_fb": 0.35,
+ "gain": 0.55,
+ "echo_mix": 0.12,
+ "echo_ms": 330.0,
+ "echo_fb": 0.3,
+ "rev_mix": 0.22,
+ "rev_size": 0.72,
+ "rev_damp": 0.35,
+ "dyn_db": -8.5,
+ "name": "Tenor 3",
+ "transpose": -14,
+ "size": -5
+}

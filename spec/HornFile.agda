@@ -20,7 +20,9 @@
 --    A file that gives none uses 0.61, the value for a plain pipe end (all horns up to v14 were made so). A flaring
 --    bell needs less; until the bell is modelled as a horn, the value is calibrated on a measured instrument.
 --    The file's value is rounded to the nearest thousandth before it is judged.
---  * Listening direction (2026-12-03; ours, to confirm). The sound heard is what leaves each open hole and the bell,
+--
+-- Confirmed by the owner (2026-12-04):
+--  * Listening direction. The sound heard is what leaves each open hole and the bell,
 --    each arriving after its own travel time to a distant listener. A horn file may give the listener's direction
 --    as an angle from the bore's axis, in whole degrees: 0 looks back along the tube from beyond the bell, 90 is
 --    square to the tube, 180 is from behind the mouthpiece. Accepted: 0 to 180 inclusive. A file that gives none is
