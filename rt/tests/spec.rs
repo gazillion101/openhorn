@@ -74,6 +74,12 @@ fn default_end_matches() {
 }
 
 #[test]
+fn default_pitch_matches() {
+    if let Some(v) = ask("wx.pitch") { assert_eq!(v["v"].as_i64().unwrap(), DEFAULT_PITCH); }
+    assert!(pitch_valid(-24) && !pitch_valid(-25));
+}
+
+#[test]
 fn default_listen_matches() {
     if let Some(v) = ask("wx.listen") { assert_eq!(v["v"].as_i64().unwrap(), DEFAULT_LISTEN); }
     assert!(!listen_valid(-1));
@@ -124,6 +130,11 @@ proptest! {
     #[test]
     fn end_matches(e in 0i64..1300) {
         if let Some(v) = ask(&format!("wx.end {e}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), end_valid(e)); }
+    }
+
+    #[test]
+    fn pitch_matches(p in -60i64..60) {
+        if let Some(v) = ask(&format!("wx.pitch {}", p.abs())) { prop_assert_eq!(v["v"].as_bool().unwrap(), pitch_valid(p)); }
     }
 
     #[test]

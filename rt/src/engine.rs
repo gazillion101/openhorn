@@ -180,6 +180,10 @@ pub struct Model {
     /// every hole and the bell are heard at once). 0 looks back along the tube from beyond the bell.
     #[serde(default = "listen0")]
     pub listen_deg: f64,
+    /// Semitones this horn sounds above the alto with the same fingering (spec/HornFile.agda: a soprano 7, a tenor -5;
+    /// none given = 0). The fingerings and note numbers on the horn are the alto's.
+    #[serde(default)]
+    pub pitch: i32,
     /// Bore. Default: the v1-v10 cone (alto.py BORE).
     #[serde(default = "bore0")]
     pub bore: Bore,
@@ -241,6 +245,7 @@ impl Model {
         crate::control::horn_valid(self.n_cells, rp, rh, &holes, &vents) && crate::control::air_valid((self.air_c * 10.0).round() as i64)
             && crate::control::end_valid((self.end_corr * 1000.0).round() as i64)
             && crate::control::listen_valid(self.listen_deg.round() as i64)
+            && crate::control::pitch_valid(self.pitch as i64)
     }
 }
 

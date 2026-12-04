@@ -78,7 +78,7 @@ def run(model, n, K=3, first_register=False, seed=7):
     for k in range(K):
         rng = np.random.default_rng(seed + k) if k else None
         ev, marks = etude(n, rng, first_register); mj, w = os.path.join(d, f"{k}.json"), os.path.join(d, f"{k}.wav"); json.dump(ev, open(mj, "w"))
-        subprocess.run([str(RT / "target/release/replay"), mp, mj, w, "--chain", off, "--bend", "2"], capture_output=True, check=True)
+        subprocess.run([str(RT / "target/release/replay"), mp, mj, w, "--chain", off, "--bend", "2", "--size", "0"], capture_output=True, check=True)
         recs += judge(w, marks, n)
     for f in os.listdir(d): os.remove(os.path.join(d, f))
     os.rmdir(d); return cost(recs)
@@ -89,7 +89,8 @@ if __name__ == "__main__":
     model["tune"] = [0.0] * 25
     if mode == "search":
         for v in model["vents"]:
-            n = v["note"]; cands = [(nd, r) for nd in range(10, 124, 6) for r in (1.0e-3, 1.8e-3, 2.8e-3, 4.0e-3)]
+            n = v["note"]; sc = model["n_cells"] / 258; rs = 2 ** (-model.get("pitch", 0) / 12)     # the alto's search range, scaled to this horn
+            cands = [(int(round(nd * sc)), r * rs) for nd in range(10, 124, 6) for r in (1.0e-3, 1.8e-3, 2.8e-3, 4.0e-3)]
             def try_(c):
                 m = json.loads(json.dumps(model))
                 for vv in m["vents"]:

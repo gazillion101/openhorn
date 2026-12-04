@@ -5,13 +5,22 @@ class OpenHorn extends AudioWorkletProcessor {
     const o = options.processorOptions;
     this.x = new WebAssembly.Instance(new WebAssembly.Module(o.wasm), {}).exports;
     const put = (bytes) => { const p = this.x.oh_alloc(bytes.length); new Uint8Array(this.x.memory.buffer, p, bytes.length).set(bytes); return p; };
-    const m = put(o.model), c = put(o.chain);
-    this.d = this.x.oh_new(m, o.model.length, c, o.chain.length);
-    this.x.oh_free(m, o.model.length); this.x.oh_free(c, o.chain.length);
+    // one instrument per horn: the alto, then the soprano and the tenor on their own bores; only the chosen one is computed
+    this.ds = o.models.map((model) => {
+      const m = put(model), c = put(o.chain);
+      const d = this.x.oh_new(m, model.length, c, o.chain.length);
+      this.x.oh_free(m, model.length); this.x.oh_free(c, o.chain.length);
+      return d;
+    });
+    this.d = this.ds[0];
     this.busy = 0; this.blocks = 0;
     this.port.onmessage = (e) => {
       if (!this.d) return;
       if (e.data.midi) this.x.oh_midi(this.d, e.data.midi[0], e.data.midi[1], e.data.midi[2]);
+      if (e.data.set) {
+        const d = this.ds[e.data.set.size === 7 ? 1 : e.data.set.size === -5 ? 2 : 0] || this.ds[0];
+        if (d !== this.d) { this.x.oh_midi(this.d, 0xB0, 2, 0); this.d = d; }      // the horn left behind stops blowing
+      }
       if (e.data.set) this.x.oh_set(this.d, e.data.set.transpose, e.data.set.size, e.data.set.volume, e.data.set.bare ? 1 : 0);
       if (e.data.ping) this.port.postMessage({ pong: e.data.ping });      // lets a test know earlier messages have been taken
     };

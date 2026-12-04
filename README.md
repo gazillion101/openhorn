@@ -20,7 +20,8 @@ same controls, and every control keeps working from it.
 
 How it was built: [A physical model of saxophone](https://www.igorplotnikov.com/p/a-physical-model-of-saxophone). More writing by the author: https://igorplotnikov.com
 
-Status: research prototype. One instrument (an alto), two registers, playable live from a Yamaha WX5 over MIDI, or
+Status: research prototype. Three horns on measured bores (alto, the most worked on; soprano and tenor, first
+versions with the alto's reed scaled to them), two registers, playable live from a Yamaha WX5 over MIDI, or
 from the on-screen keyboard with no instrument at all. It is not finished, and the known faults are listed below.
 
 ## Background

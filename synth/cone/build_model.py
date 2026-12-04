@@ -23,6 +23,7 @@ elif "bore" in geom: top["bore"] = geom["bore"]
 if isinstance(geom.get("bore"), dict) and "air_c" in geom["bore"]: top["air_c"] = geom["bore"]["air_c"]
 if isinstance(geom.get("bore"), dict) and "end_corr" in geom["bore"]: top["end_corr"] = geom["bore"]["end_corr"]
 if isinstance(geom.get("bore"), dict) and "listen" in geom["bore"]: top["listen_deg"] = geom["bore"]["listen"]
+if isinstance(geom.get("bore"), dict) and geom["bore"].get("pitch"): top["pitch"] = geom["bore"]["pitch"]
 model = dict(note=f"geometry {sys.argv[1]}; fit {sys.argv[2]} ({fit.get('version', '')}, loss {fit['loss']:.2f})",
              n_cells=geom["N"], apex=geom.get("apex", 0), holes=[dict(node=n, radius=b) for n, b in geom["order"]],
              vents=base.get("vents", []), tune=[], params=p, **top)

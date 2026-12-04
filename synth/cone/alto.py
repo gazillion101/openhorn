@@ -23,7 +23,10 @@ WK = 2 * np.pi * np.array([60., 250., 1000., 4000., 12000.])
 CK = np.array([0.2588, 0.0897, 0.5224, 0.5058, 1.8241])                   # MIDI concert Db3 .. E4: bell note + 15 holes
 
 
-def midi_f(m): return 440.0 * 2 ** ((m - 69) / 12)
+PITCH = 0          # semitones this horn sounds above the alto with the same fingering (spec/HornFile.agda; soprano 7, tenor -5)
+
+
+def midi_f(m): return 440.0 * 2 ** ((m - 69 + PITCH) / 12)
 
 
 BORE = (R0, TAN, T_HOLE)                    # default bore: (radius at the mouthpiece end, cone tangent, chimney height)

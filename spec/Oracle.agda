@@ -29,7 +29,7 @@ import HornFile
 
 data Op : Set where
   checksumOp requestOp paramOp bulkOp dumpOp s7decOp s7encOp clampOp : Op
-  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp wxListenOp : Op
+  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp wxListenOp wxPitchOp : Op
 
 opText : Op → String
 opText checksumOp = "checksum"
@@ -49,6 +49,7 @@ opText wxHornOp     = "wx.horn"
 opText wxAirOp      = "wx.air"
 opText wxEndOp      = "wx.end"
 opText wxListenOp   = "wx.listen"
+opText wxPitchOp    = "wx.pitch"
 
 opP : String → Maybe Op
 opP "checksum" = just checksumOp
@@ -68,11 +69,12 @@ opP "wx.horn"     = just wxHornOp
 opP "wx.air"      = just wxAirOp
 opP "wx.end"      = just wxEndOp
 opP "wx.listen"   = just wxListenOp
+opP "wx.pitch"    = just wxPitchOp
 opP _          = nothing
 
 allOps : List Op
 allOps = checksumOp ∷ requestOp ∷ paramOp ∷ bulkOp ∷ dumpOp ∷ s7decOp ∷ s7encOp ∷ clampOp
-       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ wxListenOp ∷ []
+       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ wxListenOp ∷ wxPitchOp ∷ []
 
 allOps-complete : ∀ o → o ∈ allOps
 allOps-complete checksumOp = here refl
@@ -92,6 +94,7 @@ allOps-complete wxHornOp     = there (there (there (there (there (there (there (
 allOps-complete wxAirOp      = there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))
 allOps-complete wxEndOp      = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))
 allOps-complete wxListenOp   = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))))
+allOps-complete wxPitchOp    = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))
 
 opP-opText : ∀ o → opP (opText o) ≡ just o
 opP-opText checksumOp = refl
@@ -111,6 +114,7 @@ opP-opText wxHornOp     = refl
 opP-opText wxAirOp      = refl
 opP-opText wxEndOp      = refl
 opP-opText wxListenOp   = refl
+opP-opText wxPitchOp    = refl
 
 ------------------------------------------------------------------------
 -- Reading numbers
@@ -257,6 +261,13 @@ run wxListenOp (w ∷ []) with natP w
 ... | just d = if HornFile.listenOk d then "{\"v\":true}" else "{\"v\":false}"
 ... | nothing = bad
 run wxListenOp _ = bad
+-- wx.pitch             → the pitch against the alto (semitones) of a horn file that gives none
+-- wx.pitch SEMITONES   → is a horn this many semitones above or below the alto accepted?
+run wxPitchOp [] = vNat HornFile.defaultPitch
+run wxPitchOp (w ∷ []) with natP w
+... | just d = if HornFile.pitchOk d then "{\"v\":true}" else "{\"v\":false}"
+... | nothing = bad
+run wxPitchOp _ = bad
 
 evaluate : String → String
 evaluate line with words line

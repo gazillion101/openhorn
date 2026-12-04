@@ -8,6 +8,17 @@ His site states that its texts are free to use with credit to the source. Thank 
   digitised by us from his published graph. Reading error about 0.15 mm on top of his stated 0.1 mm.
 - `postma_alto_holes.json`: his table of tone-hole diameters and hole/bore area ratios.
 
+Soprano and tenor (2026-12-04), from the same site:
+- `postma_bore/sop_y922.txt`, `ten_y62.txt`: one modern soprano and one modern tenor, digitised by us from his graphs
+  "BoreProfile S" and "BoreProfile T" (bottom trace of each).
+- Tone-hole diameters from his tables (pages "Gaten", soprano and tenor), written into `mkhorn.py`.
+- `mkhorn.py` builds the horn (`soprano_geom_v1.json`, `tenor_geom_v1.json`), `mkmodel.py` the playable model
+  (`rt/soprano_v1.json`, `rt/tenor_v1.json`); `synth/takes/etude.py` chooses the octave vents and the tuning table.
+- Ours for these two: the soprano's last 2.5 cm of cone before the bell arc (its trace cannot be read there; calibrated
+  on the lowest note and checked against the resonance ratios in Chen, Smith and Wolfe, Acoustics Australia 2009), the
+  bell arcs (the alto's, scaled), the tenor's bow (88 to 108 cm), chimney heights, and the reed and player, which are
+  the alto's scaled to the horn and then adjusted for steadiness, not fitted to recordings.
+
 What is ours, and therefore our error if it is wrong:
 - the digitisation (`realbore.py` reads it: a 1 cm median of the trace, never narrowing toward the bell);
 - the last 1.5 cm of bell to the rim, taken from A. Lefebvre's thesis (McGill 2010): a tangent arc of radius 17.77 mm

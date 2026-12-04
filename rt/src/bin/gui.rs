@@ -43,6 +43,9 @@ struct App {
     chain: ChainParams,
     /// Presets: name, chain, transpose, horn size, player settings that differ from the loaded model's ("params"). The first is the chain the app was started with.
     presets: Vec<(String, ChainParams, i32, i32, serde_json::Value)>,
+    /// The horns to choose from by size: the one the app started with, then the built-in soprano and tenor.
+    horns: Vec<Model>,
+    horn: usize,
     preset: usize,
     chain_path: String,
     params: Params,
@@ -369,10 +372,9 @@ impl eframe::App for App {
                     }).response.on_hover_text("A preset is a starting position for the same knobs: every knob keeps working from it.");
                     if let Some(i) = pick {
                         let (_, c, tr, sz, over) = self.presets[i].clone();
-                        // the player and reed as loaded, with the preset's own values on top
-                        let mut v = serde_json::to_value(&self.params0).unwrap_or_default();
-                        if let (Some(o), Some(m)) = (over.as_object(), v.as_object_mut()) { for (k, x) in o { m.insert(k.clone(), x.clone()); } }
-                        if let Ok(p) = serde_json::from_value::<Params>(v) { self.params = p; *sh.new_params.lock().unwrap() = Some(self.params.clone()) }
+                        let _ = over;
+                        self.preset_params();
+                        *sh.new_params.lock().unwrap() = Some(self.params.clone());
                         self.preset = i;
                         self.chain = ChainParams { enabled: self.chain.enabled, ..c };
                         self.transpose = tr;
@@ -398,6 +400,21 @@ impl eframe::App for App {
                 row(ui, "horn size (semitones; 0 = alto)", &mut self.size, -17..=12, false);
                 sh.transpose.store(self.transpose, Ordering::Relaxed);
                 sh.size.store(self.size, Ordering::Relaxed);
+                // The horn built for this size, if there is one (soprano, tenor); any other size is the alto, scaled.
+                let want = self.horns.iter().position(|h| h.pitch == self.size).unwrap_or(0);
+                if want != self.horn {
+                    self.horn = want;
+                    self.model = self.horns[want].clone();
+                    self.params0 = self.model.params.clone();
+                    self.listen = self.model.listen_deg.round() as i32;
+                    sh.listen.store(self.listen, Ordering::Relaxed);
+                    self.preset_params();
+                    *sh.new_params.lock().unwrap() = None;
+                    match build_stream(&sh, &self.model, &self.params, &self.chain, self.bend_range, self.buffer) {
+                        Ok(st) => { self._stream = st; if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20); } self.status = format!("horn: {}", match self.model.pitch { 7 => "soprano (its own bore)", -5 => "tenor (its own bore)", 0 => "alto", _ => "as loaded" }) }
+                        Err(e) => self.status = format!("horn not started: {e}"),
+                    }
+                }
 
                 ui.separator();
                 ui.horizontal(|ui| {
@@ -525,7 +542,7 @@ impl eframe::App for App {
                     ui.label("reed opening (mm)").on_hover_text(help("reed opening (mm)"));
                     for v in [&mut p.H_pp, &mut p.H_mf, &mut p.H_ff] {
                         let mut mm = *v * 1000.0;
-                        if ui.add(egui::DragValue::new(&mut mm).range(0.05..=2.0).speed(0.005).max_decimals(3)).changed() { *v = mm / 1000.0; params_changed = true }
+                        if ui.add(egui::DragValue::new(&mut mm).range(0.05..=3.5).speed(0.005).max_decimals(3)).changed() { *v = mm / 1000.0; params_changed = true }
                     }
                     ui.end_row();
                     ui.label("lip damping").on_hover_text(help("lip damping"));
@@ -537,7 +554,7 @@ impl eframe::App for App {
                 params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
                 params_changed |= slider(ui, "lip damping x", &mut p.vent_qr, 0.3..=12.0, true);
                 group(ui, "Reed (can stop the note!)");
-                params_changed |= slider(ui, "reed resonance (Hz)", &mut p.fr, 400.0..=4000.0, true);
+                params_changed |= slider(ui, "reed resonance (Hz)", &mut p.fr, 400.0..=8000.0, true);
                 if p.k_reed > 0.0 {
                     let mut k = p.k_reed / 1e6;
                     if slider(ui, "reed stiffness (MPa/m; real about 10)", &mut k, 2.0..=40.0, true) { p.k_reed = k * 1e6; params_changed = true }
@@ -547,7 +564,7 @@ impl eframe::App for App {
                 }
                 params_changed |= slider(ui, "breath noise at the reed", &mut p.reed_noise, 0.0..=0.15, false);
                 let mut wid_mm = p.wid * 1000.0;
-                if slider(ui, "reed slit width (mm)", &mut wid_mm, 4.0..=18.0, false) { p.wid = wid_mm / 1000.0; params_changed = true }
+                if slider(ui, "reed slit width (mm)", &mut wid_mm, 4.0..=26.0, false) { p.wid = wid_mm / 1000.0; params_changed = true }
                 group(ui, "Bore");
                 params_changed |= slider(ui, "wall loss (physical = 1)", &mut p.a_phys, 0.2..=4.0, true);
                 params_changed |= slider(ui, "extra flat loss", &mut p.a_lo, 0.005..=1.0, true);
@@ -644,6 +661,26 @@ impl eframe::App for App {
     }
 }
 
+impl App {
+    /// The player and reed of the horn in use, with the chosen preset's own values on top. A preset writes lengths
+    /// (reed opening, slit width) and the reed's stiffness and resonance for the alto; they are scaled to this horn.
+    fn preset_params(&mut self) {
+        let r = 2f64.powf(self.model.pitch as f64 / 12.0);
+        let mut v = serde_json::to_value(&self.params0).unwrap_or_default();
+        if let (Some(o), Some(m)) = (self.presets[self.preset].4.as_object(), v.as_object_mut()) {
+            for (k, x) in o {
+                let x = match x.as_f64() {
+                    Some(f) if k.starts_with("H_") || k == "wid" => serde_json::json!(f / r),
+                    Some(f) if k == "fr" || k == "k_reed" => serde_json::json!(f * r),
+                    _ => x.clone(),
+                };
+                m.insert(k.clone(), x);
+            }
+        }
+        if let Ok(p) = serde_json::from_value::<Params>(v) { self.params = p }
+    }
+}
+
 /// Open the sound card with the given buffer (frames at 48 kHz) and start playing the model from the shared controls.
 fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainParams, bend_range: f64, buffer: u32) -> Result<cpal::Stream, String> {
     let host = cpal::default_host();
@@ -728,6 +765,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         files.sort();
         for f in files { add(&std::fs::read_to_string(&f)?, &f.file_stem().unwrap().to_string_lossy())? }
     }
+    let mut horns = vec![model.clone()];
+    if !given {
+        for t in [include_str!("../../soprano_v1.json"), include_str!("../../tenor_v1.json")] { horns.push(Model::parse(t, "built-in horn")?) }
+    }
     let sh = Arc::new(Shared {
         breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(255), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
@@ -786,7 +827,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rt_status = if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20) } else { String::new() };
 
     let app = App {
-        sh, presets, preset: 0, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: -9, size: 0, listen: model.listen_deg.round() as i32,
+        sh, presets, preset: 0, horns, horn: 0, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: -9, size: 0, listen: model.listen_deg.round() as i32,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: 0, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };

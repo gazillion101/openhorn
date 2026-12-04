@@ -252,3 +252,21 @@ fn bare_instrument_can_be_played_as_loud_as_the_effects_and_is_exact_when_not_as
     assert!((20.0 * (matched / fx).log10()).abs() < 2.0, "{matched} {fx}");
     assert_eq!(loud(ChainParams { match_bare: true, ..ChainParams::default() }), fx);
 }
+
+#[test]
+fn soprano_and_tenor_horns_sound_their_own_pitch_with_the_altos_fingerings() {
+    // spec/HornFile.agda: a horn file says how far from the alto it sounds; the fingerings are the alto's
+    for (file, semis) in [("soprano_v1.json", 7), ("tenor_v1.json", -5)] {
+        let m = model(file);
+        assert!(m.valid() && m.pitch == semis);
+        for note in [52u8, 57, 61] {
+            let want = 440.0 * 2f64.powf((note as f64 + semis as f64 - 69.0) / 12.0);
+            let x = blow(&m, note, 0.6, 0.5);
+            let got = pitch(&x[24000..], want);
+            assert!((1200.0 * (got / want).log2()).abs() < 70.0, "{file} fingering {note}: {got} Hz, wanted {want}");
+        }
+    }
+    let mut far = model("tenor_v1.json");
+    far.pitch = 25;
+    assert!(!far.valid());
+}
