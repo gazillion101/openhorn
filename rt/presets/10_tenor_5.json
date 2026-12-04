@@ -48,7 +48,7 @@
  "rev_damp": 0.35,
  "dyn_db": 30.0,
  "name": "Tenor 5",
- "transpose": -14,
+ "transpose": -2,
  "size": -5,
  "params": {
   "g_pp": 0.57,

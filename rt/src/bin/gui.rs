@@ -2,6 +2,7 @@
 //! OpenHorn GUI: the live player (WX5 MIDI -> cone alto model -> post chain -> sound card) with meters, scope,
 //! spectrum and sliders for the chain, the player (pp/mf/ff anchors) and the reed.
 //! usage: gui [MODEL.json] [--chain chain.json] [--midi NAME] [--buffer FRAMES] [--presets DIR]
+//! --hold-key N holds MIDI key N with no breath (silent): for looking at the fingering picture.
 //! Started without files beside it (a downloaded copy), it plays the built-in horn and effects.
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use eframe::egui;
@@ -82,7 +83,7 @@ fn help(label: &str) -> &'static str {
     match label {
         "volume" => "Loudness at the speakers. Does not change the sound.",
         "lip bend (semitones)" => "How far the lip sensor bends the pitch at full travel.",
-        "transpose (written to sounding)" => "Semitones between the key you finger and the note that sounds. Alto: -9.",
+        "transpose (key to sounding note)" => "Semitones from the MIDI note a key sends to the note that sounds. A wind controller sends each fingering an octave below where a saxophone writes it, so an alto is +3 (written to sounding would be -9).",
         "horn size (semitones; 0 = alto)" => "Scales the whole horn. Negative makes a larger, lower instrument.",
         "listening direction (0 = bell end)" => "Where the listener stands. The open holes and the bell are heard after their own travel times, so the tone changes with direction. 0 is from beyond the bell, 90 is square to the tube (dull), 180 is from behind the mouthpiece.",
         "blowing pressure" => "Mouth pressure as a fraction of the pressure that shuts the reed. Higher is louder and brighter; too high chokes the note.",
@@ -261,10 +262,16 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
         let r = (h.radius * sc).max(1.5) as f32;
         p.rect_filled(egui::Rect::from_center_size(c, egui::vec2(2.0 * r, 4.0)), 1.0, if open { egui::Color32::from_gray(240) } else { egui::Color32::from_gray(70) });
     }
-    for v in m.vents.iter() {
-        let c = egui::pos2((x0 + v.node as f64 * DX * sc) as f32, (cy - rp[v.node.min(n)] * sc * wide) as f32 - 6.0);
-        let open = vented && on_horn == Some(v.note);
-        p.circle_filled(c, if open { 3.0 } else { 1.8 }, if open { egui::Color32::from_rgb(120, 200, 255) } else { egui::Color32::from_gray(90) });
+    // each vent hole once (several notes may name the same hole): shut ones first, then the open one on top
+    let mut places: Vec<usize> = m.vents.iter().map(|v| v.node).collect();
+    places.sort();
+    places.dedup();
+    let open_at = if vented { m.vents.iter().find(|v| on_horn == Some(v.note)).map(|v| v.node) } else { None };
+    for pass in [false, true] {
+        for node in places.iter().filter(|nd| (open_at == Some(**nd)) == pass) {
+            let c = egui::pos2((x0 + *node as f64 * DX * sc) as f32, (cy - rp[(*node).min(n)] * sc * wide) as f32 - 6.0);
+            p.circle_filled(c, if pass { 3.5 } else { 1.8 }, if pass { egui::Color32::from_rgb(120, 200, 255) } else { egui::Color32::from_gray(90) });
+        }
     }
     p.text(rect.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, "mouthpiece and reed", egui::FontId::proportional(11.0), dim);
     p.text(rect.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, "bell", egui::FontId::proportional(11.0), dim);
@@ -393,11 +400,11 @@ impl eframe::App for App {
                 if slider(ui, "lip bend (semitones)", &mut self.bend_range, 0.0..=12.0, false) { sh.bend_range.store(self.bend_range.to_bits(), Ordering::Relaxed) }
                 ui.horizontal(|ui| {
                     ui.label("Instrument:");
-                    for (name, tr, sz) in [("Soprano", -2, 7), ("Alto", -9, 0), ("Tenor", -14, -5), ("Baritone", -21, -12)] {
+                    for (name, tr, sz) in [("Soprano", 10, 7), ("Alto", 3, 0), ("Tenor", -2, -5), ("Baritone", -9, -12)] {
                         if ui.selectable_label(self.transpose == tr && self.size == sz, name).clicked() { self.transpose = tr; self.size = sz }
                     }
                 });
-                row(ui, "transpose (written to sounding)", &mut self.transpose, -36..=24, false);
+                row(ui, "transpose (key to sounding note)", &mut self.transpose, -36..=24, false);
                 row(ui, "horn size (semitones; 0 = alto)", &mut self.size, -17..=12, false);
                 sh.transpose.store(self.transpose, Ordering::Relaxed);
                 sh.size.store(self.size, Ordering::Relaxed);
@@ -439,7 +446,9 @@ impl eframe::App for App {
                 if self.tab == 4 {
                     row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false);
                     sh.listen.store(self.listen, Ordering::Relaxed);
-                    horn_view(ui, &self.model, &self.params, note, breath as f64, lip as f64);
+                    // the picture shows what is fingered on the horn: the sounding note less the horn size
+                    let fingered = if note == 255 { 255 } else { (note as i32 - self.size).clamp(0, 127) as u32 };
+                    horn_view(ui, &self.model, &self.params, fingered, breath as f64, lip as f64);
                 } else if self.tab == 5 {
                 ui.label("The sound card and the controller.");
                 group(ui, "Output");
@@ -762,10 +771,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (volume, bend_range) = (3.0f64, 2.0f64);
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
     // also carry "name", "transpose" and "size".
-    let mut presets = vec![("As started".to_string(), chain0.clone(), -9, 0, serde_json::Value::Null)];
+    let mut presets = vec![("As started".to_string(), chain0.clone(), 3, 0, serde_json::Value::Null)];
     let mut add = |t: &str, fallback: &str| -> Result<(), Box<dyn std::error::Error>> {
         let (c, v): (ChainParams, serde_json::Value) = (serde_json::from_str(t)?, serde_json::from_str(t)?);
-        presets.push((v["name"].as_str().unwrap_or(fallback).to_string(), c, v["transpose"].as_i64().unwrap_or(-9) as i32, v["size"].as_i64().unwrap_or(0) as i32, v["params"].clone()));
+        presets.push((v["name"].as_str().unwrap_or(fallback).to_string(), c, v["transpose"].as_i64().unwrap_or(3) as i32, v["size"].as_i64().unwrap_or(0) as i32, v["params"].clone()));
         Ok(())
     };
     for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json")] { add(t, "preset")? }
@@ -774,12 +783,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         files.sort();
         for f in files { add(&std::fs::read_to_string(&f)?, &f.file_stem().unwrap().to_string_lossy())? }
     }
+    let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let mut horns = vec![model.clone()];
     if !given {
         for t in [include_str!("../../soprano_v3.json"), include_str!("../../tenor_v2.json")] { horns.push(Model::parse(t, "built-in horn")?) }
     }
     let sh = Arc::new(Shared {
-        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(255), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),
+        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
         xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0),
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
@@ -836,7 +846,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rt_status = if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20) } else { String::new() };
 
     let app = App {
-        sh, presets, preset: 0, horns, horn: 0, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: -9, size: 0, listen: model.listen_deg.round() as i32,
+        sh, presets, preset: 0, horns, horn: 0, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: 3, size: 0, listen: model.listen_deg.round() as i32,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: 0, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };

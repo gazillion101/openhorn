@@ -1,7 +1,8 @@
 //! Live player: WX5 (MIDI) -> cone alto model -> post chain -> sound card.
 //! usage: play [MODEL.json] [--chain chain.json] [--midi NAME] [--volume V] [--transpose SEMITONES] [--pad-ms MS]
 //!             [--buffer FRAMES] [--bend SEMITONES] [--size SEMITONES]
-//! Instruments: alto = --transpose -9; tenor = --transpose -14 --size -5; soprano = --transpose -2 --size 7.
+//! Instruments, from a wind controller (which sends each fingering an octave below where a saxophone writes it):
+//! alto = --transpose 3; tenor = --transpose -2 --size -5; soprano = --transpose 10 --size 7.
 //! Breath (CC2) gates the sound; the lip sensor (pitch bend) bends pitch and moves the reed opening.
 //! chain.json is re-read whenever it changes: edit it while playing.
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};

@@ -48,7 +48,7 @@
  "rev_damp": 0.35,
  "dyn_db": 10.0,
  "name": "Alto 2",
- "transpose": -9,
+ "transpose": 3,
  "size": 0,
  "params": {
   "g_pp": 0.57,

@@ -53,10 +53,10 @@
       <button id="start" class="primary">Start sound</button>
       <button id="bare" aria-pressed="false" disabled title="Hear the physical model alone, without effects, EQ and room">Bare instrument</button>
       <label>Instrument
-        <select id="inst" title="The keys are written notes, as on the real instrument: an alto sounds a major sixth below them. Soprano and tenor have their own measured bores.">
-          <option value="-2,7">Soprano (B♭)</option>
-          <option value="-9,0" selected>Alto (E♭)</option>
-          <option value="-14,-5">Tenor (B♭)</option>
+        <select id="inst" title="Keys and wind-controller fingerings play as on the real instrument: no octave key is the low register. Soprano and tenor have their own measured bores.">
+          <option value="10,7">Soprano (B♭)</option>
+          <option value="3,0" selected>Alto (E♭)</option>
+          <option value="-2,-5">Tenor (B♭)</option>
         </select>
       </label>
       <label>Volume <input id="vol" type="range" min="0.2" max="6" step="0.1" value="2.5"></label>
