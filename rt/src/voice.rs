@@ -28,12 +28,15 @@ pub struct Voice {
     /// The fingering is taken for `note - size`, and the whole horn is scaled to sound `size` semitones higher.
     pub size: i32,
     last_size: i32,
+    /// 48000 / the sound card's rate, when the card cannot run at 48 kHz: the pitch stays right, the effects' tuning
+    /// shifts by that ratio.
+    pub rate: f64,
 }
 
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, size: 0, last_size: 0 }
+                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, size: 0, last_size: 0, rate: 1.0 }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -43,6 +46,9 @@ impl Voice {
         self.eng.set_params(par);
         self.player.set_params(par);
     }
+
+    /// Listening direction in degrees from the bore's axis, 0 to 180 (spec/HornFile.agda).
+    pub fn set_listen(&mut self, deg: f64) { self.eng.set_listen(deg.clamp(0.0, 180.0)) }
 
     /// `note`: the fingered MIDI note (after transpose), if any yet.
     pub fn set_note(&mut self, note: Option<u8>) {
@@ -73,7 +79,7 @@ impl Voice {
     pub fn sample_stereo(&mut self, breath: f64, lip: f64) -> (f64, f64) {
         self.tune_s += 0.01 * (self.tune_oct - self.tune_s);          // glide the correction over ~2 ms
         let ratio = 2f64.powf(self.oct + self.tune_s + (self.size as f64 + lip * self.bend_range) / 12.0);
-        self.phase += 2.0 * ratio;                    // engine steps (96 kHz at ratio 1) per output sample
+        self.phase += 2.0 * ratio * self.rate;                    // engine steps (96 kHz at ratio 1) per output sample
         let k = self.phase.floor() as usize;
         self.phase -= k as f64;
         let mut sum = 0.0;

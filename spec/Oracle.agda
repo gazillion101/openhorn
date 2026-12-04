@@ -29,7 +29,7 @@ import HornFile
 
 data Op : Set where
   checksumOp requestOp paramOp bulkOp dumpOp s7decOp s7encOp clampOp : Op
-  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp : Op
+  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp wxListenOp : Op
 
 opText : Op → String
 opText checksumOp = "checksum"
@@ -48,6 +48,7 @@ opText wxFingeredOp = "wx.fingered"
 opText wxHornOp     = "wx.horn"
 opText wxAirOp      = "wx.air"
 opText wxEndOp      = "wx.end"
+opText wxListenOp   = "wx.listen"
 
 opP : String → Maybe Op
 opP "checksum" = just checksumOp
@@ -66,11 +67,12 @@ opP "wx.fingered" = just wxFingeredOp
 opP "wx.horn"     = just wxHornOp
 opP "wx.air"      = just wxAirOp
 opP "wx.end"      = just wxEndOp
+opP "wx.listen"   = just wxListenOp
 opP _          = nothing
 
 allOps : List Op
 allOps = checksumOp ∷ requestOp ∷ paramOp ∷ bulkOp ∷ dumpOp ∷ s7decOp ∷ s7encOp ∷ clampOp
-       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ []
+       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ wxListenOp ∷ []
 
 allOps-complete : ∀ o → o ∈ allOps
 allOps-complete checksumOp = here refl
@@ -89,6 +91,7 @@ allOps-complete wxVentOp     = there (there (there (there (there (there (there (
 allOps-complete wxHornOp     = there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))
 allOps-complete wxAirOp      = there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))
 allOps-complete wxEndOp      = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))
+allOps-complete wxListenOp   = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))))
 
 opP-opText : ∀ o → opP (opText o) ≡ just o
 opP-opText checksumOp = refl
@@ -107,6 +110,7 @@ opP-opText wxFingeredOp = refl
 opP-opText wxHornOp     = refl
 opP-opText wxAirOp      = refl
 opP-opText wxEndOp      = refl
+opP-opText wxListenOp   = refl
 
 ------------------------------------------------------------------------
 -- Reading numbers
@@ -245,6 +249,14 @@ run wxEndOp (w ∷ []) with natP w
 ... | just e = if HornFile.endOk e then "{\"v\":true}" else "{\"v\":false}"
 ... | nothing = bad
 run wxEndOp _ = bad
+
+-- wx.listen            → the listening direction (degrees from the bore's axis) of a horn file that gives none
+-- wx.listen DEGREES    → is this listening direction accepted?
+run wxListenOp [] = vNat HornFile.defaultListen
+run wxListenOp (w ∷ []) with natP w
+... | just d = if HornFile.listenOk d then "{\"v\":true}" else "{\"v\":false}"
+... | nothing = bad
+run wxListenOp _ = bad
 
 evaluate : String → String
 evaluate line with words line

@@ -1,7 +1,7 @@
 //! Control rules. The rules are spec/WxControl.agda and spec/HornFile.agda; tests/spec.rs checks this file against the oracle.
 
 /// Operations of the spec this module implements (vocabulary handshake).
-pub const OPS: [&str; 8] = ["wx.place", "wx.holes", "wx.vent", "wx.midi", "wx.fingered", "wx.horn", "wx.air", "wx.end"];
+pub const OPS: [&str; 9] = ["wx.place", "wx.holes", "wx.vent", "wx.midi", "wx.fingered", "wx.horn", "wx.air", "wx.end", "wx.listen"];
 
 pub const LOW_NOTE: u8 = 49;
 pub const FIRST_TOP: u8 = 64;
@@ -108,4 +108,13 @@ pub const MAX_END: i64 = 1000;
 /// Is this bell end correction (thousandths of the end radius) accepted (spec/HornFile.agda `endOk`)?
 pub fn end_valid(thousandths: i64) -> bool {
     (MIN_END..=MAX_END).contains(&thousandths)
+}
+
+/// Listening direction of a horn file that gives none, in degrees from the bore's axis (spec/HornFile.agda `defaultListen`).
+pub const DEFAULT_LISTEN: i64 = 90;
+pub const MAX_LISTEN: i64 = 180;
+
+/// Is this listening direction (whole degrees) accepted (spec/HornFile.agda `listenOk`)?
+pub fn listen_valid(degrees: i64) -> bool {
+    (0..=MAX_LISTEN).contains(&degrees)
 }

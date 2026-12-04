@@ -64,6 +64,16 @@ def end_corr(bore):
     return bore.get("end_corr", 0.61) if isinstance(bore, dict) else 0.61
 
 
+def listen_delays(bore, hnode, N):
+    """Travel-time delays (samples) to a distant listener for each hole and, last, the bell: "listen" in a bore dict is
+    the listener's direction in degrees from the bore's axis (0 = looking back along the tube from beyond the bell).
+    None at 90 degrees or when not given: everything is heard at once. spec/HornFile.agda accepts 0 to 180."""
+    deg = bore.get("listen", 90.0) if isinstance(bore, dict) else 90.0
+    if deg == 90.0: return None
+    cs = np.cos(deg * np.pi / 180.0); xs = np.array([k * DX * cs for k in list(hnode) + [N]])
+    return (max(N * DX * cs, 0.0) - xs) / air(bore)[0] / DT      # the end of the bore nearest the listener arrives first
+
+
 def closed_chimney(bore):
     """Height of the air column a closed tone hole adds to the bore. "t_hole" is the acoustic length of an open hole
     (chimney plus the end correction of the pad standing over it); a closed hole holds only the chimney itself: "t_closed"."""
@@ -240,7 +250,7 @@ def tune(ratio=0.7, passes=3, verbose=False, align=True, apex=0, bmin=0.25, span
 
 # ---------------------------------------------------------------- time domain
 @numba.njit(cache=True)
-def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=False, a_phys=0.0, sched_t=None, sched_open=None, napex=0, hole_nl=0.0, lay=0.0, rnoise=0.0, layc=0.0, rp=None, rh=None, X0=R0 / TAN, VMP=VMP, T_HOLE=T_HOLE, T_CLOSED=-1.0, c=C, rho=RHO, ec=0.61):
+def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=False, a_phys=0.0, sched_t=None, sched_open=None, napex=0, hole_nl=0.0, lay=0.0, rnoise=0.0, layc=0.0, rp=None, rh=None, X0=R0 / TAN, VMP=VMP, T_HOLE=T_HOLE, T_CLOSED=-1.0, c=C, rho=RHO, ec=0.61, ldel=None):
     """drive_flow: pm is a volume flow injected at the mouthpiece (no reed) -> p[0] gives the input impedance."""
     n = len(pm); nh = len(hnode); hopen = hopen0.copy(); si = 0
     xs = np.arange(N + 1) * DX; xh = (np.arange(N) + 0.5) * DX
@@ -265,6 +275,10 @@ def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=Fal
     y = 0.0; v = 0.0; uL = 0.0; last = 0.0
     rs = 12345
     out = np.zeros(n); pmp = np.zeros(n)
+    # ldel: listening direction other than square-on: travel-time delay in samples of each hole and, last, of the bell
+    ring = np.zeros(1); rpos = 0; nring = 0
+    if ldel is not None:
+        nring = int(np.floor(ldel.max())) + 3; ring = np.zeros(nring)
     mu = pM / H / wr ** 2
     kstop = 100.0                              # stiffness of the end stop, in units of the reed's own
     if lay > 0.0 or layc > 1.0: kstop = min(100.0, (1.4 / (wr * DT)) ** 2)     # kept inside what the time step can carry
@@ -310,7 +324,10 @@ def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=Fal
                 # hole_nl: jet loss at the hole, pressure drop = hole_nl * rho * v|v| (negligible in wide tone holes, large in
                 # a narrow register vent; Szwarcberg et al. 2024 find it decisive for the second register)
                 Uh[j] += DT * (p[hnode[j]] / Lh[j] - (a_lo / hb[j]) * Uh[j] - hole_nl * rho * Uh[j] * abs(Uh[j]) / (Sho[j] * Sho[j] * Lh[j]))
-                rad += Uh[j]
+                if nring == 0: rad += Uh[j]
+                else:
+                    d = int(np.floor(ldel[j])); f = ldel[j] - d
+                    ring[(rpos + d) % nring] += (1.0 - f) * Uh[j]; ring[(rpos + d + 1) % nring] += f * Uh[j]
         qa = 0.0
         for m in range(napex):
             aq[m] += DT * (p[0] - ap[m] - aR[m] * aq[m]) / aL[m]; ap[m] += DT * rho * c * c / aV[m] * aq[m]; qa += aq[m]
@@ -322,7 +339,11 @@ def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=Fal
         kk = DT * rho * c * c / cap[N]
         p[N] = (p[N] + kk * (u[N - 1] - uL)) / (1.0 + kk / Rr)
         uL += DT * p[N] / Lr
-        rad += uL + p[N] / Rr
+        if nring == 0: rad += uL + p[N] / Rr
+        else:
+            d = int(np.floor(ldel[nh])); f = ldel[nh] - d; q = uL + p[N] / Rr
+            ring[(rpos + d) % nring] += (1.0 - f) * q; ring[(rpos + d + 1) % nring] += f * q
+            rad = ring[rpos]; ring[rpos] = 0.0; rpos = (rpos + 1) % nring
         out[k] = (rad - last) / DT; last = rad; pmp[k] = p[0]
     return out, pmp
 
@@ -342,7 +363,7 @@ class Alto:
             hnode = np.append(hnode, np.int64(nd)); hb = np.append(hb, b)
         hopen = np.zeros(len(hnode), np.bool_); hopen[:k] = True
         if midi not in FIRST: hopen[-1] = True
-        return run(self.N, hnode, hb, hopen, pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, None, None, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore), closed_chimney(self.bore), *air(self.bore), end_corr(self.bore))
+        return run(self.N, hnode, hb, hopen, pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, None, None, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore), closed_chimney(self.bore), *air(self.bore), end_corr(self.bore), listen_delays(self.bore, hnode, self.N))
 
     def phrase(self, notes, pm_env, H=0.5e-3, fr=1800.0, qr=0.3, pM=3500.0, a_lo=0.25, a_hi=0.0, wid=12e-3, a_phys=0.0):
         """notes: [(midi, start_seconds), ...] slurred: the fingering changes at each start; breath = pm_env."""
@@ -350,7 +371,7 @@ class Alto:
             h = np.zeros(len(self.order), np.bool_); h[:FIRST.index(m)] = True; return h
         st = np.array([int(t * FS) for _, t in notes[1:]], np.int64); so = np.array([fing(m) for m, _ in notes[1:]])
         if len(st) == 0: st = np.zeros(0, np.int64); so = np.zeros((0, len(self.order)), np.bool_)
-        return run(self.N, self.hnode, self.hb, fing(notes[0][0]), pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, st, so, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore), closed_chimney(self.bore), *air(self.bore), end_corr(self.bore))
+        return run(self.N, self.hnode, self.hb, fing(notes[0][0]), pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, st, so, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore), closed_chimney(self.bore), *air(self.bore), end_corr(self.bore), listen_delays(self.bore, self.hnode, self.N))
 
 
 if __name__ == "__main__":

@@ -57,7 +57,7 @@ pub unsafe extern "C" fn oh_new(m: *const u8, ml: usize, c: *const u8, cl: usize
             None => return std::ptr::null_mut(),
         }
     };
-    Box::into_raw(Box::new(Demo { voice: Voice::new(&model, 3.0, 2.0, chain.clone()), state: None, key: None, breath: 0.0, lip: 0.0, transpose: 0, volume: 1.0, bare: false, chain, out: Vec::new() }))
+    Box::into_raw(Box::new(Demo { voice: Voice::new(&model, 3.0, 2.0, ChainParams { match_bare: true, ..chain.clone() }), state: None, key: None, breath: 0.0, lip: 0.0, transpose: 0, volume: 1.0, bare: false, chain, out: Vec::new() }))
 }
 
 /// One MIDI message (status and two data bytes), from a controller or from the page's own keyboard.
@@ -90,6 +90,7 @@ pub unsafe extern "C" fn oh_set(d: *mut Demo, transpose: i32, size: i32, volume:
         d.bare = bare != 0;
         let mut c = d.chain.clone();
         c.enabled = !d.bare;
+        c.match_bare = true;
         d.voice.chain.set_params(c);
     }
 }

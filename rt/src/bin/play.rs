@@ -29,7 +29,7 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v4.json".into());
+    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v17.json".into());
     let chain_path = arg(&args, "--chain").unwrap_or_else(|| "chain.json".into());
     let volume: f64 = arg(&args, "--volume").map(|v| v.parse().unwrap()).unwrap_or(3.0);
     let transpose: i32 = arg(&args, "--transpose").map(|v| v.parse().unwrap()).unwrap_or(0);

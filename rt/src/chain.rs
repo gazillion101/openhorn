@@ -13,6 +13,10 @@ const SR: f64 = 48000.0;
 pub struct ChainParams {
     /// 0 bypasses the whole chain.
     pub enabled: bool,
+    /// With the chain off, play the bare instrument as loud as the chain would be (the chain still runs, unheard, to
+    /// be measured). For comparing by ear; off in files and offline renders, where the bare output is exact.
+    #[serde(skip)]
+    pub match_bare: bool,
     /// Enhancer: drive at no breath, extra drive at full breath, mix, and the high-pass before the shaper (Hz).
     pub enh_drive: f64,
     pub enh_drive_breath: f64,
@@ -50,6 +54,7 @@ impl Default for ChainParams {
     fn default() -> Self {
         ChainParams {
             enabled: true,
+            match_bare: false,
             enh_drive: 0.2,
             enh_drive_breath: 40.0,
             enh_wet: 1.2,
@@ -190,6 +195,10 @@ pub struct Chain {
     echo_i: usize,
     echo_lp: f64,
     reverb: Reverb,
+    /// Loudness match of the bare sound: weighting filter states, gated energies (bare, chain), gain in use.
+    mw: [f64; 2],
+    me: [f64; 2],
+    mg: f64,
 }
 
 impl Chain {
@@ -212,6 +221,9 @@ impl Chain {
             echo_i: 0,
             echo_lp: 0.0,
             reverb: Reverb::new(),
+            mw: [0.0; 2],
+            me: [0.0; 2],
+            mg: 1.0,
         };
         c.set_params(p);
         c
@@ -229,10 +241,15 @@ impl Chain {
     /// One 48 kHz sample; `x` is the model output scaled to roughly ±0.3; `breath` is 0..1.
     #[inline]
     pub fn process(&mut self, x: f64, breath: f64) -> f64 {
-        let p = &self.p;
-        if !p.enabled {
-            return x * p.gain;
+        if !self.p.enabled {
+            return x * self.p.gain;
         }
+        self.effects(x, breath)
+    }
+
+    #[inline]
+    fn effects(&mut self, x: f64, breath: f64) -> f64 {
+        let p = &self.p;
         self.breath += 0.002 * (breath - self.breath);                      // ~10 ms
         let b = self.breath.clamp(0.0, 1.0);
         // enhancer: asymmetric soft clip of the high-passed signal, more drive with breath
@@ -279,10 +296,11 @@ impl Chain {
     /// One 48 kHz sample, stereo: the mono chain, then echo, then reverb.
     #[inline]
     pub fn process_stereo(&mut self, x: f64, breath: f64) -> (f64, f64) {
-        let dry = self.process(x, breath);
-        if !self.p.enabled {
+        if !self.p.enabled && !self.p.match_bare {
+            let dry = self.process(x, breath);
             return (dry, dry);
         }
+        let dry = self.effects(x, breath);
         // echo: one tap with a darkened feedback
         let n = self.echo.len();
         let d = ((self.p.echo_ms.clamp(10.0, 1900.0) / 1000.0) * SR) as usize;
@@ -292,7 +310,27 @@ impl Chain {
         self.echo_i = (self.echo_i + 1) % n;
         let y = dry + self.p.echo_mix * tap;
         let (l, r) = self.reverb.run(y, self.p.rev_size, self.p.rev_damp);
-        (y + self.p.rev_mix * l, y + self.p.rev_mix * r)
+        let (l, r) = (y + self.p.rev_mix * l, y + self.p.rev_mix * r);
+        if !self.p.match_bare {
+            return (l, r);
+        }
+        // Loudness of the bare sound and of the chain's, both with the highs weighted up by 4 dB (as the ear does),
+        // averaged over about 2 s of playing; silence is left out so that echo and reverb tails do not count.
+        let bare = x * self.p.gain;
+        let w = [bare, 0.5 * (l + r)];
+        for i in 0..2 {
+            self.mw[i] += 0.18 * (w[i] - self.mw[i]);                      // one pole at about 1.5 kHz
+        }
+        if self.env > 1e-4 {
+            for i in 0..2 {
+                let v = w[i] + 0.58 * (w[i] - self.mw[i]);
+                self.me[i] += 1e-5 * (v * v - self.me[i]);
+            }
+        }
+        if self.me[0] > 1e-12 {
+            self.mg += 0.001 * ((self.me[1] / self.me[0]).sqrt().clamp(0.1, 10.0) - self.mg);
+        }
+        if self.p.enabled { (l, r) } else { (bare * self.mg, bare * self.mg) }
     }
 }
 

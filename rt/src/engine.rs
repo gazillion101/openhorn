@@ -63,6 +63,19 @@ pub struct Params {
     pub vent_qr: f64,
     #[serde(default = "one")]
     pub vent_g: f64,
+    /// Blowing pressure (as a fraction of the closing pressure) at which notes begin to speak. When set (> 0), the
+    /// softest fifth of the breath's travel is spent just above it, where a real reed instrument plays its soft, dark
+    /// notes: breath 0-`b_thr` rises to `g_thr`, `b_thr`-`b_pp` from `g_thr` to `g_pp`. 0 = the older straight line from zero to `g_pp`.
+    #[serde(default)]
+    pub g_thr: f64,
+    /// Where on the breath's travel (0-1) the soft, medium and speaking points sit; loud is at 1. The breath a player
+    /// actually uses is not spread evenly over the sensor's range (on the WX5 takes: median 0.65-0.85, a tenth below 0.35).
+    #[serde(default = "b_thr_default")]
+    pub b_thr: f64,
+    #[serde(default = "b_pp_default")]
+    pub b_pp: f64,
+    #[serde(default = "b_mf_default")]
+    pub b_mf: f64,
     /// Voicing of the lowest notes (below `low_below` on the horn, first register): factor on blowing pressure.
     #[serde(default = "one")]
     pub low_g: f64,
@@ -106,6 +119,15 @@ fn hundred() -> f64 {
     100.0
 }
 
+fn b_thr_default() -> f64 {
+    0.05
+}
+fn b_pp_default() -> f64 {
+    0.2
+}
+fn b_mf_default() -> f64 {
+    0.6
+}
 fn low_default() -> f64 {
     56.0
 }
@@ -154,6 +176,10 @@ pub struct Model {
     /// Bell end correction as a fraction of the end radius (spec/HornFile.agda: 0.05 to 1; none given = 0.61).
     #[serde(default = "end0")]
     pub end_corr: f64,
+    /// Direction of the listener, degrees from the bore's axis (spec/HornFile.agda: 0 to 180; none given = 90, where
+    /// every hole and the bell are heard at once). 0 looks back along the tube from beyond the bell.
+    #[serde(default = "listen0")]
+    pub listen_deg: f64,
     /// Bore. Default: the v1-v10 cone (alto.py BORE).
     #[serde(default = "bore0")]
     pub bore: Bore,
@@ -177,6 +203,10 @@ fn end0() -> f64 {
     crate::control::DEFAULT_END as f64 / 1000.0
 }
 
+fn listen0() -> f64 {
+    crate::control::DEFAULT_LISTEN as f64
+}
+
 fn air0() -> f64 {
     crate::control::DEFAULT_AIR as f64 / 10.0
 }
@@ -188,7 +218,12 @@ fn bore0() -> Bore {
 impl Model {
     pub fn load(path: &str) -> Result<Model, String> {
         let s = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
-        let m: Model = serde_json::from_str(&s).map_err(|e| format!("{path}: {e}"))?;
+        Model::parse(&s, path)
+    }
+
+    /// A horn from the text of a horn file; `path` only names it in error messages.
+    pub fn parse(s: &str, path: &str) -> Result<Model, String> {
+        let m: Model = serde_json::from_str(s).map_err(|e| format!("{path}: {e}"))?;
         if !m.valid() {
             return Err(format!("{path}: not a valid horn (spec/HornFile.agda: 15 tone holes from the bell upward, holes and vents inside the bore, radius tables of n_cells + 1 and n_cells entries, air between 0 and 45 degrees, bell end correction between 0.05 and 1)"));
         }
@@ -205,6 +240,7 @@ impl Model {
         let vents: Vec<usize> = self.vents.iter().map(|v| v.node).collect();
         crate::control::horn_valid(self.n_cells, rp, rh, &holes, &vents) && crate::control::air_valid((self.air_c * 10.0).round() as i64)
             && crate::control::end_valid((self.end_corr * 1000.0).round() as i64)
+            && crate::control::listen_valid(self.listen_deg.round() as i64)
     }
 }
 
@@ -227,6 +263,11 @@ pub struct Engine {
     cap: Vec<f64>,
     sig: Vec<f64>,
     hnode: Vec<usize>,
+    /// Listening direction other than square-on: travel-time delay (whole samples, fraction) of each hole and, last,
+    /// of the bell; `ring` holds what has left the horn and not yet reached the listener.
+    ldel: Vec<(usize, f64)>,
+    ring: Vec<f64>,
+    rpos: usize,
     n_tone: usize,
     vent_notes: Vec<u8>,
     hb: Vec<f64>,
@@ -320,6 +361,9 @@ impl Engine {
             cap: cap_base.clone(),
             cap_base,
             hnode: m.holes.iter().map(|h| h.node).chain(m.vents.iter().map(|v| v.node)).collect(),
+            ring: Vec::new(),
+            ldel: Vec::new(),
+            rpos: 0,
             n_tone: m.holes.len(),
             vent_notes: m.vents.iter().map(|v| v.note).collect(),
             hb,
@@ -372,6 +416,7 @@ impl Engine {
         for i in 0..=n {
             e.kcap[i] = (DT * rho * c * c / e.cap[i]) as Fl;
         }
+        e.set_listen(m.listen_deg);
         e
     }
 
@@ -484,7 +529,11 @@ impl Engine {
             if o > 0.0 {
                 let closing = (1.0 - o) * 3000.0;
                 self.uh[j] += DT * (o * self.p[self.hnode[j]] as f64 / self.lh[j] - (self.a_lo / self.hb[j] + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs());
-                rad += self.uh[j];
+                if self.ring.is_empty() {
+                    rad += self.uh[j];
+                } else {
+                    self.send(j, self.uh[j]);
+                }
             }
         }
         // pressures
@@ -509,7 +558,14 @@ impl Engine {
         let kk = self.kcap[n] as f64;
         self.p[n] = ((self.p[n] as f64 + kk * (self.u[n - 1] as f64 - self.ul)) / (1.0 + kk / self.rr)) as Fl;
         self.ul += DT * self.p[n] as f64 / self.lr;
-        rad += self.ul + self.p[n] as f64 / self.rr;
+        if self.ring.is_empty() {
+            rad += self.ul + self.p[n] as f64 / self.rr;
+        } else {
+            self.send(nh, self.ul + self.p[n] as f64 / self.rr);
+            rad = self.ring[self.rpos];
+            self.ring[self.rpos] = 0.0;
+            self.rpos = (self.rpos + 1) % self.ring.len();
+        }
         let out = (rad - self.last) / DT;
         self.last = rad;
         if !out.is_finite() {
@@ -539,8 +595,33 @@ impl Engine {
         }
     }
 
+    /// Listening direction, degrees from the bore's axis (spec/HornFile.agda; the caller keeps it within 0 to 180).
+    /// Same arithmetic as alto.py listen_delays. Not for the audio thread's inner loop: it allocates.
+    pub fn set_listen(&mut self, deg: f64) {
+        self.rpos = 0;
+        if deg == 90.0 {
+            self.ldel = Vec::new();
+            self.ring = Vec::new();
+            return;
+        }
+        let cs = (deg * PI / 180.0).cos();
+        let far = (self.n as f64 * DX * cs).max(0.0);      // the end of the bore nearest the listener arrives first
+        self.ldel = self.hnode.iter().copied().chain(std::iter::once(self.n)).map(|k| { let d = (far - k as f64 * DX * cs) / self.c / DT; (d.floor() as usize, d - d.floor()) }).collect();
+        self.ring = vec![0.0; self.ldel.iter().map(|d| d.0).max().map_or(0, |d| d + 3)];
+    }
+
+    /// Flow `q` leaving source `j` (a hole, or the bell as the last one) now, heard after its travel time.
+    #[inline]
+    fn send(&mut self, j: usize, q: f64) {
+        let (d, f) = self.ldel[j];
+        let l = self.ring.len();
+        self.ring[(self.rpos + d) % l] += (1.0 - f) * q;
+        self.ring[(self.rpos + d + 1) % l] += f * q;
+    }
+
     /// Clear the acoustic state (after a numerical blow-up); fingering and parameters stay.
     pub fn reset(&mut self) {
+        self.ring.iter_mut().for_each(|x| *x = 0.0);
         self.p.iter_mut().for_each(|x| *x = 0.0);
         self.u.iter_mut().for_each(|x| *x = 0.0);
         self.uh.iter_mut().for_each(|x| *x = 0.0);
@@ -577,13 +658,22 @@ impl Player {
     /// Breath b in 0..1: below 0.2 the pressure rises to the pp setting; 0.2 → pp, 0.6 → mf, 1.0 → ff.
     pub fn drive_for(par: &Params, b: f64, lip: f64, vented: bool) -> Drive {
         let lerp = |a: f64, c: f64, t: f64| a + (c - a) * t;
-        let (g, h, qr) = if b < 0.2 {
-            (par.g_pp * b / 0.2, par.H_pp, par.qr_pp)
-        } else if b < 0.6 {
-            let t = (b - 0.2) / 0.4;
+        let (bp, bm) = (par.b_pp, par.b_mf.max(par.b_pp + 1e-6));
+        let bt = par.b_thr.clamp(1e-6, bp - 1e-6);
+        let (g, h, qr) = if b < bp {
+            let g = if par.g_thr <= 0.0 {
+                par.g_pp * b / bp
+            } else if b < bt {
+                par.g_thr * b / bt
+            } else {
+                lerp(par.g_thr, par.g_pp, (b - bt) / (bp - bt))
+            };
+            (g, par.H_pp, par.qr_pp)
+        } else if b < bm {
+            let t = (b - bp) / (bm - bp);
             (lerp(par.g_pp, par.g_mf, t), lerp(par.H_pp, par.H_mf, t), lerp(par.qr_pp, par.qr_mf, t))
         } else {
-            let t = ((b - 0.6) / 0.4).min(1.0);
+            let t = ((b - bm) / (1.0 - bm).max(1e-6)).min(1.0);
             (lerp(par.g_mf, par.g_ff, t), lerp(par.H_mf, par.H_ff, t), lerp(par.qr_mf, par.qr_ff, t))
         };
         // lip (pitch-bend sensor): biting closes the reed opening, relaxing opens it (±30 %)
@@ -623,9 +713,12 @@ impl Player {
         b.h *= 1.0 + (self.par.vent_open - 1.0) * self.settle;
         let v = self.voicing;
         self.lowv += self.smooth * ((if low { 1.0 } else { 0.0 }) - self.lowv);
-        let lg = 1.0 + (self.par.low_g - 1.0) * self.lowv;
-        let lh = 1.0 + (self.par.low_h - 1.0) * self.lowv;
-        let lq = 1.0 + (self.par.low_qr - 1.0) * self.lowv;
+        // with a threshold set, the low-note embouchure comes in with the breath (it is there to hold loud low notes
+        // down; at soft breath it would push them under the threshold)
+        let lw = if self.par.g_thr > 0.0 { self.lowv * ((self.breath - self.par.b_pp) / (self.par.b_mf - self.par.b_pp).max(1e-6)).clamp(0.0, 1.0) } else { self.lowv };
+        let lg = 1.0 + (self.par.low_g - 1.0) * lw;
+        let lh = 1.0 + (self.par.low_h - 1.0) * lw;
+        let lq = 1.0 + (self.par.low_qr - 1.0) * lw;
         Drive { pm: (a.pm + (b.pm - a.pm) * v) * lg, h: (a.h + (b.h - a.h) * v) * lh, qr: (a.qr + (b.qr - a.qr) * v) * lq }
     }
 }

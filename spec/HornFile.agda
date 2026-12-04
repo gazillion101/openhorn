@@ -20,6 +20,13 @@
 --    A file that gives none uses 0.61, the value for a plain pipe end (all horns up to v14 were made so). A flaring
 --    bell needs less; until the bell is modelled as a horn, the value is calibrated on a measured instrument.
 --    The file's value is rounded to the nearest thousandth before it is judged.
+--  * Listening direction (2026-12-03; ours, to confirm). The sound heard is what leaves each open hole and the bell,
+--    each arriving after its own travel time to a distant listener. A horn file may give the listener's direction
+--    as an angle from the bore's axis, in whole degrees: 0 looks back along the tube from beyond the bell, 90 is
+--    square to the tube, 180 is from behind the mouthpiece. Accepted: 0 to 180 inclusive. A file that gives none is
+--    heard at 90 degrees, where everything arrives at once (all horns up to v16 were made so). The bore is taken as
+--    straight for this: the bow and the upturned bell are not followed. The file's value is rounded to the nearest
+--    degree before it is judged.
 -- Not decided here: limits on radii, hole sizes, the mouthpiece; the engine takes what the file says.
 -- Physics, not a rule (rt/src/engine.rs, synth/cone/alto.py): c = 343 m/s * sqrt((273.15 + T) / 293.15),
 -- density = 1.2 kg/m^3 * 293.15 / (273.15 + T); the length of a cell does not change with temperature.
@@ -68,6 +75,14 @@ maxEnd     = 1000
 endOk : (thousandths : ℕ) → Bool
 endOk e = not (e <ᵇ minEnd) ∧ not (maxEnd <ᵇ e)
 
+-- Listening direction in whole degrees from the bore's axis.
+defaultListen maxListen : ℕ
+defaultListen = 90
+maxListen     = 180
+
+listenOk : (degrees : ℕ) → Bool
+listenOk d = not (maxListen <ᵇ d)
+
 -- Proved by computation.
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
@@ -107,3 +122,12 @@ no-end-rejected = refl
 
 long-end-rejected : endOk 1001 ≡ false
 long-end-rejected = refl
+
+default-listen-ok : listenOk defaultListen ≡ true
+default-listen-ok = refl
+
+behind-listen-ok : listenOk 180 ≡ true
+behind-listen-ok = refl
+
+past-behind-rejected : listenOk 181 ≡ false
+past-behind-rejected = refl

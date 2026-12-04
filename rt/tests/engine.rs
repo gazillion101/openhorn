@@ -198,3 +198,57 @@ fn a_shorter_bell_end_correction_plays_the_bell_note_sharper() {
     w.end_corr = 1.01;
     assert!(!w.valid());
 }
+
+#[test]
+fn square_on_listening_is_the_old_sound_exactly_and_other_directions_are_a_delayed_sum() {
+    let m = model("alto_v16.json");
+    let mut sq = m.clone();
+    sq.listen_deg = 90.0;
+    assert_eq!(blow(&m, 59, 0.6, 0.2), blow(&sq, 59, 0.6, 0.2));
+    // from beyond the bell the same flows arrive spread over the tube's length: same pitch, different waveform,
+    // and nothing is heard before the sound has travelled
+    let mut front = m.clone();
+    front.listen_deg = 30.0;
+    assert!(front.valid());
+    let (a, b) = (blow(&m, 59, 0.6, 0.5), blow(&front, 59, 0.6, 0.5));
+    assert!(b.iter().all(|v| v.is_finite()));
+    assert!(a != b);
+    let (pa, pb) = (pitch(&a[24000..], 246.9), pitch(&b[24000..], 246.9));
+    assert!((pa - pb).abs() < 1.0, "{pa} {pb}");
+    front.listen_deg = 181.0;
+    assert!(!front.valid());
+}
+
+#[test]
+fn turning_the_listener_while_running_gives_the_horn_built_for_that_direction() {
+    let mut sq = model("alto_v16.json");
+    sq.listen_deg = 90.0;
+    let mut front = sq.clone();
+    front.listen_deg = 20.0;
+    let mut e = Engine::new(&sq, 0.0);
+    e.set_listen(20.0);
+    e.set_fingering(holes(59) as usize, None, true);
+    let d = Player::drive_for(&sq.params, 0.6, 0.0, false);
+    let a: Vec<f64> = (0..9600).map(|_| e.step(d)).collect();
+    assert_eq!(a, blow(&front, 59, 0.6, 0.1));
+    // and back to square-on
+    let mut e = Engine::new(&front, 0.0);
+    e.set_listen(90.0);
+    e.set_fingering(holes(59) as usize, None, true);
+    let b: Vec<f64> = (0..9600).map(|_| e.step(d)).collect();
+    assert_eq!(b, blow(&sq, 59, 0.6, 0.1));
+}
+
+#[test]
+fn bare_instrument_can_be_played_as_loud_as_the_effects_and_is_exact_when_not_asked_to() {
+    use openhorn_rt::chain::{Chain, ChainParams};
+    let x: Vec<f64> = blow(&model("alto_v17.json"), 59, 0.7, 4.0).iter().step_by(2).map(|v| v / 60.0).collect();
+    let loud = |p: ChainParams| { let mut c = Chain::new(p); let y: Vec<f64> = x.iter().map(|v| { let (l, r) = c.process_stereo(*v, 0.7); 0.5 * (l + r) }).collect(); rms(&y[y.len() / 2..]) };
+    let fx = loud(ChainParams::default());
+    let bare = loud(ChainParams { enabled: false, ..ChainParams::default() });
+    let matched = loud(ChainParams { enabled: false, match_bare: true, ..ChainParams::default() });
+    assert!((bare / rms(&x[x.len() / 2..]) - ChainParams::default().gain).abs() < 1e-12);
+    assert!((20.0 * (fx / bare).log10()).abs() > 3.0, "the test needs a chain that changes the level: {fx} {bare}");
+    assert!((20.0 * (matched / fx).log10()).abs() < 2.0, "{matched} {fx}");
+    assert_eq!(loud(ChainParams { match_bare: true, ..ChainParams::default() }), fx);
+}

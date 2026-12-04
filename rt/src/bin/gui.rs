@@ -1,6 +1,8 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 //! OpenHorn GUI: the live player (WX5 MIDI -> cone alto model -> post chain -> sound card) with meters, scope,
 //! spectrum and sliders for the chain, the player (pp/mf/ff anchors) and the reed.
-//! usage: gui [MODEL.json] [--chain chain.json] [--midi NAME] [--buffer FRAMES]
+//! usage: gui [MODEL.json] [--chain chain.json] [--midi NAME] [--buffer FRAMES] [--presets DIR]
+//! Started without files beside it (a downloaded copy), it plays the built-in horn and effects.
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use eframe::egui;
 use egui_plot::{Line, Plot, PlotPoints};
@@ -20,6 +22,7 @@ struct Shared {
     key: AtomicU32,
     transpose: AtomicI32,
     size: AtomicI32,
+    listen: AtomicI32,
     volume: AtomicU64,
     bend_range: AtomicU64,
     peak: AtomicU64,
@@ -38,6 +41,9 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 struct App {
     sh: Arc<Shared>,
     chain: ChainParams,
+    /// Presets: name, chain, transpose, horn size. The first is the chain the app was started with.
+    presets: Vec<(String, ChainParams, i32, i32)>,
+    preset: usize,
     chain_path: String,
     params: Params,
     params0: Params,
@@ -45,6 +51,7 @@ struct App {
     bend_range: f64,
     transpose: i32,
     size: i32,
+    listen: i32,
     status: String,
     /// Which page of controls is shown: 0 = the instrument (horn, reed, player), 1 = effects after it, 2 = EQ and level, 3 = the room, 4 = the horn drawn, 5 = audio and controller, 6 = about.
     tab: usize,
@@ -74,6 +81,7 @@ fn help(label: &str) -> &'static str {
         "lip bend (semitones)" => "How far the lip sensor bends the pitch at full travel.",
         "transpose (written to sounding)" => "Semitones between the key you finger and the note that sounds. Alto: -9.",
         "horn size (semitones; 0 = alto)" => "Scales the whole horn. Negative makes a larger, lower instrument.",
+        "listening direction (0 = bell end)" => "Where the listener stands. The open holes and the bell are heard after their own travel times, so the tone changes with direction. 0 is from beyond the bell, 90 is square to the tube (dull), 180 is from behind the mouthpiece.",
         "blowing pressure" => "Mouth pressure as a fraction of the pressure that shuts the reed. Higher is louder and brighter; too high chokes the note.",
         "reed opening (mm)" => "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.",
         "lip damping" => "How strongly the lip damps the reed. More damping gives a darker, steadier tone; less lets the reed ring and squeal.",
@@ -350,13 +358,23 @@ impl eframe::App for App {
                         top_chain_changed = true;
                     }
                     ui.separator();
-                    // Placeholder: presets are starting positions for the same knobs (player, reed, effects, room); every knob
-                    // keeps working from one. For now there is only the loaded model with the loaded chain.
-                    let name = std::path::Path::new(&self.model_path).file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                    egui::ComboBox::from_id_salt("preset").selected_text(format!("{name} (as loaded)")).width(260.0).show_ui(ui, |ui| {
-                        let _ = ui.selectable_label(true, format!("{name} (as loaded)"));
-                        ui.add_enabled(false, egui::SelectableLabel::new(false, "more presets will appear here"));
-                    }).response.on_hover_text("A preset is a starting position for the same knobs: every knob keeps working from it. Not built yet.");
+                    // A preset is a starting position for the same knobs (here: effects, EQ, dynamics, horn size and
+                    // transposition); every knob keeps working from one. The first entry is what the app started with.
+                    let cur = self.presets[self.preset].0.clone();
+                    let mut pick = None;
+                    egui::ComboBox::from_id_salt("preset").selected_text(cur).width(260.0).show_ui(ui, |ui| {
+                        for (i, pr) in self.presets.iter().enumerate() {
+                            if ui.selectable_label(i == self.preset, &pr.0).clicked() { pick = Some(i) }
+                        }
+                    }).response.on_hover_text("A preset is a starting position for the same knobs: every knob keeps working from it.");
+                    if let Some(i) = pick {
+                        let (_, c, tr, sz) = self.presets[i].clone();
+                        self.preset = i;
+                        self.chain = ChainParams { enabled: self.chain.enabled, ..c };
+                        self.transpose = tr;
+                        self.size = sz;
+                        top_chain_changed = true;
+                    }
                     ui.label("Preset:");
                 });
             });
@@ -389,6 +407,8 @@ impl eframe::App for App {
                 });
                 ui.separator();
                 if self.tab == 4 {
+                    row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false);
+                    sh.listen.store(self.listen, Ordering::Relaxed);
                     horn_view(ui, &self.model, &self.params, note, breath as f64, lip as f64);
                 } else if self.tab == 5 {
                 ui.label("The sound card and the controller.");
@@ -485,8 +505,8 @@ impl eframe::App for App {
                 } else {
                 ui.label("The physical model itself: what the player does, the reed, the air in the bore.");
                 group(ui, "Player (what breath does to the reed)");
-                ui.label("Three anchors: soft (breath 20 %), medium (60 %), full (100 %).");
                 let p = &mut self.params;
+                ui.label(if p.g_thr > 0.0 { format!("Three anchors: soft (breath {:.0} %), medium ({:.0} %), full (100 %). The note starts to speak at {:.0} %.", p.b_pp * 100.0, p.b_mf * 100.0, p.b_thr * 100.0) } else { format!("Three anchors: soft (breath {:.0} %), medium ({:.0} %), full (100 %).", p.b_pp * 100.0, p.b_mf * 100.0) });
                 egui::Grid::new("player").show(ui, |ui| {
                     ui.label(""); ui.label("soft"); ui.label("medium"); ui.label("full"); ui.end_row();
                     ui.label("blowing pressure").on_hover_text(help("blowing pressure"));
@@ -528,7 +548,7 @@ impl eframe::App for App {
                         let out = self.model_path.trim_end_matches(".json").trim_end_matches("_edit").to_string() + "_edit.json";
                         let r = std::fs::read_to_string(&self.model_path).map_err(|e| e.to_string())
                             .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).map_err(|e| e.to_string()))
-                            .and_then(|mut v| { v["params"] = serde_json::to_value(&*p).map_err(|e| e.to_string())?; serde_json::to_string_pretty(&v).map_err(|e| e.to_string()) })
+                            .and_then(|mut v| { v["params"] = serde_json::to_value(&*p).map_err(|e| e.to_string())?; v["listen_deg"] = serde_json::json!(self.listen); serde_json::to_string_pretty(&v).map_err(|e| e.to_string()) })
                             .and_then(|t| std::fs::write(&out, t).map_err(|e| e.to_string()));
                         self.status = match r { Ok(()) => format!("saved {out}"), Err(e) => format!("save failed: {e}") };
                     }
@@ -609,7 +629,7 @@ impl eframe::App for App {
             Plot::new("spectrum").height(h).include_y(-90.0).include_y(0.0).allow_scroll(false).show(ui, |pu| pu.line(Line::new(pts)));
         });
 
-        if chain_changed || top_chain_changed { *sh.new_chain.lock().unwrap() = Some(self.chain.clone()) }
+        if chain_changed || top_chain_changed { *sh.new_chain.lock().unwrap() = Some(ChainParams { match_bare: true, ..self.chain.clone() }) }
         if params_changed { *sh.new_params.lock().unwrap() = Some(self.params.clone()) }
     }
 }
@@ -618,10 +638,17 @@ impl eframe::App for App {
 fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainParams, bend_range: f64, buffer: u32) -> Result<cpal::Stream, String> {
     let host = cpal::default_host();
     let dev = host.default_output_device().ok_or("no output device")?;
-    let cfg = cpal::StreamConfig { channels: 2, sample_rate: cpal::SampleRate(48000), buffer_size: cpal::BufferSize::Fixed(buffer) };
-    let mut voice = Voice::new(model, 3.0, bend_range, chain.clone());
+    // 48 kHz stereo with the asked buffer where the card takes it; otherwise the card's own format (see Voice::rate)
+    let want = cpal::StreamConfig { channels: 2, sample_rate: cpal::SampleRate(48000), buffer_size: cpal::BufferSize::Fixed(buffer) };
+    let ok = dev.supported_output_configs().map(|mut it| it.any(|c| c.channels() == 2 && c.sample_format() == cpal::SampleFormat::F32 && c.min_sample_rate().0 <= 48000 && c.max_sample_rate().0 >= 48000
+        && match c.buffer_size() { cpal::SupportedBufferSize::Range { min, max } => *min <= buffer && buffer <= *max, cpal::SupportedBufferSize::Unknown => false })).unwrap_or(false);
+    let cfg = if ok { want } else { let d = dev.default_output_config().map_err(|e| e.to_string())?; cpal::StreamConfig { channels: d.channels(), sample_rate: d.sample_rate(), buffer_size: cpal::BufferSize::Default } };
+    let ch = cfg.channels as usize;
+    let mut voice = Voice::new(model, 3.0, bend_range, ChainParams { match_bare: true, ..chain.clone() });
     voice.set_params(params);
+    voice.rate = 48000.0 / cfg.sample_rate.0 as f64;
     let s3 = sh.clone();
+    let mut listen = model.listen_deg.round() as i32;
     let mut local = vec![0f32; 0];
     let stream = dev.build_output_stream(&cfg, move |data: &mut [f32], _| {
         #[cfg(target_arch = "x86_64")]
@@ -632,6 +659,8 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         if let Ok(mut g) = s3.new_params.try_lock() { if let Some(p) = g.take() { voice.set_params(&p) } }
         voice.bend_range = f64::from_bits(s3.bend_range.load(Ordering::Relaxed));
         voice.size = s3.size.load(Ordering::Relaxed);
+        let l = s3.listen.load(Ordering::Relaxed);
+        if l != listen { listen = l; voice.set_listen(l as f64) }
         let volume = f64::from_bits(s3.volume.load(Ordering::Relaxed));
         let key = s3.key.load(Ordering::Relaxed);
         let note = if key == 255 { 255 } else { (key as i32 + s3.transpose.load(Ordering::Relaxed)).clamp(0, 127) as u32 };
@@ -641,12 +670,12 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         let lip = s3.bend.load(Ordering::Relaxed) as f64 / 8192.0;
         let mut pk = 0.0f64;
         local.clear();
-        for fr in data.chunks_mut(2) {
+        for fr in data.chunks_mut(ch) {
             let (l, r) = voice.sample_stereo(b, lip);
             let (l, r) = ((l * volume).tanh(), (r * volume).tanh());
             pk = pk.max(l.abs()).max(r.abs());
-            fr[0] = l as f32;
-            fr[1] = r as f32;
+            fr.fill(0.0);
+            if ch == 1 { fr[0] = (0.5 * (l + r)) as f32 } else { fr[0] = l as f32; fr[1] = r as f32 }
             local.push((0.5 * (l + r)) as f32);
         }
         if let Ok(mut g) = s3.scope.try_lock() {
@@ -656,7 +685,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         let old = f64::from_bits(s3.peak.load(Ordering::Relaxed));
         if pk > old { s3.peak.store(pk.to_bits(), Ordering::Relaxed) }
         s3.resets.store(voice.resets(), Ordering::Relaxed);
-        let pct = (t0.elapsed().as_secs_f64() / (data.len() as f64 / 2.0 / 48000.0) * 100.0) as u32;
+        let pct = (t0.elapsed().as_secs_f64() / (data.len() as f64 / ch as f64 / 48000.0) * 100.0) as u32;
         s3.load.fetch_max(pct, Ordering::Relaxed);
     }, { let s4 = sh.clone(); move |e| { s4.xruns.fetch_add(1, Ordering::Relaxed); eprintln!("audio: {e}") } }, None).map_err(|e| e.to_string())?;
     stream.play().map_err(|e| e.to_string())?;
@@ -665,15 +694,29 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v4.json".into());
+    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v17.json".into());
     let chain_path = arg(&args, "--chain").unwrap_or_else(|| "chain.json".into());
     let buffer: u32 = arg(&args, "--buffer").map(|v| v.parse().unwrap()).unwrap_or(256);
     let want = arg(&args, "--midi").unwrap_or_else(|| "USB MIDI".into());
-    let model = Model::load(&model_path)?;
-    let chain0 = if std::path::Path::new(&chain_path).exists() { chain::load(&chain_path)? } else { ChainParams::default() };
+    let any_midi = arg(&args, "--midi").is_none();
+    let given = args.iter().any(|a| a.ends_with(".json") && !a.contains("chain"));
+    let (model, model_path) = if given || std::path::Path::new(&model_path).exists() { (Model::load(&model_path)?, model_path) }
+        else { (Model::parse(include_str!("../../alto_v17.json"), "built-in horn")?, "built-in horn".to_string()) };
+    let chain0 = if std::path::Path::new(&chain_path).exists() { chain::load(&chain_path)? } else { serde_json::from_str(include_str!("../../chain.json"))? };
     let (volume, bend_range) = (3.0f64, 2.0f64);
+    // --presets DIR: every .json there is a chain file that may also carry "name", "transpose" and "size"
+    let mut presets = vec![("As started".to_string(), chain0.clone(), -9, 0)];
+    if let Some(dir) = arg(&args, "--presets") {
+        let mut files: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "json")).collect();
+        files.sort();
+        for f in files {
+            let t = std::fs::read_to_string(&f)?;
+            let (c, v): (ChainParams, serde_json::Value) = (serde_json::from_str(&t)?, serde_json::from_str(&t)?);
+            presets.push((v["name"].as_str().map(|s| s.to_string()).unwrap_or_else(|| f.file_stem().unwrap().to_string_lossy().to_string()), c, v["transpose"].as_i64().unwrap_or(-9) as i32, v["size"].as_i64().unwrap_or(0) as i32));
+        }
+    }
     let sh = Arc::new(Shared {
-        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(255), transpose: AtomicI32::new(0), size: AtomicI32::new(0),
+        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(255), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
         xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0),
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
@@ -681,7 +724,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let midi = midir::MidiInput::new("openhorn-gui")?;
     let ports = midi.ports();
-    let found = ports.iter().find(|p| midi.port_name(p).map(|n| n.contains(&want)).unwrap_or(false)).cloned();
+    // the named input; with no name asked for, any input that is not a loop-back ("Through")
+    let found = ports.iter().find(|p| midi.port_name(p).map(|n| n.contains(&want)).unwrap_or(false))
+        .or_else(|| if any_midi { ports.iter().find(|p| midi.port_name(p).map(|n| !n.contains("Through")).unwrap_or(false)) } else { None }).cloned();
+    // a keyboard sends no breath: until the device has sent breath (CC 2), its held keys blow at a fixed breath
+    let (mut wind, mut down): (bool, Vec<u8>) = (false, Vec::new());
     let s2 = sh.clone();
     let mut state: Option<u8> = None;
     // no instrument connected: the on-screen keyboard still plays
@@ -693,6 +740,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if msg.len() == 3 && msg[0] >= 0x80 && msg[0] < 0xF0 {
                     let ev = decode(msg[0], msg[1], msg[2]);
                     state = fingered(state, ev);
+                    if !wind {
+                        match ev {
+                            Event::Breath(_) => wind = true,
+                            Event::NoteOn { .. } | Event::NoteOff { .. } => {
+                                down.retain(|k| *k != msg[1]);
+                                if msg[0] >> 4 == 9 && msg[2] > 0 { down.push(msg[1]) }
+                                match down.last() {
+                                    Some(k) => { s2.key.store(*k as u32, Ordering::Relaxed); s2.breath.store(90, Ordering::Relaxed) }
+                                    None => s2.breath.store(0, Ordering::Relaxed),
+                                }
+                                return;
+                            }
+                            _ => {}
+                        }
+                    }
                     match ev {
                         Event::Breath(v) => s2.breath.store(v as u32, Ordering::Relaxed),
                         Event::Bend(v) => s2.bend.store(v as i32, Ordering::Relaxed),
@@ -708,10 +770,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let stream = build_stream(&sh, &model, &model.params, &chain0, bend_range, buffer)?;
-    let rt_status = openhorn_rt::rtprio::promote("cpal_alsa_out", 20);
+    let rt_status = if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20) } else { String::new() };
 
     let app = App {
-        sh, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: -9, size: 0,
+        sh, presets, preset: 0, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: -9, size: 0, listen: model.listen_deg.round() as i32,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: 0, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };

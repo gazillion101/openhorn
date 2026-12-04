@@ -1,0 +1,55 @@
+# Builds the native app for Windows (x64) and macOS (Apple silicon) when a version tag is pushed, and attaches both
+# to the GitHub release of that tag. The downloads are not code-signed.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            asset: OpenHorn-windows-x64.exe
+          - os: macos-14
+            asset: OpenHorn-macos-arm64.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        working-directory: rt
+        run: cargo build --release --bin gui
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: cp rt/target/release/gui.exe "${{ matrix.asset }}"
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p OpenHorn.app/Contents/MacOS
+          cp rt/target/release/gui OpenHorn.app/Contents/MacOS/OpenHorn
+          cat > OpenHorn.app/Contents/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>OpenHorn</string>
+            <key>CFBundleExecutable</key><string>OpenHorn</string>
+            <key>CFBundleIdentifier</key><string>com.pixtorium.openhorn</string>
+            <key>CFBundleVersion</key><string>${{ github.ref_name }}</string>
+            <key>CFBundleShortVersionString</key><string>${{ github.ref_name }}</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+          </dict></plist>
+          PLIST
+          codesign --force --deep -s - OpenHorn.app
+          ditto -c -k --keepParent OpenHorn.app "${{ matrix.asset }}"
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "${{ github.ref_name }}" >/dev/null 2>&1 || gh release create "${{ github.ref_name }}" --title "OpenHorn ${{ github.ref_name }}" --notes "Native app for Windows (x64) and macOS (Apple silicon). Not code-signed: see the README for how to open it."
+          gh release upload "${{ github.ref_name }}" "${{ matrix.asset }}" --clobber

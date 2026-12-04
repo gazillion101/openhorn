@@ -162,3 +162,14 @@ def test_a_bend_widens_the_cells_but_not_the_nodes_and_raises_the_low_notes_only
     B = 0.5; assert B ** 2 / (2 * (1 - np.sqrt(1 - B ** 2))) == pytest.approx(0.933, abs=0.001)      # Nederveen's factor at r / R = 0.5
     up = lambda k: 1200 * np.log2(A.peak(V14["N"], HOLES[::-1], k, A.midi_f(A.FIRST[k]), apex=3, bore=bent) / A.peak(V14["N"], HOLES[::-1], k, A.midi_f(A.FIRST[k]), apex=3, bore=straight))
     assert 3 < up(0) < 25 and abs(up(12)) < 2
+
+
+def test_listening_square_on_has_no_delays_and_from_the_bell_end_the_bell_arrives_first():
+    cone = {"profile": [[0.0, A.R0], [1.0, A.R0 + A.TAN]]}
+    assert A.listen_delays(cone, [100, 200], 250) is None
+    assert A.listen_delays(dict(cone, listen=90.0), [100, 200], 250) is None
+    d = A.listen_delays(dict(cone, listen=0.0), [100, 200], 250)          # listener beyond the bell
+    assert d[-1] == 0.0 and d[1] > 0 and d[0] > d[1]
+    assert abs(d[0] - 150 * A.DX / A.C / A.DT) < 1e-9                       # 150 cells further away
+    b = A.listen_delays(dict(cone, listen=180.0), [100, 200], 250)        # listener behind the mouthpiece
+    assert b[0] < b[1] < b[2] and abs(b[2] - 250 * A.DX / A.C / A.DT) < 1e-9

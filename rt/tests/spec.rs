@@ -73,6 +73,12 @@ fn default_end_matches() {
     assert!(!end_valid(-1));
 }
 
+#[test]
+fn default_listen_matches() {
+    if let Some(v) = ask("wx.listen") { assert_eq!(v["v"].as_i64().unwrap(), DEFAULT_LISTEN); }
+    assert!(!listen_valid(-1));
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(400))]
 
@@ -118,6 +124,11 @@ proptest! {
     #[test]
     fn end_matches(e in 0i64..1300) {
         if let Some(v) = ask(&format!("wx.end {e}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), end_valid(e)); }
+    }
+
+    #[test]
+    fn listen_matches(d in 0i64..400) {
+        if let Some(v) = ask(&format!("wx.listen {d}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), listen_valid(d)); }
     }
 
     #[test]

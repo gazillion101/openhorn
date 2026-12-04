@@ -9,6 +9,16 @@ attacks, octave breaks and breath noise come out of the physics instead of being
 **Try it in your browser: https://openhorn.pixtorium.com** (no installation; play the on-screen keyboard, or connect a
 MIDI wind controller in Chrome or Edge).
 
+**Download the native application** (more controls and lower latency than the browser):
+[Windows, 64-bit](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64.exe) ·
+[macOS, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.zip) ·
+Linux: build from source, below.
+The downloads are not code-signed. On Windows choose "More info", then "Run anyway". On macOS, after the first refused
+start, open System Settings, Privacy & Security, and choose "Open Anyway". Any MIDI wind controller or keyboard that is
+plugged in is used; without one, the on-screen keyboard plays.
+
+How it was built: [A physical model of saxophone](https://www.igorplotnikov.com/p/a-physical-model-of-saxophone).
+
 Status: research prototype. One instrument (an alto), two registers, playable live from a Yamaha WX5 over MIDI, or
 from the on-screen keyboard with no instrument at all. It is not finished, and the known faults are listed below.
 
@@ -27,7 +37,7 @@ does.
 
 It also means the horn no longer has to be simplified to fit the method. The solver works on a bore of any
 profile, cell by cell, so the model can follow a real instrument: the neck's own taper, the bow, the flare of the
-bell. The current model (`alto_v16`) is built on the measured bore of a real alto. With the real bell, the bend of
+bell. The current model (`alto_v17`) is built on the measured bore of a real alto. With the real bell, the bend of
 the bow, breath-warm air and nothing calibrated, the tone holes our tuner places land within about a centimetre of
 the real instrument's, and the top of the second register, which no straight cone could hold, simply plays.
 
@@ -56,7 +66,7 @@ their code or voice data.
 ```
 cd rt
 cargo build --release
-./target/release/gui alto_v16.json --chain chain_natural.json
+./target/release/gui
 ```
 
 The GUI listens on a MIDI input if there is one. It expects breath on CC 2 and lip on pitch bend, as a WX5 sends
@@ -74,18 +84,21 @@ are then fitted so that the radiated spectrum, noise level and attack time match
 alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
 Instrument Samples.
 
-## Known faults (model `alto_v16`)
+## Known faults (model `alto_v17`)
 
 - The lowest notes need a looser embouchure, as on a real alto; the player model supplies one, and they speak later
   than the middle of the range (50-65 ms to half level at full breath, against about 35-45 ms).
-- Soft playing is brighter than a real alto from about 800 Hz up.
+- Soft playing is brighter and noisier than a real alto.
+- The sound is heard from one direction (20 degrees off the bell end by default; a slider on the Horn tab). The open
+  holes and the bell reach the listener after their own travel times, which is what gives the tone its upper
+  harmonics; the tube is taken as straight for this, so the bow and the upturned bell are not followed.
 - A few low notes still jump an octave on hard tongued attacks.
 - Notes above the second register are played on a scaled-down copy of the same horn: the palm-key holes are not there yet.
 - Tone-hole positions, chimney heights and the octave vents are ours (tuned or guessed), not measured.
 
 ## The measured bore
 
-The bore of `alto_v16` comes from measurements by **M. Postma**, published at http://sax.mpostma.nl/ and reused here
+The bore of `alto_v17` comes from measurements by **M. Postma**, published at http://sax.mpostma.nl/ and reused here
 with credit, as his site allows. See `synth/cone/measured/README.md` for exactly what is his and what is ours. The
 model is not a copy of any maker's instrument and is not named after one.
 
