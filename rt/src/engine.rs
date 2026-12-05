@@ -118,6 +118,12 @@ pub struct Params {
     /// pressure (contact force growing with the square of the travel past half closure).
     #[serde(default)]
     pub lay_c: f64,
+    /// Tip opening of the mouthpiece with no lip on the reed, m (0: not modelled, the facing curve then scales with
+    /// the embouchure as before). With it, the lip's force is what brings the reed from this opening down to the
+    /// opening played (`H_*`), along the facing curve; the reed then swings on the part of the curve it was pressed
+    /// to, so a tighter lip means a stiffer reed that lands on the lay more gently.
+    #[serde(default)]
+    pub tip_open: f64,
     #[serde(default = "one")]
     pub vent_open: f64,
     #[serde(default = "hundred")]
@@ -342,6 +348,7 @@ pub struct Engine {
     reed_noise: f64,
     rs: i64,
     lay_c: f64,
+    tip_open: f64,
     a_lo: f64,
     a_phys: f64,
     wid: f64,
@@ -441,6 +448,7 @@ impl Engine {
             reed_noise: m.params.reed_noise,
             rs: 12345,
             lay_c: m.params.lay_c,
+            tip_open: m.params.tip_open,
             a_lo: m.params.a_lo,
             a_phys: m.params.a_phys,
             wid: m.params.wid,
@@ -538,7 +546,14 @@ impl Engine {
             let (gap, gm) = (d.h - self.y, 0.5 * d.h / kstop.sqrt());
             ys = if gap > gm { d.h * d.h / (4.0 * gap) } else { d.h * d.h / (4.0 * gm) + kstop * (gm - gap) };
         }
-        if self.lay == 0.0 && self.lay_c > 1.0 && self.y > 0.5 * d.h {
+        if self.lay == 0.0 && self.lay_c > 1.0 && self.tip_open > 0.0 {
+            // the lip has pressed the reed from the open tip (h0) to the opening played (d.h); the spring force is the
+            // facing curve taken at the reed's whole displacement, less what the lip's force holds
+            let h0 = self.tip_open.max(d.h);
+            let fs = |yy: f64| { let q = ((yy.min(h0) - 0.5 * h0) / (0.5 * h0)).max(0.0); yy + (self.lay_c - 1.0) * h0 * q * q };
+            let yl = h0 - d.h;
+            ys = fs(yl + self.y) - fs(yl);
+        } else if self.lay == 0.0 && self.lay_c > 1.0 && self.y > 0.5 * d.h {
             let q = (self.y.min(d.h) - 0.5 * d.h) / (0.5 * d.h);
             ys = self.y + (self.lay_c - 1.0) * d.h * q * q;
         }
@@ -644,6 +659,7 @@ impl Engine {
         self.lay = par.lay;
         self.reed_noise = par.reed_noise;
         self.lay_c = par.lay_c;
+        self.tip_open = par.tip_open;
         self.wid = par.wid;
         if par.a_lo != self.a_lo || par.a_phys != self.a_phys {
             self.a_lo = par.a_lo;

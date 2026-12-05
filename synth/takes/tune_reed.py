@@ -2,6 +2,7 @@
 Every note of the horn, cold attack and slur from the octave below, at breaths 50/90/127; a wrong register counts as 100 cents.
 The loudness of each note at each breath is held to the starting horn's (1 dB counts as 4 cents), so the dynamics stay.
 Run from rt/:  python ../synth/takes/tune_reed.py HORN.json OUT.json [generations] [--tone W]
+--ref FILE takes the loudness to hold from another horn. A horn with `tip_open` set gets that as a free setting too.
 --tone W also judges the tone against the recorded alto (alto only): 1 dB rms of band error counts as W cents."""
 import sys, json, subprocess, tempfile, os, numpy as np, soundfile as sf, cma
 from multiprocessing import Pool
@@ -72,18 +73,23 @@ def tone(model):
         e = np.clip(r[2] - B, -20, 20); E += list(e[ok]); lowb += list(e[:nb][ok[:nb]])
     return float(np.sqrt(np.mean(np.square(E)))), float(np.mean(lowb))
 def ev(a):
-    m0, x, ref = a; m = apply(m0, x); c = cost(play(m))
+    global KEYS; m0, x, ref, KEYS = a; m = apply(m0, x); c = cost(play(m))
     c2 = c ** 2 + np.mean([(DB * min(abs(LV.get(k, -99) - v), 25.0)) ** 2 for k, v in ref.items()])
     return float(np.sqrt(c2 + (TONE * tone(m)[0]) ** 2 if TONE else c2))
 if __name__ == '__main__':
     m0 = json.load(open(sys.argv[1])); gens = int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3].isdigit() else 40
     if '--tone' in sys.argv: TONE = float(sys.argv[sys.argv.index('--tone') + 1])
-    init(); report(play(m0), 'start'); ref = dict(LV); nv = len(KEYS) + (1 if TONE else 0)
+    init()
+    if '--ref' in sys.argv: report(play(json.load(open(sys.argv[sys.argv.index('--ref') + 1]))), 'loudness reference'); ref = dict(LV); report(play(m0), 'start')
+    else: report(play(m0), 'start'); ref = dict(LV)
+    if m0['params'].get('tip_open', 0) > 0: KEYS.append('tip_open'); LO, HI = 0.5, 2.5      # the open-tip reed: wider search
+    else: LO, HI = 0.65, 1.5
+    nv = len(KEYS) + (1 if TONE else 0)
     if TONE: print('tone against the real alto: rms %.1f dB, below 600 Hz %+.1f dB' % tone(m0), flush=True)
-    es = cma.CMAEvolutionStrategy([1.0] * nv, 0.06, {'bounds': [[0.65] * nv, [1.5] * len(KEYS) + [4.0] * (nv - len(KEYS))], 'popsize': 22, 'verbose': -9, 'seed': 1})
+    es = cma.CMAEvolutionStrategy([1.0] * nv, 0.06, {'bounds': [[LO] * nv, [HI] * len(KEYS) + [4.0] * (nv - len(KEYS))], 'popsize': 22, 'verbose': -9, 'seed': 1})
     with Pool(22, init) as pool:
         for g in range(gens):
-            X = es.ask(); F = pool.map(ev, [(m0, x, ref) for x in X]); es.tell(X, F)
+            X = es.ask(); F = pool.map(ev, [(m0, x, ref, KEYS) for x in X]); es.tell(X, F)
             print(f'gen {g}: best {min(F):.1f}  mean {np.mean(F):.1f}  best ever {es.result.fbest:.1f}', flush=True)
             json.dump(apply(m0, es.result.xbest), open(sys.argv[2], 'w'))
     best = apply(m0, es.result.xbest); report(play(best), 'best')
