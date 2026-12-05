@@ -1,87 +1,87 @@
 {
- "note": "Tenor: measured bore (M. Postma's graphs and hole tables), mouthpiece as a duct (an open design's dimensions), calibrated and voiced by playing (synth/cone/measured/duct.py, voice2.py); a body vent and a neck vent; palm-key holes. Reed and player: alto_v22_wip.json Lip on the reed at 1.0 of the fitted free length, x0.75 on the palm keys. Palm keys: all five.",
+ "note": "Tenor: measured bore (M. Postma's graphs and hole tables), mouthpiece as a duct (an open design's dimensions), calibrated and voiced by playing (synth/cone/measured/duct.py, voice2.py); a body vent and a neck vent; palm-key holes. Reed and player: tenor_v4.json Lip on the reed at the fitted free length, x0.75 on the palm keys; voiced with the lip there. Palm keys: all five.",
  "n_cells": 365,
  "apex": 0,
  "holes": [
   {
    "node": 317,
-   "radius": 0.021686404301119896
+   "radius": 0.02081420096288376
   },
   {
    "node": 297,
-   "radius": 0.021704129467920903
+   "radius": 0.021004222728857734
   },
   {
    "node": 275,
-   "radius": 0.016609167487044708
+   "radius": 0.016427991084768334
   },
   {
    "node": 262,
-   "radius": 0.018633452215571167
+   "radius": 0.018305737093058216
   },
   {
    "node": 240,
-   "radius": 0.016533813568366217
+   "radius": 0.01630187031519037
   },
   {
    "node": 229,
-   "radius": 0.021120962217171434
+   "radius": 0.021080180033209356
   },
   {
-   "node": 213,
-   "radius": 0.014225297222524212
+   "node": 214,
+   "radius": 0.01494106246221543
   },
   {
    "node": 201,
-   "radius": 0.01786804811675933
+   "radius": 0.018260287286905444
   },
   {
    "node": 187,
-   "radius": 0.01617598514533017
+   "radius": 0.015758531377140887
   },
   {
    "node": 169,
-   "radius": 0.012861630584307133
+   "radius": 0.012780231051346697
   },
   {
-   "node": 165,
-   "radius": 0.015260053476656857
+   "node": 163,
+   "radius": 0.014656977424969117
   },
   {
-   "node": 147,
-   "radius": 0.010503287084882781
+   "node": 146,
+   "radius": 0.010625205045395648
   },
   {
-   "node": 139,
-   "radius": 0.012632003301966576
+   "node": 138,
+   "radius": 0.011856334026349545
   },
   {
    "node": 127,
-   "radius": 0.010317271256273845
+   "radius": 0.010452843870537064
   },
   {
-   "node": 120,
-   "radius": 0.012991325330468848
+   "node": 121,
+   "radius": 0.01465228904043877
   },
   {
-   "node": 107,
-   "radius": 0.007820719023953801
+   "node": 108,
+   "radius": 0.007722613523331874
   },
   {
-   "node": 101,
-   "radius": 0.008161066841738639
+   "node": 102,
+   "radius": 0.007831954626277822
   },
   {
-   "node": 94,
-   "radius": 0.006731452384789295
+   "node": 95,
+   "radius": 0.006919534319723744
   },
   {
-   "node": 88,
-   "radius": 0.006272044841652372
+   "node": 89,
+   "radius": 0.006271513493764055
   },
   {
    "node": 85,
-   "radius": 0.0068019395880479895
+   "radius": 0.0066102072329038575
   }
  ],
  "vents": [
@@ -92,7 +92,7 @@
   },
   {
    "note": 72,
-   "node": 38,
+   "node": 41,
    "radius": 0.0019622145856299502
   }
  ],
@@ -873,7 +873,7 @@
   "t_hole": 0.0095,
   "t_closed": 0.0045451739868680886
  },
- "air_c": 9.732062816619873,
+ "air_c": 10.41729211807251,
  "listen_deg": 20,
  "reed_span": 6,
  "pitch": -5

@@ -832,7 +832,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let mut horns = vec![model.clone()];
     if !given {
-        for t in [include_str!("../../soprano_v5.json"), include_str!("../../tenor_v4.json"), include_str!("../../baritone_v2.json")] { horns.push(Model::parse(t, "built-in horn")?) }
+        for t in [include_str!("../../soprano_v6.json"), include_str!("../../tenor_v5.json"), include_str!("../../baritone_v2.json")] { horns.push(Model::parse(t, "built-in horn")?) }
     }
     let sh = Arc::new(Shared {
         breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),

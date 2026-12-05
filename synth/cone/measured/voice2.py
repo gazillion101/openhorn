@@ -42,6 +42,7 @@ v15 = np.zeros(15); vp = np.zeros(5); v0 = [0.0]; b, N, order, M = horn(v15, vp,
 bl = len(base["bore"]["rp"]) - 1; bm = bl - int(round(1.015 / A.DX)) if base.get("pitch", 0) == 0 else 0     # the alto model's mouthpiece cells
 scale = (N - M) / max(bl - bm, 1)
 vents = [dict(note=v["note"], node=int(round((v["node"] - bm) * scale)) + M, radius=v["radius"] / (r if base.get("pitch", 0) != hn.h["pitch"] else 1.0)) for v in base["vents"]]
+if base.get("pitch", 0) == hn.h["pitch"] and base["n_cells"] == N: vents = json.loads(json.dumps(base["vents"]))     # this horn's own model: its vents as they are
 m = model_of(b, N, order, vents); E, ok = run(m); show("as built", E, ok)
 # 1b. the reed and player steadied for this horn: coordinate search on the count of notes in the right register
 def pscore(mm):

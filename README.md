@@ -86,7 +86,7 @@ are then fitted so that the radiated spectrum, noise level and attack time match
 alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
 Instrument Samples.
 
-## Known faults (models `alto_v23`, `soprano_v5`, `tenor_v4`, `baritone_v2`)
+## Known faults (models `alto_v23`, `soprano_v6`, `tenor_v5`, `baritone_v2`)
 
 The horns have no tuning table and no per-register corrections: what you hear is the geometry, the reed and one embouchure.
 
