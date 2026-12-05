@@ -428,7 +428,7 @@ impl eframe::App for App {
                     self.preset_params();
                     *sh.new_params.lock().unwrap() = None;
                     match build_stream(&sh, &self.model, &self.params, &self.chain, self.bend_range, self.buffer) {
-                        Ok(st) => { self._stream = st; if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20); } self.status = format!("horn: {}", match self.model.pitch { 7 => "soprano (its own bore)", -5 => "tenor (its own bore)", 0 => "alto", _ => "as loaded" }) }
+                        Ok(st) => { self._stream = st; if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20); } self.status = format!("horn: {}", match self.model.pitch { 7 => "soprano (its own bore)", -5 => "tenor (its own bore)", -12 => "baritone (its own bore)", 0 => "alto", _ => "as loaded" }) }
                         Err(e) => self.status = format!("horn not started: {e}"),
                     }
                 }
@@ -787,7 +787,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let mut horns = vec![model.clone()];
     if !given {
-        for t in [include_str!("../../soprano_v4.json"), include_str!("../../tenor_v3.json")] { horns.push(Model::parse(t, "built-in horn")?) }
+        for t in [include_str!("../../soprano_v4.json"), include_str!("../../tenor_v3.json"), include_str!("../../baritone_v1.json")] { horns.push(Model::parse(t, "built-in horn")?) }
     }
     let sh = Arc::new(Shared {
         breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),

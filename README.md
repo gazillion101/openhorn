@@ -20,8 +20,8 @@ same controls, and every control keeps working from it.
 
 How it was built: [A physical model of saxophone](https://www.igorplotnikov.com/p/a-physical-model-of-saxophone). More writing by the author: https://igorplotnikov.com
 
-Status: research prototype. Three horns on measured bores (alto, the most worked on; soprano and tenor with the
-alto's reed scaled to them), two registers and palm keys, fingered as a real saxophone, playable live from a Yamaha WX5 over MIDI, or
+Status: research prototype. Four horns on measured bores (alto, the most worked on; soprano, tenor and baritone with
+the alto's reed scaled to them), two registers and palm keys, fingered as a real saxophone, playable live from a Yamaha WX5 over MIDI, or
 from the on-screen keyboard with no instrument at all. It is not finished, and the known faults are listed below.
 
 ## Background
@@ -86,7 +86,7 @@ are then fitted so that the radiated spectrum, noise level and attack time match
 alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
 Instrument Samples.
 
-## Known faults (models `alto_v22`, `soprano_v4`, `tenor_v3`)
+## Known faults (models `alto_v22`, `soprano_v4`, `tenor_v3`, `baritone_v1`)
 
 The horns have no tuning table and no per-register corrections: what you hear is the geometry, the reed and one embouchure.
 
@@ -95,9 +95,11 @@ The horns have no tuning table and no per-register corrections: what you hear is
 - Soft playing is brighter and noisier than a real alto.
 - Tuning is within about 16 cents on the alto and 18 on the soprano; the tenor goes up to 48 cents flat at the top of
   its second register at full breath.
-- Palm keys: the alto has all five; the soprano two and the tenor three, because their upper ones do not speak reliably
-  yet. Notes above a horn's own range are played on a scaled-down copy of it.
-- Soprano and tenor use the alto's reed scaled to their size, then steadied; they are not fitted to recordings.
+- Palm keys: the alto has all five; the soprano two, the tenor three and the baritone four, because the others do not
+  speak reliably yet (the baritone's instrument has no fifth). Notes above a horn's own range are played on a scaled-down copy of it.
+- Soprano, tenor and baritone use the alto's reed scaled to their size, then steadied; they are not fitted to
+  recordings. The baritone goes to low B flat, and its mouthpiece is the tenor's design scaled up, as no measured
+  baritone interior was found.
 - The sound is heard from one direction (20 degrees off the bell end by default; a slider on the Horn tab). The tube is
   taken as straight for this, so the bow and the upturned bell are not followed.
 - Ours, not measured: tone-hole positions (placed by voicing: each note is played and its hole moved), chimney heights,

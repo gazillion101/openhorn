@@ -284,7 +284,7 @@ fn soprano_and_tenor_horns_sound_their_own_pitch_with_the_altos_fingerings() {
 fn two_register_vents_serve_the_whole_second_register() {
     // A real saxophone has a body vent and a neck vent, each a small hole serving several notes. The horn files still
     // name a vent for every vented note; in the current horns those are two holes.
-    for (file, semis) in [("alto_v22.json", 0), ("soprano_v4.json", 7), ("tenor_v3.json", -5), ("alto_v18.json", 0), ("soprano_v3.json", 7), ("tenor_v2.json", -5)] {
+    for (file, semis) in [("alto_v22.json", 0), ("soprano_v4.json", 7), ("tenor_v3.json", -5), ("baritone_v1.json", -12), ("alto_v18.json", 0), ("soprano_v3.json", 7), ("tenor_v2.json", -5)] {
         let m = model(file);
         let mut places: Vec<(usize, u64)> = m.vents.iter().map(|v| (v.node, (v.radius * 1e9) as u64)).collect();
         places.sort();

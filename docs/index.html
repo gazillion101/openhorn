@@ -57,6 +57,7 @@
           <option value="10,7">Soprano (B♭)</option>
           <option value="3,0" selected>Alto (E♭)</option>
           <option value="-2,-5">Tenor (B♭)</option>
+          <option value="-9,-12">Baritone (E♭)</option>
         </select>
       </label>
       <label>Volume <input id="vol" type="range" min="0.2" max="6" step="0.1" value="2.5"></label>
@@ -74,7 +75,7 @@
   <p>There are no samples and no oscillators here. The page simulates the air inside an alto saxophone: 258 slices of
   bore from the neck to the bell, fifteen tone holes that open as you play, a mouthpiece and a reed that beats against
   it. Every sound, including the way notes start, slur and break, comes out of that simulation, 96,000 steps a second.</p>
-  <p>Soprano, alto and tenor each have the bore of a real instrument, measured by M. Postma, and a mouthpiece with the
+  <p>Soprano, alto, tenor and baritone each have the bore of a real instrument, measured by M. Postma, and a mouthpiece with the
   inner shape of a real one. The tone holes are voiced the way a maker does it: every note is played and its hole moved
   until both registers are in tune, with no tuning table behind it. For the alto: With the real bell, the bend of the bow and breath-warm
   air, the model's tone holes land within about a centimetre of the real instrument's.</p>
@@ -95,10 +96,10 @@
 
   <h2>Known faults</h2>
   <ul>
-    <li>The second register runs to written C♯6 and the alto has all five palm keys; soprano has two and tenor three so far. Notes above a horn's own range are played on a scaled-down copy of it.</li>
+    <li>The second register runs to written C♯6 and the alto has all five palm keys; soprano has two, tenor three and baritone four so far. Notes above a horn's own range are played on a scaled-down copy of it.</li>
     <li>Low D and its neighbours can jump an octave on a hard attack, as on a real horn played with one fixed embouchure.</li>
     <li>The bottom of the tone is thinner than a real alto's.</li>
-    <li>Soprano and tenor use the alto's reed scaled to their size; the tenor's top notes go flat at full breath.</li>
+    <li>Soprano, tenor and baritone use the alto's reed scaled to their size; the tenor's top notes go flat at full breath. The baritone's mouthpiece is the tenor's scaled up, as no measured one was found.</li>
     <li>Phones may not keep up; the status line shows how much of real time the computation takes.</li>
   </ul>
 
@@ -184,10 +185,10 @@ $("start").onclick = async () => {
     ctx.resume();
     status("Loading the instrument…");
     const bytes = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ": " + r.status); return new Uint8Array(await r.arrayBuffer()); };
-    const [wasm, model, soprano, tenor, chain] = await Promise.all([bytes("openhorn.wasm"), bytes("alto.json"), bytes("soprano.json"), bytes("tenor.json"), bytes("chain.json")]);
+    const [wasm, model, soprano, tenor, baritone, chain] = await Promise.all([bytes("openhorn.wasm"), bytes("alto.json"), bytes("soprano.json"), bytes("tenor.json"), bytes("baritone.json"), bytes("chain.json")]);
     if (ctx.sampleRate !== 48000) throw new Error("this browser will not run audio at 48 kHz (it gave " + ctx.sampleRate + " Hz)");
     await ctx.audioWorklet.addModule("worklet.js");
-    node = new AudioWorkletNode(ctx, "openhorn", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm, models: [model, soprano, tenor], chain } });
+    node = new AudioWorkletNode(ctx, "openhorn", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm, models: [model, soprano, tenor, baritone], chain } });
     node.port.onmessage = (e) => {
       if (e.data.ready === false) status("The instrument file was refused by the engine.");
       if (e.data.ready === true) { status("Ready. Play the keys below." + (/iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.audioSession ? " If you hear nothing, switch off silent mode (the switch on the side of the phone)." : "")); settings(); }
