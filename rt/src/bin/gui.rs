@@ -24,6 +24,7 @@ struct Shared {
     transpose: AtomicI32,
     size: AtomicI32,
     listen: AtomicI32,
+    fine: std::sync::atomic::AtomicBool,
     volume: AtomicU64,
     bend_range: AtomicU64,
     peak: AtomicU64,
@@ -56,6 +57,8 @@ struct App {
     transpose: i32,
     size: i32,
     listen: i32,
+    /// Fine tuning overlay on (off by default: the horn plays as it is).
+    fine: bool,
     status: String,
     /// Which page of controls is shown: 0 = the instrument (horn, reed, player), 1 = effects after it, 2 = EQ and level, 3 = the room, 4 = the horn drawn, 5 = audio and controller, 6 = about.
     tab: usize,
@@ -490,6 +493,9 @@ impl eframe::App for App {
                 if self.tab == 4 {
                     row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false);
                     sh.listen.store(self.listen, Ordering::Relaxed);
+                    ui.checkbox(&mut self.fine, "Fine tuning (an overlay for keyboards and controllers without pitch bend)")
+                        .on_hover_text("Off: the horn plays as the physical model does, a little out of tune here and there like a real one, and the player corrects with the lip. On: each note is corrected by what was measured on this horn at each breath. The horn itself is not changed.");
+                    sh.fine.store(self.fine, Ordering::Relaxed);
                     // the picture shows what is fingered on the horn: the sounding note less the horn size
                     let fingered = if note == 255 { 255 } else { (note as i32 - self.size).clamp(0, 127) as u32 };
                     horn_view(ui, &self.model, &self.params, fingered, breath as f64, lip as f64);
@@ -770,6 +776,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         if let Ok(mut g) = s3.new_params.try_lock() { if let Some(p) = g.take() { voice.set_params(&p) } }
         voice.bend_range = f64::from_bits(s3.bend_range.load(Ordering::Relaxed));
         voice.size = s3.size.load(Ordering::Relaxed);
+        voice.fine = s3.fine.load(Ordering::Relaxed);
         let l = s3.listen.load(Ordering::Relaxed);
         if l != listen { listen = l; voice.set_listen(l as f64) }
         let volume = f64::from_bits(s3.volume.load(Ordering::Relaxed));
@@ -835,7 +842,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for t in [include_str!("../../soprano_v6.json"), include_str!("../../tenor_v5.json"), include_str!("../../baritone_v2.json")] { horns.push(Model::parse(t, "built-in horn")?) }
     }
     let sh = Arc::new(Shared {
-        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),
+        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32), fine: std::sync::atomic::AtomicBool::new(false),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
         xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0),
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
@@ -892,7 +899,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rt_status = if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20) } else { String::new() };
 
     let app = App {
-        sh, presets, preset: 0, horns, horn: 0, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: 3, size: 0, listen: model.listen_deg.round() as i32,
+        sh, presets, preset: 0, horns, horn: 0, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: 3, size: 0, listen: model.listen_deg.round() as i32, fine: false,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: 0, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };

@@ -77,7 +77,7 @@ pub unsafe extern "C" fn oh_midi(d: *mut Demo, status: u32, d1: u32, d2: u32) {
 }
 
 /// Settings: transposition in semitones (written to sounding), horn size in semitones (0 = alto; +7 soprano, -5 tenor),
-/// volume, and whether to bypass effects, EQ and room.
+/// volume, and flags: bit 0 bypasses effects, EQ and room; bit 1 switches the fine-tuning overlay on.
 /// # Safety
 /// `d` from `oh_new`.
 #[no_mangle]
@@ -86,6 +86,8 @@ pub unsafe extern "C" fn oh_set(d: *mut Demo, transpose: i32, size: i32, volume:
     d.transpose = transpose;
     d.voice.size = size;
     d.volume = volume;
+    d.voice.fine = bare & 2 != 0;          // bit 1: the fine-tuning overlay
+    let bare = bare & 1;
     if (bare != 0) != d.bare {
         d.bare = bare != 0;
         let mut c = d.chain.clone();

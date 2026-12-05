@@ -24,6 +24,11 @@ pub struct Voice {
     tune: Vec<f64>,
     tune_oct: f64,
     tune_s: f64,
+    /// Fine tuning on (Model::fine_cents): off by default, the horn then plays as it is.
+    pub fine: bool,
+    fine_breaths: Vec<f64>,
+    fine_cents: Vec<Vec<f64>>,
+    fine_note: usize,
     /// Horn size in semitones (0 = the alto-sized horn as designed; -5 = a tenor-sized one; +7 soprano; -12 baritone).
     /// The fingering is taken for `note - size`, and the whole horn is scaled to sound `size` semitones higher.
     pub size: i32,
@@ -40,7 +45,7 @@ pub struct Voice {
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch, top: model.top() }
+                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch, top: model.top() }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -67,9 +72,22 @@ impl Voice {
                 self.player.retrigger();
                 self.low = (pl.on_horn as f64) < self.player.low_below();
                 self.tune_oct = -self.tune.get((pl.on_horn as usize).saturating_sub(49)).copied().unwrap_or(0.0) / 1200.0;
+                self.fine_note = (pl.on_horn as usize).saturating_sub(49);
                 self.cur_note = Some(n);
             }
         }
+    }
+
+    /// Cents the current note sounds off at this breath, from the horn's fine-tuning table (0 without one).
+    fn fine_at(&self, breath: f64) -> f64 {
+        let (b, c, n) = (&self.fine_breaths, &self.fine_cents, self.fine_note);
+        let at = |i: usize| c.get(i).and_then(|r| r.get(n)).copied().unwrap_or(0.0);
+        if b.is_empty() || c.len() != b.len() { return 0.0 }
+        if breath <= b[0] { return at(0) }
+        for i in 1..b.len() {
+            if breath <= b[i] { return at(i - 1) + (at(i) - at(i - 1)) * (breath - b[i - 1]) / (b[i] - b[i - 1]).max(1e-9) }
+        }
+        at(b.len() - 1)
     }
 
     /// One 48 kHz sample. breath 0..1, lip -1..1.
@@ -82,7 +100,8 @@ impl Voice {
     /// One 48 kHz stereo sample (echo and reverb are stereo).
     #[inline]
     pub fn sample_stereo(&mut self, breath: f64, lip: f64) -> (f64, f64) {
-        self.tune_s += 0.01 * (self.tune_oct - self.tune_s);          // glide the correction over ~2 ms
+        let target = if self.fine { self.tune_oct - self.fine_at(breath) / 1200.0 } else { self.tune_oct };
+        self.tune_s += 0.01 * (target - self.tune_s);          // glide the correction over ~2 ms
         let ratio = 2f64.powf(self.oct + self.tune_s + ((self.size - self.pitch) as f64 + lip * self.bend_range) / 12.0);
         self.phase += 2.0 * ratio * self.rate;                    // engine steps (96 kHz at ratio 1) per output sample
         let k = self.phase.floor() as usize;

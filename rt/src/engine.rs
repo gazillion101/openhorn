@@ -165,6 +165,13 @@ pub struct Model {
     /// Tuning table: cents each note on the horn (49, 50, …) sounds off; the voice corrects it by resizing the horn.
     #[serde(default)]
     pub tune: Vec<f64>,
+    /// Optional fine tuning, for keyboards and controllers that cannot bend the pitch: the cents each note on the horn
+    /// (49, 50, …) sounds off at each of `fine_breaths` (0..1, rising), as measured on this horn. Used only when the
+    /// player switches fine tuning on; the horn itself is not changed.
+    #[serde(default)]
+    pub fine_breaths: Vec<f64>,
+    #[serde(default)]
+    pub fine_cents: Vec<Vec<f64>>,
     /// Mouthpiece model: 0 = a plain volume equal to the missing cone tip; n = the tip as its first n resonances
     /// plus the remaining volume (alto.py y_mouthpiece), which keeps octaves and twelfths aligned for every fingering.
     #[serde(default)]

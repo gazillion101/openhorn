@@ -40,6 +40,12 @@
 --    heard at 90 degrees, where everything arrives at once (all horns up to v16 were made so). The bore is taken as
 --    straight for this: the bow and the upturned bell are not followed. The file's value is rounded to the nearest
 --    degree before it is judged.
+-- Ours, to confirm (2026-12-05):
+--  * Fine tuning is an overlay, not part of the horn (owner: "this is not the core, this is the overlay"). A horn file
+--    may carry a table of how many cents each note sounds off at each of a few breaths, as measured on that horn. The
+--    engine uses it only when the player switches fine tuning on; it is off unless asked for, and the horn's bore,
+--    holes and reed are never changed by it. A table whose rows do not match its list of breaths is ignored.
+--    Nothing here judges the table's numbers.
 -- Not decided here: limits on radii, hole sizes, the mouthpiece; the engine takes what the file says.
 -- Physics, not a rule (rt/src/engine.rs, synth/cone/alto.py): c = 343 m/s * sqrt((273.15 + T) / 293.15),
 -- density = 1.2 kg/m^3 * 293.15 / (273.15 + T); the length of a cell does not change with temperature.
