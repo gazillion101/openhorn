@@ -5,8 +5,10 @@
 --
 -- Ours, to confirm (2026-12-03):
 --  * A horn has at least 2 cells.
---  * It has exactly one tone hole per semitone of the first register above its lowest note
---    (WxControl: firstTop − lowNote = 15), listed from the bell upward: positions strictly decreasing.
+--  * It has one tone hole per semitone of the first register above its lowest note
+--    (WxControl: firstTop − lowNote = 15) and, since 2026-12-04 (confirmed by the owner), up to 5 palm-key holes
+--    above those (WxControl),
+--    all listed from the bell upward: positions strictly decreasing.
 --  * Every tone hole and every octave vent lies inside the bore: 0 < position < cells.
 --    Vents may share a position (each vented note names its own vent; only one is open at a time).
 --  * The bore is either a cone (no radius table: both lengths 0) or a free profile with a radius at each of the
@@ -27,6 +29,10 @@
 --    this horn only by the difference between the size asked for and the horn's own pitch.
 --
 -- Confirmed by the owner (2026-12-04):
+--  * Reed span. With the mouthpiece's interior as part of the bore, the reed is not a
+--    point at the tip: it lies over the first cells of the bore (the facing). A horn file may say over how many cells,
+--    counted from the tip, the reed feels the pressure and lets its flow in, evenly. Accepted: at least 1 and fewer
+--    than the bore has cells. A file that gives none has a point reed at the tip (1), as every horn up to v18.
 --  * Listening direction. The sound heard is what leaves each open hole and the bell,
 --    each arriving after its own travel time to a distant listener. A horn file may give the listener's direction
 --    as an angle from the bore's axis, in whole degrees: 0 looks back along the tube from beyond the bell, 90 is
@@ -42,11 +48,12 @@ module HornFile where
 open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; length)
-open import Data.Nat.Base using (ℕ; zero; suc; _∸_; _<ᵇ_; _≡ᵇ_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _<ᵇ_; _≡ᵇ_)
 open import WxControl using (lowNote; firstTop)
 
-toneHoles : ℕ
-toneHoles = firstTop ∸ lowNote
+toneHoles palmHoles : ℕ
+toneHoles = firstTop ∸ lowNote     -- the first register's
+palmHoles = 5                      -- at most this many more above them (WxControl: palm keys)
 
 inBore : (cells position : ℕ) → Bool
 inBore cells p = (0 <ᵇ p) ∧ (p <ᵇ cells)
@@ -62,7 +69,7 @@ profileOk cells rp rh = ((rp ≡ᵇ 0) ∧ (rh ≡ᵇ 0)) ∨ ((rp ≡ᵇ suc ce
 
 valid : (cells nodeRadii cellRadii : ℕ) (holes vents : List ℕ) → Bool
 valid cells rp rh hs vs =
-  (1 <ᵇ cells) ∧ profileOk cells rp rh ∧ (length hs ≡ᵇ toneHoles)
+  (1 <ᵇ cells) ∧ profileOk cells rp rh ∧ not (length hs <ᵇ toneHoles) ∧ not (toneHoles + palmHoles <ᵇ length hs)
   ∧ all (inBore cells) hs ∧ descending hs ∧ all (inBore cells) vs
 
 -- Air temperature in tenths of a degree Celsius.
@@ -89,6 +96,13 @@ maxListen     = 180
 
 listenOk : (degrees : ℕ) → Bool
 listenOk d = not (maxListen <ᵇ d)
+
+-- Cells from the tip that the reed spans.
+defaultReedSpan : ℕ
+defaultReedSpan = 1
+
+reedSpanOk : (cells span : ℕ) → Bool
+reedSpanOk cells s = (0 <ᵇ s) ∧ (s <ᵇ cells)
 
 -- Pitch of the horn against the alto: how far, in whole semitones, up or down (the direction does not matter here).
 defaultPitch maxPitch : ℕ
@@ -155,3 +169,12 @@ two-octaves-ok = refl
 
 past-two-octaves-rejected : pitchOk 25 ≡ false
 past-two-octaves-rejected = refl
+
+point-reed-ok : reedSpanOk 258 defaultReedSpan ≡ true
+point-reed-ok = refl
+
+no-reed-rejected : reedSpanOk 258 0 ≡ false
+no-reed-rejected = refl
+
+reed-over-the-whole-bore-rejected : reedSpanOk 258 258 ≡ false
+reed-over-the-whole-bore-rejected = refl

@@ -49,9 +49,5 @@
  "dyn_db": 6.0,
  "name": "Alto 1",
  "transpose": 3,
- "size": 0,
- "params": {
-  "g_pp": 0.57,
-  "H_pp": 0.0009
- }
+ "size": 0
 }

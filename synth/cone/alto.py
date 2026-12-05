@@ -77,6 +77,11 @@ def listen_delays(bore, hnode, N):
     return (max(N * DX * cs, 0.0) - xs) / air(bore)[0] / DT      # the end of the bore nearest the listener arrives first
 
 
+def reed_span(bore):
+    """Cells from the tip that the reed spans ("reed_span" in a bore dict; 1, a point reed, otherwise). spec/HornFile.agda."""
+    return int(bore.get("reed_span", 1)) if isinstance(bore, dict) else 1
+
+
 def closed_chimney(bore):
     """Height of the air column a closed tone hole adds to the bore. "t_hole" is the acoustic length of an open hole
     (chimney plus the end correction of the pad standing over it); a closed hole holds only the chimney itself: "t_closed"."""
@@ -161,7 +166,7 @@ def peak(N, holes, n_open, f_guess, apex=0, bore=BORE, n1=600):
     f2 = np.linspace(lo, hi, 200 if n1 == 600 else 60); return f2[int(np.argmax(np.abs(zin(f2, N, holes, n_open, apex=apex, bore=bore))))]
 
 
-def tune(ratio=0.7, passes=3, verbose=False, align=True, apex=0, bmin=0.25, span=25, bmax=0.98, bore=BORE, quick=False, length=None, calibrate=("end_corr", "vmp"), radii=None):
+def tune(ratio=0.7, passes=3, verbose=False, align=True, apex=0, bmin=0.25, span=25, bmax=0.98, bore=BORE, quick=False, length=None, calibrate=("end_corr", "vmp"), radii=None, start=None, voicing=None):
     """quick: coarser impedance sweeps and bisection (a few cents; for geometry searches).
     length (m): the tube is that long and is not cut; the lowest note is brought to pitch by the bell end correction
     and, if that is not enough, by the mouthpiece volume (bore must be a dict; its "end_corr" / "vmp" are updated).
@@ -173,13 +178,14 @@ def tune(ratio=0.7, passes=3, verbose=False, align=True, apex=0, bmin=0.25, span
     n1 = 150 if quick else 600
     X0 = mouthpiece(bore)[0]; radius = lambda x: float(globals()["radius"](x, bore))
     N = int((C / (2 * midi_f(FIRST[0])) - X0) / DX)
-    order = []                                  # holes from bell upward
+    order = [tuple(o) for o in start] if start else []   # holes from bell upward; start: a horn's holes to begin from (their closed chimneys then count from the first pass)
     for p in range(passes):
+        have = p > 0 or bool(start)
         def H(n_open):                          # holes as (node,b), open = the n_open lowest (closest to the bell)
             return [(nd, b) for nd, b in order][::-1], n_open
         # bell note, all holes closed
         if length is not None:
-            N = int(round(length / DX)); t0 = midi_f(FIRST[0])
+            N = int(round(length / DX)); t0 = midi_f(FIRST[0]) * (2 ** (voicing[0] / 1200) if voicing is not None else 1.0)   # the bell note is voiced too (by what calibrates it)
             def fbell(key, v):
                 bore[key] = v; return peak(N, H(0)[0], 0, t0, apex, bore, n1)
             def solve(key, lo, hi, up=False):     # the note rises as the value falls (up: as it rises, the air temperature)
@@ -202,10 +208,10 @@ def tune(ratio=0.7, passes=3, verbose=False, align=True, apex=0, bmin=0.25, span
             N += 1 if f > midi_f(FIRST[0]) else -1
         new = []
         for k, m in enumerate(FIRST[1:], start=1):
-            target = midi_f(m); prev = new[-1][0] if new else N
-            cur = order[k - 1] if p > 0 else None
+            target = midi_f(m) * (2 ** (voicing[k] / 1200) if voicing is not None else 1.0); prev = new[-1][0] if new else N   # voicing: cents each hole's resonance is set off its note, so that the note plays in tune
+            cur = order[k - 1] if have else None
             def pitch(node, b):
-                trial = new + [(node, b)] + (order[k:] if p > 0 else [])
+                trial = new + [(node, b)] + (order[k:] if have else [])
                 hs = trial[::-1]; return peak(N, hs, k, target, apex, bore, n1)
             # node: walk up from the previous hole until the pitch passes the target with the nominal radius
             node = (cur[0] if cur else prev - 2)
@@ -230,7 +236,7 @@ def tune(ratio=0.7, passes=3, verbose=False, align=True, apex=0, bmin=0.25, span
                 for nd in range(max(node - 25, 12), min(node + span, prev - 1)):
                     b = fit_b(nd)
                     if b is None: continue
-                    trial = new + [(nd, b)] + (order[k:] if p > 0 else [])
+                    trial = new + [(nd, b)] + (order[k:] if have else [])
                     fs2, _ = peaks2(N, trial[::-1], k, target, apex, bore)
                     if len(fs2) < 2: continue
                     e = abs(1200 * np.log2(fs2[1] / fs2[0] / 2))
@@ -251,9 +257,35 @@ def tune(ratio=0.7, passes=3, verbose=False, align=True, apex=0, bmin=0.25, span
     return N, order                             # order[k] = hole opened for note FIRST[k+1] (bell upward)
 
 
+
+def add_palm(N, order, bore, radii, apex=0, bmin=0.4, bmax=0.98, n1=600, voicing=None):
+    """Palm-key holes above the 15 of the first register (spec/WxControl.agda): each adds one note on top of the second
+    register, 77 upward, played with every hole below it open. A palm note is the second resonance of its fingering, so
+    each hole is placed where that resonance is on the note with a radius as near the measured one as the bounds allow
+    (radii: bell upward, m). Returns the longer order."""
+    order = list(order)
+    for j, real in enumerate(radii):
+        k = len(order) + 1; target = midi_f(77 + j) * (2 ** (voicing[j] / 1200) if voicing is not None else 1.0); prev = order[-1][0]; rad = lambda nd: float(radius(nd * DX, bore))
+        def pitch(nd, b): return peak(N, (order + [(nd, b)])[::-1], k, target, apex, bore, n1)
+        best = None
+        for nd in range(prev - 1, 8, -1):
+            lo, hi = bmin * rad(nd), bmax * rad(nd)
+            if pitch(nd, lo) > target: break                     # even the smallest hole here is sharp: too far up
+            if pitch(nd, hi) < target: continue                  # even the largest is flat: not far enough
+            for _ in range(22):
+                b = (lo + hi) / 2
+                if pitch(nd, b) > target: hi = b
+                else: lo = b
+            b = (lo + hi) / 2
+            if best is None or abs(b - real) < best[0]: best = (abs(b - real), nd, b)
+        if best is None: raise ValueError(f"no place for palm hole {j + 1}")
+        order.append((best[1], best[2]))
+    return order
+
+
 # ---------------------------------------------------------------- time domain
 @numba.njit(cache=True)
-def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=False, a_phys=0.0, sched_t=None, sched_open=None, napex=0, hole_nl=0.0, lay=0.0, rnoise=0.0, layc=0.0, rp=None, rh=None, X0=R0 / TAN, VMP=VMP, T_HOLE=T_HOLE, T_CLOSED=-1.0, c=C, rho=RHO, ec=0.61, ldel=None):
+def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=False, a_phys=0.0, sched_t=None, sched_open=None, napex=0, hole_nl=0.0, lay=0.0, rnoise=0.0, layc=0.0, rp=None, rh=None, X0=R0 / TAN, VMP=VMP, T_HOLE=T_HOLE, T_CLOSED=-1.0, c=C, rho=RHO, ec=0.61, ldel=None, rspan=1):
     """drive_flow: pm is a volume flow injected at the mouthpiece (no reed) -> p[0] gives the input impedance."""
     n = len(pm); nh = len(hnode); hopen = hopen0.copy(); si = 0
     xs = np.arange(N + 1) * DX; xh = (np.arange(N) + 0.5) * DX
@@ -292,7 +324,11 @@ def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=Fal
                 if hopen[j] and not sched_open[si, j]: cap[hnode[j]] += Sho[j] * T_CLOSED; Uh[j] = 0.0
                 hopen[j] = sched_open[si, j]
             si += 1
-        dp = pm[k] - p[0]
+        if rspan == 1: dp = pm[k] - p[0]            # the reed feels the pressure at the tip, or the mean over the cells it spans (spec/HornFile.agda)
+        else:
+            pb = 0.0
+            for i in range(rspan): pb += p[i]
+            dp = pm[k] - pb / rspan
         # lay > 0: the reed rolls onto the curved facing once it is half closed (uniform beam, uniform pressure, facing of
         # constant curvature): spring force K*y up to H/2, then K*H^2/(4*gap); near full closure it continues as a straight line (end stop)
         ys = y
@@ -334,9 +370,12 @@ def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=Fal
         qa = 0.0
         for m in range(napex):
             aq[m] += DT * (p[0] - ap[m] - aR[m] * aq[m]) / aL[m]; ap[m] += DT * rho * c * c / aV[m] * aq[m]; qa += aq[m]
-        p[0] += DT * rho * c * c / cap[0] * (ur - u[0] - qa)
+        ur0 = ur if rspan == 1 else ur / rspan      # and its flow comes in there, evenly
+        p[0] += DT * rho * c * c / cap[0] * (ur0 - u[0] - qa)
         for i in range(1, N):
             p[i] -= DT * rho * c * c / cap[i] * (u[i] - u[i - 1])
+        for i in range(1, rspan):
+            p[i] += DT * rho * c * c / cap[i] * ur0
         for j in range(nh):
             if hopen[j]: p[hnode[j]] -= DT * rho * c * c / cap[hnode[j]] * Uh[j]
         kk = DT * rho * c * c / cap[N]
@@ -366,7 +405,7 @@ class Alto:
             hnode = np.append(hnode, np.int64(nd)); hb = np.append(hb, b)
         hopen = np.zeros(len(hnode), np.bool_); hopen[:k] = True
         if midi not in FIRST: hopen[-1] = True
-        return run(self.N, hnode, hb, hopen, pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, None, None, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore), closed_chimney(self.bore), *air(self.bore), end_corr(self.bore), listen_delays(self.bore, hnode, self.N))
+        return run(self.N, hnode, hb, hopen, pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, None, None, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore), closed_chimney(self.bore), *air(self.bore), end_corr(self.bore), listen_delays(self.bore, hnode, self.N), reed_span(self.bore))
 
     def phrase(self, notes, pm_env, H=0.5e-3, fr=1800.0, qr=0.3, pM=3500.0, a_lo=0.25, a_hi=0.0, wid=12e-3, a_phys=0.0):
         """notes: [(midi, start_seconds), ...] slurred: the fingering changes at each start; breath = pm_env."""
@@ -374,7 +413,7 @@ class Alto:
             h = np.zeros(len(self.order), np.bool_); h[:FIRST.index(m)] = True; return h
         st = np.array([int(t * FS) for _, t in notes[1:]], np.int64); so = np.array([fing(m) for m, _ in notes[1:]])
         if len(st) == 0: st = np.zeros(0, np.int64); so = np.zeros((0, len(self.order)), np.bool_)
-        return run(self.N, self.hnode, self.hb, fing(notes[0][0]), pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, st, so, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore), closed_chimney(self.bore), *air(self.bore), end_corr(self.bore), listen_delays(self.bore, self.hnode, self.N))
+        return run(self.N, self.hnode, self.hb, fing(notes[0][0]), pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, st, so, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore), closed_chimney(self.bore), *air(self.bore), end_corr(self.bore), listen_delays(self.bore, self.hnode, self.N), reed_span(self.bore))
 
 
 if __name__ == "__main__":

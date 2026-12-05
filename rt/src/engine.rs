@@ -180,6 +180,10 @@ pub struct Model {
     /// every hole and the bell are heard at once). 0 looks back along the tube from beyond the bell.
     #[serde(default = "listen0")]
     pub listen_deg: f64,
+    /// Cells from the tip over which the reed feels the pressure and lets its flow in (spec/HornFile.agda; none given
+    /// = 1, a point reed at the tip).
+    #[serde(default = "span1")]
+    pub reed_span: usize,
     /// Semitones this horn sounds above the alto with the same fingering (spec/HornFile.agda: a soprano 7, a tenor -5;
     /// none given = 0). The fingerings and note numbers on the horn are the alto's.
     #[serde(default)]
@@ -203,6 +207,10 @@ pub enum Bore {
     Profile { rp: Vec<f64>, rh: Vec<f64>, x0: f64, vmp: f64, t_hole: f64, #[serde(default)] t_closed: Option<f64> },
 }
 
+fn span1() -> usize {
+    crate::control::DEFAULT_REED_SPAN
+}
+
 fn end0() -> f64 {
     crate::control::DEFAULT_END as f64 / 1000.0
 }
@@ -220,6 +228,11 @@ fn bore0() -> Bore {
 }
 
 impl Model {
+    /// The horn's top note: 76 with the 15 tone holes of the first register, one more for each palm-key hole.
+    pub fn top(&self) -> u8 {
+        crate::control::top_note(self.holes.len())
+    }
+
     pub fn load(path: &str) -> Result<Model, String> {
         let s = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
         Model::parse(&s, path)
@@ -229,7 +242,7 @@ impl Model {
     pub fn parse(s: &str, path: &str) -> Result<Model, String> {
         let m: Model = serde_json::from_str(s).map_err(|e| format!("{path}: {e}"))?;
         if !m.valid() {
-            return Err(format!("{path}: not a valid horn (spec/HornFile.agda: 15 tone holes from the bell upward, holes and vents inside the bore, radius tables of n_cells + 1 and n_cells entries, air between 0 and 45 degrees, bell end correction between 0.05 and 1)"));
+            return Err(format!("{path}: not a valid horn (spec/HornFile.agda: 15 to 20 tone holes from the bell upward, holes and vents inside the bore, radius tables of n_cells + 1 and n_cells entries, air between 0 and 45 degrees, bell end correction between 0.05 and 1)"));
         }
         Ok(m)
     }
@@ -246,6 +259,7 @@ impl Model {
             && crate::control::end_valid((self.end_corr * 1000.0).round() as i64)
             && crate::control::listen_valid(self.listen_deg.round() as i64)
             && crate::control::pitch_valid(self.pitch as i64)
+            && crate::control::reed_span_valid(self.n_cells, self.reed_span)
     }
 }
 
@@ -275,6 +289,7 @@ pub struct Engine {
     rpos: usize,
     n_tone: usize,
     vent_notes: Vec<u8>,
+    reed_span: usize,
     hb: Vec<f64>,
     lh: Vec<f64>,
     hvol: Vec<f64>,
@@ -371,6 +386,7 @@ impl Engine {
             rpos: 0,
             n_tone: m.holes.len(),
             vent_notes: m.vents.iter().map(|v| v.note).collect(),
+            reed_span: m.reed_span.clamp(1, n.max(2) - 1),
             hb,
             lh,
             hvol,
@@ -439,11 +455,13 @@ impl Engine {
         }
     }
 
-    /// Fingering: the `n_open` tone holes nearest the bell are open; `vent_for` opens that note's octave vent.
+    /// Fingering: the `n_open` tone holes nearest the bell are open; `vent_for` is the note on the horn, which opens
+    /// the register vent that serves it (spec/WxControl.agda `ventOf`).
     /// `instant` skips the pad travel (start-up).
     pub fn set_fingering(&mut self, n_open: usize, vent_for: Option<u8>, instant: bool) {
+        let open_vent = vent_for.and_then(|n| crate::control::vent_of(&self.vent_notes, n));
         for j in 0..self.target.len() {
-            self.target[j] = if j < self.n_tone { j < n_open } else { vent_for == Some(self.vent_notes[j - self.n_tone]) };
+            self.target[j] = if j < self.n_tone { j < n_open } else { open_vent == Some(j - self.n_tone) };
             if instant {
                 self.open[j] = if self.target[j] { 1.0 } else { 0.0 };
                 if !self.target[j] {
@@ -482,7 +500,10 @@ impl Engine {
         // reed (y > 0 closes); hard lay at y = h
         let wr = self.wr;
         let mu = if self.k_reed > 0.0 { self.k_reed / (wr * wr) } else { self.pm_close / d.h / (wr * wr) };
-        let dp = d.pm - self.p[0] as f64;
+        // the pressure the reed feels: at the tip, or the mean over the cells it spans
+        let span = self.reed_span;
+        let p_reed = if span == 1 { self.p[0] as f64 } else { self.p[..span].iter().map(|v| *v as f64).sum::<f64>() / span as f64 };
+        let dp = d.pm - p_reed;
         // end stop stiffness in units of the reed's own; the newer reed laws keep it inside what the time step can carry
         let kstop = if self.lay > 0.0 || self.lay_c > 1.0 { (1.4 / (wr * DT)).powi(2).min(100.0) } else { 100.0 };
         let mut ys = self.y;
@@ -549,10 +570,15 @@ impl Engine {
             self.ap[k] += DT * self.rho * self.c * self.c / self.a_kp[k] * self.aq[k];
             qa += self.aq[k];
         }
-        self.p[0] += self.kcap[0] * ((ur - self.u[0] as f64 - qa) as Fl);
+        // the reed's flow comes in at the tip, or evenly over the cells it spans
+        let ur0 = if span == 1 { ur } else { ur / span as f64 };
+        self.p[0] += self.kcap[0] * ((ur0 - self.u[0] as f64 - qa) as Fl);
         let (ua, ub) = (&self.u[..n - 1], &self.u[1..n]);
         for ((p, k), (a, b)) in self.p[1..n].iter_mut().zip(&self.kcap[1..n]).zip(ua.iter().zip(ub)) {
             *p -= *k * (*b - *a);
+        }
+        for i in 1..span {
+            self.p[i] += self.kcap[i] * (ur0 as Fl);
         }
         for j in 0..nh {
             if self.open[j] > 0.0 {

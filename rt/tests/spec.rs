@@ -74,6 +74,11 @@ fn default_end_matches() {
 }
 
 #[test]
+fn default_reed_span_matches() {
+    if let Some(v) = ask("wx.reed") { assert_eq!(v["v"].as_u64().unwrap() as usize, DEFAULT_REED_SPAN); }
+}
+
+#[test]
 fn default_pitch_matches() {
     if let Some(v) = ask("wx.pitch") { assert_eq!(v["v"].as_i64().unwrap(), DEFAULT_PITCH); }
     assert!(pitch_valid(-24) && !pitch_valid(-25));
@@ -89,9 +94,9 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(400))]
 
     #[test]
-    fn place_matches(n in 0u8..128) {
-        if let Some(v) = ask(&format!("wx.place {n}")) {
-            let p = place(n);
+    fn place_matches(n in 0u8..128, h in 15usize..=20) {
+        if let Some(v) = ask(&format!("wx.place {n} {h}")) {
+            let p = place(n, top_note(h));
             prop_assert_eq!(v["note"].as_u64().unwrap(), p.on_horn as u64);
             prop_assert_eq!(v["oct"].as_i64().unwrap(), p.oct as i64);
         }
@@ -113,7 +118,7 @@ proptest! {
     }
 
     #[test]
-    fn horn_matches(cells in 0usize..40, table in 0usize..3, off in 0usize..3, nh in 13usize..18, start in 0usize..45, gaps in proptest::collection::vec(0usize..4, 18), vents in proptest::collection::vec(0usize..45, 0..5)) {
+    fn horn_matches(cells in 0usize..40, table in 0usize..3, off in 0usize..3, nh in 13usize..23, start in 0usize..60, gaps in proptest::collection::vec(0usize..4, 23), vents in proptest::collection::vec(0usize..45, 0..5)) {
         // holes mostly descending from `start` (a gap of 0 repeats a place); tables: none, right, or off by `off`
         let mut holes = Vec::new(); let mut p = start as i64;
         for g in gaps.iter().take(nh) { holes.push(p.max(0) as usize); p -= *g as i64; }
@@ -130,6 +135,17 @@ proptest! {
     #[test]
     fn end_matches(e in 0i64..1300) {
         if let Some(v) = ask(&format!("wx.end {e}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), end_valid(e)); }
+    }
+
+    #[test]
+    fn vent_of_matches(n in 40u8..100, vs in proptest::collection::vec(60u8..90, 0..10)) {
+        let line = format!("wx.ventof {n} {}", vs.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(" "));
+        if let Some(v) = ask(line.trim_end()) { prop_assert_eq!(v["v"].as_u64().map(|i| i as usize), vent_of(&vs, n)); }
+    }
+
+    #[test]
+    fn reed_span_matches(c in 0usize..400, s in 0usize..400) {
+        if let Some(v) = ask(&format!("wx.reed {c} {s}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), reed_span_valid(c, s)); }
     }
 
     #[test]

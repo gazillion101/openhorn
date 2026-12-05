@@ -49,9 +49,5 @@
  "dyn_db": 21.6,
  "name": "Tenor 1",
  "transpose": -2,
- "size": -5,
- "params": {
-  "g_pp": 0.57,
-  "H_pp": 0.0007
- }
+ "size": -5
 }

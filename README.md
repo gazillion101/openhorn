@@ -20,8 +20,8 @@ same controls, and every control keeps working from it.
 
 How it was built: [A physical model of saxophone](https://www.igorplotnikov.com/p/a-physical-model-of-saxophone). More writing by the author: https://igorplotnikov.com
 
-Status: research prototype. Three horns on measured bores (alto, the most worked on; soprano and tenor, first
-versions with the alto's reed scaled to them), two registers, playable live from a Yamaha WX5 over MIDI, or
+Status: research prototype. Three horns on measured bores (alto, the most worked on; soprano and tenor with the
+alto's reed scaled to them), two registers and palm keys, fingered as a real saxophone, playable live from a Yamaha WX5 over MIDI, or
 from the on-screen keyboard with no instrument at all. It is not finished, and the known faults are listed below.
 
 ## Background
@@ -39,7 +39,7 @@ does.
 
 It also means the horn no longer has to be simplified to fit the method. The solver works on a bore of any
 profile, cell by cell, so the model can follow a real instrument: the neck's own taper, the bow, the flare of the
-bell. The current model (`alto_v18`) is built on the measured bore of a real alto. With the real bell, the bend of
+bell. The current model (`alto_v22`) is built on the measured bore of a real alto. With the real bell, the bend of
 the bow, breath-warm air and nothing calibrated, the tone holes our tuner places land within about a centimetre of
 the real instrument's, and the top of the second register, which no straight cone could hold, simply plays.
 
@@ -86,22 +86,36 @@ are then fitted so that the radiated spectrum, noise level and attack time match
 alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
 Instrument Samples.
 
-## Known faults (model `alto_v18`)
+## Known faults (models `alto_v22`, `soprano_v4`, `tenor_v3`)
 
-- The lowest notes need a looser embouchure, as on a real alto; the player model supplies one, and they speak later
-  than the middle of the range (50-65 ms to half level at full breath, against about 35-45 ms).
+The horns have no tuning table and no per-register corrections: what you hear is the geometry, the reed and one embouchure.
+
+- Low D and its neighbours can jump an octave on a hard attack, as on a real horn played with one fixed embouchure.
+- The bottom of the tone is thinner than a real alto's (the bands below 600 Hz are 3-9 dB low).
 - Soft playing is brighter and noisier than a real alto.
-- The sound is heard from one direction (20 degrees off the bell end by default; a slider on the Horn tab). The open
-  holes and the bell reach the listener after their own travel times, which is what gives the tone its upper
-  harmonics; the tube is taken as straight for this, so the bow and the upturned bell are not followed.
-- A few low notes still jump an octave on hard tongued attacks.
-- Notes above the second register are played on a scaled-down copy of the same horn: the palm-key holes are not there yet.
-- Tone-hole positions and chimney heights are ours (tuned or guessed), not measured. Each horn has two register vents,
-  a body vent and a neck vent, as a real saxophone does; their places and size are found by search, not measured.
+- Tuning is within about 16 cents on the alto and 18 on the soprano; the tenor goes up to 48 cents flat at the top of
+  its second register at full breath.
+- Palm keys: the alto has all five; the soprano two and the tenor three, because their upper ones do not speak reliably
+  yet. Notes above a horn's own range are played on a scaled-down copy of it.
+- Soprano and tenor use the alto's reed scaled to their size, then steadied; they are not fitted to recordings.
+- The sound is heard from one direction (20 degrees off the bell end by default; a slider on the Horn tab). The tube is
+  taken as straight for this, so the bow and the upturned bell are not followed.
+- Ours, not measured: tone-hole positions (placed by voicing: each note is played and its hole moved), chimney heights,
+  the two register vents, and four dimensions calibrated inside their uncertainty (neck bore scale, reed compliance,
+  the mouthpiece's place on the cork, the air in a closed hole). The air temperature keeps the lowest note in tune.
+- The presets' EQ was fitted on the previous horns and has not been fitted again.
+
+## How the horns are built
+
+Each horn is the digitised bore of a real instrument with a mouthpiece whose interior is part of the bore (a wedge under
+the baffle, then the shank; dimensions from the Open Mouthpiece project's presets), a reed that lies over its facing, a
+body vent and a neck vent, and palm-key holes. The tenor built this way reproduces the resonances measured on a real
+tenor (UNSW saxophone compendium: Chen, Smith and Wolfe) to about 8 cents across its fingerings. The scripts are in
+`synth/cone/measured/` (`duct.py`, `calibrate2.py`, `voice2.py`).
 
 ## The measured bore
 
-The bore of `alto_v18` comes from measurements by **M. Postma**, published at http://sax.mpostma.nl/ and reused here
+The bore of `alto_v22` comes from measurements by **M. Postma**, published at http://sax.mpostma.nl/ and reused here
 with credit, as his site allows. See `synth/cone/measured/README.md` for exactly what is his and what is ours. The
 model is not a copy of any maker's instrument and is not named after one.
 

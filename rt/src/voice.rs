@@ -33,12 +33,14 @@ pub struct Voice {
     pub rate: f64,
     /// The horn's own pitch against the alto, in semitones (Model::pitch): only the rest of `size` is made by scaling.
     pitch: i32,
+    /// The horn's top note (Model::top).
+    top: u8,
 }
 
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch }
+                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch, top: model.top() }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -57,7 +59,7 @@ impl Voice {
         if let Some(n) = note {
             if self.cur_note != Some(n) || self.size != self.last_size {
                 self.last_size = self.size;
-                let pl = place((n as i32 - self.size).clamp(0, 127) as u8);
+                let pl = place((n as i32 - self.size).clamp(0, 127) as u8, self.top);
                 self.eng.set_fingering(holes(pl.on_horn), if vent(pl.on_horn) { Some(pl.on_horn) } else { None }, self.cur_note.is_none());
                 self.oct = pl.oct as f64;
                 self.vented = vent(pl.on_horn);
@@ -95,6 +97,19 @@ impl Voice {
         let y = if k >= 2 { sum / k as f64 } else { self.prev + (self.cur - self.prev) * self.phase };
         self.lp += 0.6 * (y - self.lp);
         self.lp2 += self.out_lp * (self.lp - self.lp2);
-        self.chain.process_stereo(self.lp2 * OUT_SCALE * self.out_gain, breath)
+        // A horn that blows up numerically is reset by the engine, but its last huge samples must not stay in the
+        // filters, echo and reverb: there they would silence the instrument for good.
+        if !(self.lp2.abs() < 1e6) {
+            self.lp = 0.0;
+            self.lp2 = 0.0;
+            self.prev = 0.0;
+            self.cur = 0.0;
+        }
+        let (l, r) = self.chain.process_stereo(self.lp2 * OUT_SCALE * self.out_gain, breath);
+        if !(l.abs() < 1e3 && r.abs() < 1e3) {
+            self.chain = self.chain.cleared();
+            return (0.0, 0.0);
+        }
+        (l, r)
     }
 }

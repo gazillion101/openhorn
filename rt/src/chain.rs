@@ -202,6 +202,11 @@ pub struct Chain {
 }
 
 impl Chain {
+    /// A fresh chain with the same settings: every filter, echo and reverb state cleared.
+    pub fn cleared(&self) -> Chain {
+        Chain::new(self.p.clone())
+    }
+
     pub fn new(p: ChainParams) -> Chain {
         let mut c = Chain {
             p: ChainParams::default(),

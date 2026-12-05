@@ -74,7 +74,9 @@
   <p>There are no samples and no oscillators here. The page simulates the air inside an alto saxophone: 258 slices of
   bore from the neck to the bell, fifteen tone holes that open as you play, a mouthpiece and a reed that beats against
   it. Every sound, including the way notes start, slur and break, comes out of that simulation, 96,000 steps a second.</p>
-  <p>Soprano, alto and tenor each have the bore of a real instrument, measured by M. Postma; the alto is the most worked on. For the alto: With the real bell, the bend of the bow and breath-warm
+  <p>Soprano, alto and tenor each have the bore of a real instrument, measured by M. Postma, and a mouthpiece with the
+  inner shape of a real one. The tone holes are voiced the way a maker does it: every note is played and its hole moved
+  until both registers are in tune, with no tuning table behind it. For the alto: With the real bell, the bend of the bow and breath-warm
   air, the model's tone holes land within about a centimetre of the real instrument's.</p>
   <p>With a wind controller, breath (MIDI controller 2) blows the horn and the lip sensor (pitch bend) squeezes the reed.
   A MIDI keyboard plays too, at the breath set by the slider.</p>
@@ -93,10 +95,10 @@
 
   <h2>Known faults</h2>
   <ul>
-    <li>The lowest notes speak later than the rest and can jump an octave on a hard attack, much as on a real alto.</li>
-    <li>Soft playing is brighter than it should be.</li>
-    <li>Notes above the second register are played on a scaled-down copy of the horn.</li>
-    <li>Soprano and tenor are first versions: the reed is the alto's, scaled; a few of their notes are less steady than the alto's, and the two or three highest are tuned by resizing the horn.</li>
+    <li>The second register runs to written C♯6 and the alto has all five palm keys; soprano has two and tenor three so far. Notes above a horn's own range are played on a scaled-down copy of it.</li>
+    <li>Low D and its neighbours can jump an octave on a hard attack, as on a real horn played with one fixed embouchure.</li>
+    <li>The bottom of the tone is thinner than a real alto's.</li>
+    <li>Soprano and tenor use the alto's reed scaled to their size; the tenor's top notes go flat at full breath.</li>
     <li>Phones may not keep up; the status line shows how much of real time the computation takes.</li>
   </ul>
 

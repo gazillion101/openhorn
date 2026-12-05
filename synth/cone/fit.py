@@ -32,6 +32,9 @@ if os.environ.get("OPENHORN_BORE"):   # the horn joins the fit: end radius, tape
     # Every candidate horn gets its tone holes placed and sized by alto.tune (quick mode) before it is blown.
     P = P + [("r0", 5.8e-3, 7.5e-3, False), ("tan", 0.020, 0.034, False), ("t_hole", 4e-3, 16e-3, False), ("bmax", 0.55, 0.8, False)]
 NOTES = list(range(49, 74)) if os.environ.get("OPENHORN_VENTS") else list(range(49, 65)) if os.environ.get("OPENHORN_ALL_NOTES") else [49, 52, 55, 57, 60, 62, 64]   # all 16: no note is left free to jump the octave
+if os.environ.get("OPENHORN_NOTES"): NOTES = [int(x) for x in os.environ["OPENHORN_NOTES"].split(",")]   # any notes of the horn, both registers (needs OPENHORN_VENTS)
+if os.environ.get("OPENHORN_QRMAX"):   # lip damping up to this (a mouthpiece modelled as a duct needs a damped reed; the old limit was 1.5)
+    P = [(n, lo, float(os.environ["OPENHORN_QRMAX"]), lg) if n.startswith("qr_") else (n, lo, hi, lg) for n, lo, hi, lg in P]
 DYNS = ("pp", "mf", "ff")
 NH = 12
 DYN_STEP = (8.0, 6.0)        # wanted level steps in dB: pp -> mf, mf -> ff (ours; the Iowa files are normalised)
@@ -51,7 +54,9 @@ def _init():
     global _M, _T
     g = json.load(open(os.environ.get("OPENHORN_GEOM", HERE / "alto_geom.json"))); _M = A.Alto((g["N"], [tuple(x) for x in g["order"]]), g.get("apex", 0), g.get("hole_nl", 0.0), float(os.environ.get("OPENHORN_LAY", 0)), g.get("bore", A.BORE))
     _T = json.load(open(HERE / "targets.json"))
-    if os.environ.get("OPENHORN_VENTS"): _M.vents = {v["note"]: (v["node"], v["radius"]) for v in json.load(open(os.environ["OPENHORN_VENTS"]))["vents"]}
+    if os.environ.get("OPENHORN_VENTS"):   # each vent names the first note it serves (spec/WxControl.agda ventOf): a note opens the one with the highest first note not above it
+        vs = sorted(json.load(open(os.environ["OPENHORN_VENTS"]))["vents"], key=lambda v: v["note"])
+        _M.vents = {n: [(v["node"], v["radius"]) for v in vs if v["note"] <= n][-1] for n in range(65, 62 + len(g["order"])) if vs and vs[0]["note"] <= n}
     global _T2
     _T2 = json.load(open(HERE / "targets2.json")) if os.environ.get("OPENHORN_WIDE") else None
 

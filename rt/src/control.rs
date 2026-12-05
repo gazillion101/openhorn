@@ -1,11 +1,18 @@
 //! Control rules. The rules are spec/WxControl.agda and spec/HornFile.agda; tests/spec.rs checks this file against the oracle.
 
 /// Operations of the spec this module implements (vocabulary handshake).
-pub const OPS: [&str; 10] = ["wx.place", "wx.holes", "wx.vent", "wx.midi", "wx.fingered", "wx.horn", "wx.air", "wx.end", "wx.listen", "wx.pitch"];
+pub const OPS: [&str; 12] = ["wx.place", "wx.holes", "wx.vent", "wx.ventof", "wx.midi", "wx.fingered", "wx.horn", "wx.air", "wx.end", "wx.listen", "wx.pitch", "wx.reed"];
 
 pub const LOW_NOTE: u8 = 49;
 pub const FIRST_TOP: u8 = 64;
-pub const HIGH_NOTE: u8 = 73;
+/// Tone holes of the first register, and how many palm-key holes a horn may have above them.
+pub const TONE_HOLES: usize = 15;
+pub const PALM_HOLES: usize = 5;
+
+/// The top note of a horn with this many tone holes (spec/WxControl.agda `topNote`): 76 without palm keys, 81 with five.
+pub fn top_note(tone_holes: usize) -> u8 {
+    (61 + tone_holes) as u8
+}
 pub const MAX_DOWN: i32 = 2;
 pub const MAX_UP: i32 = 3;
 
@@ -17,10 +24,11 @@ pub struct Place {
     pub oct: i32,
 }
 
-pub fn place(note: u8) -> Place {
+/// `top`: the horn's top note (`top_note`).
+pub fn place(note: u8, top: u8) -> Place {
     let mut n = note as i32;
     let mut oct = 0;
-    while n > HIGH_NOTE as i32 && oct < MAX_DOWN {
+    while n > top as i32 && oct < MAX_DOWN {
         n -= 12;
         oct += 1;
     }
@@ -29,7 +37,7 @@ pub fn place(note: u8) -> Place {
         oct -= 1;
     }
     // past the size limit: keep folding so the fingering is valid (the pitch is then octaves off)
-    while n > HIGH_NOTE as i32 {
+    while n > top as i32 {
         n -= 12;
     }
     while n < LOW_NOTE as i32 {
@@ -43,9 +51,24 @@ pub fn holes(on_horn: u8) -> usize {
     if on_horn > FIRST_TOP { (on_horn - 61) as usize } else { on_horn.saturating_sub(LOW_NOTE) as usize }
 }
 
-/// Whether the octave vent is open for a note on the horn.
+/// Whether a register vent is open for a note on the horn.
 pub fn vent(on_horn: u8) -> bool {
     on_horn > FIRST_TOP
+}
+
+/// Which vent a note on the horn opens (spec/WxControl.agda `ventOf`): each vent names the first note it serves; the
+/// one with the highest first note not above the note, the first in the file if two name the same.
+pub fn vent_of(first_notes: &[u8], on_horn: u8) -> Option<usize> {
+    if !vent(on_horn) {
+        return None;
+    }
+    let mut best: Option<(usize, u8)> = None;
+    for (i, v) in first_notes.iter().enumerate() {
+        if *v <= on_horn && best.map_or(true, |(_, w)| w < *v) {
+            best = Some((i, *v));
+        }
+    }
+    best.map(|b| b.0)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,7 +107,7 @@ pub fn horn_valid(cells: usize, node_radii: usize, cell_radii: usize, holes: &[u
     let profile_ok = (node_radii == 0 && cell_radii == 0) || (node_radii == cells + 1 && cell_radii == cells);
     cells > 1
         && profile_ok
-        && holes.len() == (FIRST_TOP - LOW_NOTE) as usize
+        && (TONE_HOLES..=TONE_HOLES + PALM_HOLES).contains(&holes.len())
         && holes.iter().all(in_bore)
         && holes.windows(2).all(|w| w[1] < w[0])
         && vents.iter().all(in_bore)
@@ -111,6 +134,14 @@ pub fn end_valid(thousandths: i64) -> bool {
 }
 
 /// Listening direction of a horn file that gives none, in degrees from the bore's axis (spec/HornFile.agda `defaultListen`).
+/// Cells from the tip that the reed spans, when a horn file gives none (spec/HornFile.agda `defaultReedSpan`): a point reed.
+pub const DEFAULT_REED_SPAN: usize = 1;
+
+/// Is this reed span accepted on a bore of `cells` cells (spec/HornFile.agda `reedSpanOk`)?
+pub fn reed_span_valid(cells: usize, span: usize) -> bool {
+    0 < span && span < cells
+}
+
 pub const DEFAULT_PITCH: i64 = 0;
 pub const MAX_PITCH: i64 = 24;
 

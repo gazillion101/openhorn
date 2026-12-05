@@ -49,9 +49,5 @@
  "dyn_db": 4.8,
  "name": "Soprano 1",
  "transpose": 10,
- "size": 7,
- "params": {
-  "g_pp": 0.57,
-  "H_pp": 0.0009
- }
+ "size": 7
 }

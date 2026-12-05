@@ -29,7 +29,7 @@ import HornFile
 
 data Op : Set where
   checksumOp requestOp paramOp bulkOp dumpOp s7decOp s7encOp clampOp : Op
-  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp wxListenOp wxPitchOp : Op
+  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp wxListenOp wxPitchOp wxVentOfOp wxReedOp : Op
 
 opText : Op → String
 opText checksumOp = "checksum"
@@ -50,6 +50,8 @@ opText wxAirOp      = "wx.air"
 opText wxEndOp      = "wx.end"
 opText wxListenOp   = "wx.listen"
 opText wxPitchOp    = "wx.pitch"
+opText wxVentOfOp   = "wx.ventof"
+opText wxReedOp     = "wx.reed"
 
 opP : String → Maybe Op
 opP "checksum" = just checksumOp
@@ -70,11 +72,13 @@ opP "wx.air"      = just wxAirOp
 opP "wx.end"      = just wxEndOp
 opP "wx.listen"   = just wxListenOp
 opP "wx.pitch"    = just wxPitchOp
+opP "wx.ventof"   = just wxVentOfOp
+opP "wx.reed"     = just wxReedOp
 opP _          = nothing
 
 allOps : List Op
 allOps = checksumOp ∷ requestOp ∷ paramOp ∷ bulkOp ∷ dumpOp ∷ s7decOp ∷ s7encOp ∷ clampOp
-       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ wxListenOp ∷ wxPitchOp ∷ []
+       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ wxListenOp ∷ wxPitchOp ∷ wxVentOfOp ∷ wxReedOp ∷ []
 
 allOps-complete : ∀ o → o ∈ allOps
 allOps-complete checksumOp = here refl
@@ -95,6 +99,8 @@ allOps-complete wxAirOp      = there (there (there (there (there (there (there (
 allOps-complete wxEndOp      = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))
 allOps-complete wxListenOp   = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))))
 allOps-complete wxPitchOp    = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))
+allOps-complete wxVentOfOp   = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))))))
+allOps-complete wxReedOp     = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))))
 
 opP-opText : ∀ o → opP (opText o) ≡ just o
 opP-opText checksumOp = refl
@@ -115,6 +121,8 @@ opP-opText wxAirOp      = refl
 opP-opText wxEndOp      = refl
 opP-opText wxListenOp   = refl
 opP-opText wxPitchOp    = refl
+opP-opText wxVentOfOp   = refl
+opP-opText wxReedOp     = refl
 
 ------------------------------------------------------------------------
 -- Reading numbers
@@ -209,10 +217,10 @@ run clampOp (a ∷ b ∷ c ∷ []) with intP a | intP b | intP c
 ... | just lo | just hi | just v = vInt (clamp lo hi v)
 ... | _ | _ | _ = bad
 run clampOp _ = bad
-run wxPlaceOp (w ∷ []) with natP w
-... | just n = "{\"note\":" ++ showNat (Place.onHorn (place n)) ++ ",\"oct\":" ++ showInt (Place.oct (place n)) ++ "}"
-... | nothing = bad
-run wxPlaceOp _ = bad
+-- wx.place NOTE HOLES : where a MIDI note is played on a horn with HOLES tone holes
+run wxPlaceOp ws with natsP ws
+... | just (n ∷ h ∷ []) = "{\"note\":" ++ showNat (Place.onHorn (place (topNote h) n)) ++ ",\"oct\":" ++ showInt (Place.oct (place (topNote h) n)) ++ "}"
+... | _ = bad
 run wxVentOp (w ∷ []) with natP w
 ... | just n = if vent n then "{\"v\":true}" else "{\"v\":false}"
 ... | nothing = bad
@@ -221,6 +229,12 @@ run wxHolesOp (w ∷ []) with natP w
 ... | just n = vNat (holes n)
 ... | nothing = bad
 run wxHolesOp _ = bad
+-- wx.ventof NOTE v1 v2 … : which vent (its place in the file) a note on the horn opens, given each vent's first note
+run wxVentOfOp ws with natsP ws
+... | just (n ∷ vs) with ventOf vs n
+...   | just i  = vNat i
+...   | nothing = "{\"v\":null}"
+run wxVentOfOp ws | _ = bad
 run wxMidiOp ws with natsP ws
 ... | just (s ∷ a ∷ b ∷ []) = eventOut (decode s a b)
 ... | _ = bad
@@ -268,6 +282,12 @@ run wxPitchOp (w ∷ []) with natP w
 ... | just d = if HornFile.pitchOk d then "{\"v\":true}" else "{\"v\":false}"
 ... | nothing = bad
 run wxPitchOp _ = bad
+-- wx.reed              → the reed span (cells from the tip) of a horn file that gives none
+-- wx.reed CELLS SPAN   → is this reed span accepted on a bore of CELLS cells?
+run wxReedOp [] = vNat HornFile.defaultReedSpan
+run wxReedOp ws with natsP ws
+... | just (c ∷ sp ∷ []) = if HornFile.reedSpanOk c sp then "{\"v\":true}" else "{\"v\":false}"
+... | _ = bad
 
 evaluate : String → String
 evaluate line with words line

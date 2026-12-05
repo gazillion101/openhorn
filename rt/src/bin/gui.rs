@@ -225,7 +225,7 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
         Bore::Profile { rp, vmp, t_hole, .. } => (rp.clone(), *vmp, *t_hole),
     };
     let len = n as f64 * DX;
-    let on = if note == 255 { None } else { Some(place(note as u8)) };
+    let on = if note == 255 { None } else { Some(place(note as u8, m.top())) };
     let (n_open, vented, on_horn) = match on { Some(p) => (holes(p.on_horn) as usize, vent(p.on_horn), Some(p.on_horn)), None => (0, false, None) };
     let brass = ACCENT;
     let dim = egui::Color32::from_gray(110);
@@ -266,7 +266,8 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     let mut places: Vec<usize> = m.vents.iter().map(|v| v.node).collect();
     places.sort();
     places.dedup();
-    let open_at = if vented { m.vents.iter().find(|v| on_horn == Some(v.note)).map(|v| v.node) } else { None };
+    let names: Vec<u8> = m.vents.iter().map(|v| v.note).collect();
+    let open_at = on_horn.and_then(|k| openhorn_rt::control::vent_of(&names, k)).map(|i| m.vents[i].node);
     for pass in [false, true] {
         for node in places.iter().filter(|nd| (open_at == Some(**nd)) == pass) {
             let c = egui::pos2((x0 + *node as f64 * DX * sc) as f32, (cy - rp[(*node).min(n)] * sc * wide) as f32 - 6.0);
@@ -348,7 +349,7 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 let names = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
                 let txt = if note == 255 { "note --".to_string() } else {
-                    let pl = place((note as i32 - self.size).clamp(0, 127) as u8);
+                    let pl = place((note as i32 - self.size).clamp(0, 127) as u8, self.model.top());
                     format!("sounding {} ({}{})  fingered on horn as {}  octave shift {:+}", note, names[note as usize % 12], note as i32 / 12 - 1, pl.on_horn, pl.oct)
                 };
                 ui.monospace(txt);
@@ -759,14 +760,14 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v18.json".into());
+    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v22.json".into());
     let chain_path = arg(&args, "--chain").unwrap_or_else(|| "chain.json".into());
     let buffer: u32 = arg(&args, "--buffer").map(|v| v.parse().unwrap()).unwrap_or(256);
     let want = arg(&args, "--midi").unwrap_or_else(|| "USB MIDI".into());
     let any_midi = arg(&args, "--midi").is_none();
     let given = args.iter().any(|a| a.ends_with(".json") && !a.contains("chain"));
     let (model, model_path) = if given || std::path::Path::new(&model_path).exists() { (Model::load(&model_path)?, model_path) }
-        else { (Model::parse(include_str!("../../alto_v18.json"), "built-in horn")?, "built-in horn".to_string()) };
+        else { (Model::parse(include_str!("../../alto_v22.json"), "built-in horn")?, "built-in horn".to_string()) };
     let chain0 = if std::path::Path::new(&chain_path).exists() { chain::load(&chain_path)? } else { serde_json::from_str(include_str!("../../chain.json"))? };
     let (volume, bend_range) = (3.0f64, 2.0f64);
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
@@ -786,7 +787,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let mut horns = vec![model.clone()];
     if !given {
-        for t in [include_str!("../../soprano_v3.json"), include_str!("../../tenor_v2.json")] { horns.push(Model::parse(t, "built-in horn")?) }
+        for t in [include_str!("../../soprano_v4.json"), include_str!("../../tenor_v3.json")] { horns.push(Model::parse(t, "built-in horn")?) }
     }
     let sh = Arc::new(Shared {
         breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),

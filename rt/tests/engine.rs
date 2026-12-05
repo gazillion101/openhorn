@@ -1,5 +1,5 @@
 //! Unit tests of the engine, the player and the model files (no oracle needed).
-use openhorn_rt::control::{holes, horn_valid, place, vent};
+use openhorn_rt::control::{holes, horn_valid, place, top_note, vent, vent_of, Place};
 use openhorn_rt::engine::*;
 
 fn model(name: &str) -> Model {
@@ -39,7 +39,7 @@ fn every_shipped_model_loads_and_is_valid() {
         if name.starts_with("alto_") && name.ends_with(".json") {
             let m = model(&name);
             assert!(m.valid(), "{name}");
-            assert_eq!(m.holes.len(), 15, "{name}");
+            assert!((15..=20).contains(&m.holes.len()), "{name}");
             n += 1;
         }
     }
@@ -152,9 +152,18 @@ fn breath_maps_to_the_three_fitted_embouchures() {
 #[test]
 fn notes_outside_the_horn_are_placed_on_it() {
     for n in 0u8..128 {
-        let p = place(n);
-        assert!((49..=73).contains(&p.on_horn), "note {n}");
-        assert!((holes(p.on_horn) as usize) <= 15);
+        // without palm keys the horn tops at 76 (the second register as far as the first one's fingerings go);
+        // with five palm-key holes at 81
+        for (n_holes, top) in [(15usize, 76u8), (20, 81)] {
+            let p = place(n, top_note(n_holes));
+            assert!((49..=top).contains(&p.on_horn), "note {n}");
+            assert!((holes(p.on_horn) as usize) <= n_holes);
+        }
+        assert_eq!(place(76, 76), Place { on_horn: 76, oct: 0 });
+        assert_eq!(place(77, 76), Place { on_horn: 65, oct: 1 });
+        assert_eq!(vent_of(&[65, 71], 70), Some(0));
+        assert_eq!(vent_of(&[65, 71], 76), Some(1));
+        assert_eq!(vent_of(&[65, 71], 64), None);
     }
 }
 
@@ -275,7 +284,7 @@ fn soprano_and_tenor_horns_sound_their_own_pitch_with_the_altos_fingerings() {
 fn two_register_vents_serve_the_whole_second_register() {
     // A real saxophone has a body vent and a neck vent, each a small hole serving several notes. The horn files still
     // name a vent for every vented note; in the current horns those are two holes.
-    for (file, semis) in [("alto_v18.json", 0), ("soprano_v3.json", 7), ("tenor_v2.json", -5)] {
+    for (file, semis) in [("alto_v22.json", 0), ("soprano_v4.json", 7), ("tenor_v3.json", -5), ("alto_v18.json", 0), ("soprano_v3.json", 7), ("tenor_v2.json", -5)] {
         let m = model(file);
         let mut places: Vec<(usize, u64)> = m.vents.iter().map(|v| (v.node, (v.radius * 1e9) as u64)).collect();
         places.sort();
@@ -288,4 +297,20 @@ fn two_register_vents_serve_the_whole_second_register() {
             assert!((1200.0 * (got / want).log2()).abs() < 90.0, "{file} note {note}: {got} Hz, wanted {want} (the octave below is {})", want / 2.0);
         }
     }
+}
+
+#[test]
+fn a_blow_up_does_not_silence_the_instrument_for_good() {
+    use openhorn_rt::chain::ChainParams;
+    use openhorn_rt::voice::Voice;
+    let m = model("alto_v18.json");
+    let mut v = Voice::new(&m, 3.0, 2.0, ChainParams::default());
+    v.set_note(Some(60));
+    for _ in 0..4800 { v.sample_stereo(0.7, 0.0); }
+    // poison the effects as a horn does just before it is reset: an enormous sample
+    let (l, _) = v.chain.process_stereo(1e300, 0.7);
+    assert!(!(l.abs() < 1e3));
+    let mut peak: f64 = 0.0;
+    for i in 0..48000 { let (l, r) = v.sample_stereo(0.7, 0.0); assert!(l.is_finite() && r.is_finite()); if i > 24000 { peak = peak.max(l.abs()) } }
+    assert!(peak > 1e-3 && peak < 10.0, "{peak}");
 }
