@@ -66,10 +66,12 @@ def simulate(p, midi, dyn, dur=0.6):
     vg, vh, vq = (p.get("vent_g", 1.0), p.get("vent_h", 1.0), p.get("vent_qr", 1.0)) if midi > 64 else (1.0, 1.0, 1.0)   # as rt Player::drive_for
     Hn = p["H_" + dyn] * vh
     pM = p["K"] * Hn if "K" in p else p["pM"]     # K: reed stiffness (Pa per metre of opening), closing pressure = K * H
+    lp = min(max(p.get("lip_pos", 1.0), 0.4), 1.6)
+    if lp != 1.0: pM = pM / (lp * lp)             # where the lip presses: the reed's stiffness goes as 1 / free length^2 (rt Params::lip_pos)
     env = np.clip(t / 0.02, 0, 1) * p["g_" + dyn] * vg * pM
     _M.rnoise = p.get("reed_noise", float(os.environ.get("OPENHORN_RNOISE", 0.0)))   # OPENHORN_RNOISE: fit with the breath noise the player will have
     _M.layc = p.get("lay_c", 0.0)
-    out, _ = _M.note(midi, env, H=Hn, fr=p["fr"], qr=p["qr_" + dyn] * vq, pM=pM, a_lo=p["a_lo"], a_hi=0.0, wid=p["wid"], a_phys=p["a_phys"])
+    out, _ = _M.note(midi, env, H=Hn, fr=p["fr"], qr=p["qr_" + dyn] * vq, pM=pM, a_lo=p["a_lo"], a_hi=0.0, wid=p["wid"], a_phys=p["a_phys"], lip_pos=lp)
     return out
 
 

@@ -27,7 +27,8 @@ fn main() {
     let t0 = std::time::Instant::now();
     for k in 0..n {
         let env = (k as f64 / FS / 0.02).clamp(0.0, 1.0);          // same 20 ms ramp as synth/cone/fit.py simulate()
-        let s = e.step(Drive { pm: env * g * p.pM, h, qr });
+        let lp = p.lip_pos.clamp(0.4, 1.6);                         // the closing pressure follows the reed's stiffness, 1 / free length^2
+        let s = e.step(Drive { pm: env * g * p.pM / (lp * lp), h, qr, lip_pos: lp });
         out.extend_from_slice(&s.to_le_bytes());
     }
     let el = t0.elapsed().as_secs_f64();

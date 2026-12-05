@@ -1,5 +1,5 @@
 {
- "note": "Alto: measured bore (M. Postma's graphs and hole tables), mouthpiece as a duct (an open design's dimensions), calibrated on the octave alignment and voiced by playing (synth/cone/measured); a body vent and a neck vent; five palm-key holes. Reed fitted to the University of Iowa samples with one embouchure for both registers (fit_result_v21.json). No tuning table.",
+ "note": "Alto: measured bore (M. Postma's graphs and hole tables), mouthpiece as a duct (an open design's dimensions), calibrated on the octave alignment and voiced by playing (synth/cone/measured); a body vent and a neck vent; five palm-key holes. Reed fitted to the University of Iowa samples with one embouchure for both registers (fit_result_v21.json). No tuning table. Lip on the reed at 0.8 of the fitted free length.",
  "n_cells": 273,
  "apex": 0,
  "holes": [
@@ -125,7 +125,9 @@
   "g_thr": 0.36,
   "b_thr": 0.16,
   "b_pp": 0.36,
-  "b_mf": 0.65
+  "b_mf": 0.65,
+  "lip_pos": 0.8,
+  "lip_palm": 1.0
  },
  "out_lp_hz": 1500.4956336223554,
  "hole_nl": 0.5,

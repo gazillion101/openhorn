@@ -284,7 +284,7 @@ fn soprano_and_tenor_horns_sound_their_own_pitch_with_the_altos_fingerings() {
 fn two_register_vents_serve_the_whole_second_register() {
     // A real saxophone has a body vent and a neck vent, each a small hole serving several notes. The horn files still
     // name a vent for every vented note; in the current horns those are two holes.
-    for (file, semis) in [("alto_v22.json", 0), ("soprano_v4.json", 7), ("tenor_v3.json", -5), ("baritone_v1.json", -12), ("alto_v18.json", 0), ("soprano_v3.json", 7), ("tenor_v2.json", -5)] {
+    for (file, semis) in [("alto_v23.json", 0), ("soprano_v5.json", 7), ("tenor_v4.json", -5), ("baritone_v2.json", -12), ("alto_v22.json", 0), ("baritone_v1.json", -12), ("alto_v18.json", 0), ("soprano_v3.json", 7), ("tenor_v2.json", -5)] {
         let m = model(file);
         let mut places: Vec<(usize, u64)> = m.vents.iter().map(|v| (v.node, (v.radius * 1e9) as u64)).collect();
         places.sort();
@@ -313,4 +313,19 @@ fn a_blow_up_does_not_silence_the_instrument_for_good() {
     let mut peak: f64 = 0.0;
     for i in 0..48000 { let (l, r) = v.sample_stereo(0.7, 0.0); assert!(l.is_finite() && r.is_finite()); if i > 24000 { peak = peak.max(l.abs()) } }
     assert!(peak > 1e-3 && peak < 10.0, "{peak}");
+}
+
+#[test]
+fn where_the_lip_presses_changes_the_reed_and_leaves_the_fitted_place_untouched() {
+    let m = model("alto_v22.json");
+    assert_eq!(m.params.lip_pos, 1.0);
+    let at = |lp: f64| { let mut x = m.clone(); x.params.lip_pos = lp; blow(&x, 57, 0.7, 0.5) };
+    // at the fitted place nothing changes, bit for bit; elsewhere the reed is another reed
+    assert_eq!(at(1.0), blow(&m, 57, 0.7, 0.5));
+    let (near, far) = (at(0.8), at(1.25));
+    assert!(near != at(1.0) && far != at(1.0));
+    assert!(near.iter().chain(far.iter()).all(|v| v.is_finite()));
+    // closer to the tip the reed is stiffer: the same breath (a fraction of the closing pressure) blows harder
+    let (dn, df) = (Player::drive_for(&{ let mut p = m.params.clone(); p.lip_pos = 0.8; p }, 0.7, 0.0, false), Player::drive_for(&{ let mut p = m.params.clone(); p.lip_pos = 1.25; p }, 0.7, 0.0, false));
+    assert!(dn.pm > df.pm);
 }

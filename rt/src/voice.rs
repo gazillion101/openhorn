@@ -63,6 +63,7 @@ impl Voice {
                 self.eng.set_fingering(holes(pl.on_horn), if vent(pl.on_horn) { Some(pl.on_horn) } else { None }, self.cur_note.is_none());
                 self.oct = pl.oct as f64;
                 self.vented = vent(pl.on_horn);
+                self.player.set_palm(pl.on_horn > 76);          // above the second register: the palm keys
                 self.player.retrigger();
                 self.low = (pl.on_horn as f64) < self.player.low_below();
                 self.tune_oct = -self.tune.get((pl.on_horn as usize).saturating_sub(49)).copied().unwrap_or(0.0) / 1200.0;

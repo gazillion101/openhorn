@@ -86,6 +86,8 @@ fn help(label: &str) -> &'static str {
         "transpose (key to sounding note)" => "Semitones from the MIDI note a key sends to the note that sounds. A wind controller sends each fingering an octave below where a saxophone writes it, so an alto is +3 (written to sounding would be -9).",
         "horn size (semitones; 0 = alto)" => "Scales the whole horn. Negative makes a larger, lower instrument.",
         "listening direction (0 = bell end)" => "Where the listener stands. The open holes and the bell are heard after their own travel times, so the tone changes with direction. 0 is from beyond the bell, 90 is square to the tube (dull), 180 is from behind the mouthpiece.",
+        "lip position on the reed" => "Where the lip presses: the reed's free length, 1 = as fitted. Closer to the tip (smaller) makes the reed stiffer and quicker: firmer, the high notes hold. Further back (larger) frees more reed: looser and fuller, but the top notes fall.",
+        "lip position on the palm keys x" => "How far the lip moves in for the palm-key notes, as a factor on the lip position. Players move in a little for the top.",
         "blowing pressure" => "Mouth pressure as a fraction of the pressure that shuts the reed. Higher is louder and brighter; too high chokes the note.",
         "reed opening (mm)" => "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.",
         "lip damping" => "How strongly the lip damps the reed. More damping gives a darker, steadier tone; less lets the reed ring and squeal.",
@@ -250,11 +252,14 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     // mouthpiece: a chamber whose drawn area stands for its volume, and the reed underneath
     let r0 = rp[0] * wide;
     let (mx0, mx1) = (x0 - mp_len * sc, x0);
-    let beak = vec![egui::pos2(mx0 as f32, (cy + r0 * sc * 0.7) as f32), egui::pos2(mx1 as f32, (cy - r0 * sc) as f32), egui::pos2(mx1 as f32, (cy + r0 * sc) as f32)];
-    p.add(egui::Shape::convex_polygon(beak, egui::Color32::from_gray(46), egui::Stroke::new(1.2, dim)));
     let d = Player::drive_for(par, breath, lip, vented);
-    let gap = (d.h * 1000.0 * 6.0) as f32;                          // reed opening, exaggerated 6 px per mm
-    p.line_segment([egui::pos2(mx0 as f32 - 2.0, (cy + r0 * sc * 0.7) as f32 + 2.0 + gap), egui::pos2(mx1 as f32 - 6.0, (cy + r0 * sc) as f32 + 2.0)], egui::Stroke::new(2.5, egui::Color32::from_rgb(222, 196, 140)));
+    let duct = m.reed_span > 1;                                    // the mouthpiece's interior is part of the bore: it is drawn with the tube
+    if !duct {
+        let beak = vec![egui::pos2(mx0 as f32, (cy + r0 * sc * 0.7) as f32), egui::pos2(mx1 as f32, (cy - r0 * sc) as f32), egui::pos2(mx1 as f32, (cy + r0 * sc) as f32)];
+        p.add(egui::Shape::convex_polygon(beak, egui::Color32::from_gray(46), egui::Stroke::new(1.2, dim)));
+        let gap = (d.h * 1000.0 * 6.0) as f32;                      // reed opening, exaggerated 6 px per mm
+        p.line_segment([egui::pos2(mx0 as f32 - 2.0, (cy + r0 * sc * 0.7) as f32 + 2.0 + gap), egui::pos2(mx1 as f32 - 6.0, (cy + r0 * sc) as f32 + 2.0)], egui::Stroke::new(2.5, egui::Color32::from_rgb(222, 196, 140)));
+    }
     // tone holes (bell upward in the file) and vents, on the top wall
     for (j, h) in m.holes.iter().enumerate() {
         let c = egui::pos2((x0 + h.node as f64 * DX * sc) as f32, (cy - rp[h.node.min(n)] * sc * wide) as f32);
@@ -274,10 +279,48 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
             p.circle_filled(c, if pass { 3.5 } else { 1.8 }, if pass { egui::Color32::from_rgb(120, 200, 255) } else { egui::Color32::from_gray(90) });
         }
     }
-    p.text(rect.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, "mouthpiece and reed", egui::FontId::proportional(11.0), dim);
+    p.text(rect.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, if duct { "mouthpiece" } else { "mouthpiece and reed" }, egui::FontId::proportional(11.0), dim);
     p.text(rect.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, "bell", egui::FontId::proportional(11.0), dim);
-    p.text(egui::pos2(rect.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, format!("{:.0} cm from the neck to the end, bell {:.0} mm across", len * 100.0, rp[n] * 2000.0), egui::FontId::proportional(11.0), dim);
+    p.text(egui::pos2(rect.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, format!("{:.0} cm from the {} to the end, bell {:.0} mm across", len * 100.0, if duct { "tip of the mouthpiece" } else { "neck" }, rp[n] * 2000.0), egui::FontId::proportional(11.0), dim);
     // ---- diameter along the tube, stretched, against a straight cone through its ends
+    // ---- the mouthpiece close up, true proportions: the reed's side flat below, the roof (baffle, then the chamber and the
+    // start of the neck) above; the reed stands open at the tip and the lip sits where it presses
+    if duct {
+        group(ui, "Mouthpiece, reed and lip");
+        let (rm, _) = ui.allocate_exact_size(egui::vec2(w, 150.0), egui::Sense::hover());
+        let pm = ui.painter_at(rm);
+        pm.rect_filled(rm, 4.0, egui::Color32::from_gray(14));
+        let shown = 0.095f64.min(len);                              // metres from the tip
+        let s = (rm.width() - 40.0) as f64 / shown;
+        let (xl, yb) = (rm.left() as f64 + 20.0, rm.bottom() as f64 - 52.0);
+        let nc = ((shown / DX) as usize).min(n);
+        let roof: Vec<egui::Pos2> = (0..=nc).map(|i| egui::pos2((xl + i as f64 * DX * s) as f32, (yb - 2.0 * rp[i] * s) as f32)).collect();
+        let mut body = roof.clone();
+        body.push(egui::pos2((xl + nc as f64 * DX * s) as f32, yb as f32));
+        body.push(egui::pos2(xl as f32, yb as f32));
+        pm.add(egui::Shape::Path(egui::epaint::PathShape { points: body, closed: true, fill: egui::Color32::from_rgb(92, 70, 28), stroke: egui::Stroke::NONE.into() }));
+        pm.add(egui::Shape::line(roof, egui::Stroke::new(1.6, brass)));
+        // the lip's place: the reed's free length against its fitted one (the model's reed span), moved in on the palm keys
+        let palm = on_horn.map_or(false, |k| k > 76);
+        let lp = (d.lip_pos * if palm { par.lip_palm } else { 1.0 }).clamp(0.4, 1.6);
+        let free = m.reed_span as f64 * DX * lp;
+        let xlip = xl + free * s;
+        let reed = egui::Color32::from_rgb(222, 196, 140);
+        let gap = d.h * s * 3.0;                                    // the opening at the tip, drawn three times too large
+        // free part: from the open tip up to the lip; then the reed lies on the table
+        pm.line_segment([egui::pos2(xl as f32, (yb + 3.0 + gap) as f32), egui::pos2(xlip as f32, yb as f32 + 3.0)], egui::Stroke::new(4.0, reed));
+        pm.line_segment([egui::pos2(xlip as f32, yb as f32 + 3.0), egui::pos2((xl + 0.075f64.min(shown) * s) as f32, yb as f32 + 3.0)], egui::Stroke::new(4.0, egui::Color32::from_rgb(170, 148, 104)));
+        // the fitted place, as a tick, and the lip
+        let xfit = xl + m.reed_span as f64 * DX * s;
+        pm.line_segment([egui::pos2(xfit as f32, yb as f32 + 8.0), egui::pos2(xfit as f32, yb as f32 + 14.0)], egui::Stroke::new(1.0, dim));
+        pm.add(egui::Shape::ellipse_filled(egui::pos2(xlip as f32, yb as f32 + 20.0), egui::vec2(15.0, 12.0), egui::Color32::from_rgb(196, 112, 112)));
+        pm.text(egui::pos2(xlip as f32, yb as f32 + 20.0), egui::Align2::CENTER_CENTER, "lip", egui::FontId::proportional(11.0), egui::Color32::from_gray(20));
+        pm.text(rm.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, "tip", egui::FontId::proportional(11.0), dim);
+        pm.text(rm.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, "neck", egui::FontId::proportional(11.0), dim);
+        pm.text(egui::pos2(rm.center().x, rm.bottom() - 5.0), egui::Align2::CENTER_BOTTOM,
+            format!("free reed {:.0} mm{}; opening at the tip {:.2} mm (drawn x3); tick: the fitted place", free * 1000.0, if palm && par.lip_palm != 1.0 { " (moved for the palm keys)" } else { "" }, d.h * 1000.0),
+            egui::FontId::proportional(11.0), dim);
+    }
     group(ui, "Bore diameter along the tube");
     let (rect2, _) = ui.allocate_exact_size(egui::vec2(w, 150.0), egui::Sense::hover());
     let p2 = ui.painter_at(rect2);
@@ -568,6 +611,8 @@ impl eframe::App for App {
                     for v in [&mut p.qr_pp, &mut p.qr_mf, &mut p.qr_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.02..=3.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
                 });
+                params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false);
+                params_changed |= slider(ui, "lip position on the palm keys x", &mut p.lip_palm, 0.5..=1.2, false);
                 group(ui, "Upper register (relative to the lower)");
                 params_changed |= slider(ui, "blowing pressure x", &mut p.vent_g, 0.5..=2.5, false);
                 params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
@@ -760,14 +805,14 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v22.json".into());
+    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v23.json".into());
     let chain_path = arg(&args, "--chain").unwrap_or_else(|| "chain.json".into());
     let buffer: u32 = arg(&args, "--buffer").map(|v| v.parse().unwrap()).unwrap_or(256);
     let want = arg(&args, "--midi").unwrap_or_else(|| "USB MIDI".into());
     let any_midi = arg(&args, "--midi").is_none();
     let given = args.iter().any(|a| a.ends_with(".json") && !a.contains("chain"));
     let (model, model_path) = if given || std::path::Path::new(&model_path).exists() { (Model::load(&model_path)?, model_path) }
-        else { (Model::parse(include_str!("../../alto_v22.json"), "built-in horn")?, "built-in horn".to_string()) };
+        else { (Model::parse(include_str!("../../alto_v23.json"), "built-in horn")?, "built-in horn".to_string()) };
     let chain0 = if std::path::Path::new(&chain_path).exists() { chain::load(&chain_path)? } else { serde_json::from_str(include_str!("../../chain.json"))? };
     let (volume, bend_range) = (3.0f64, 2.0f64);
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
@@ -787,7 +832,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let mut horns = vec![model.clone()];
     if !given {
-        for t in [include_str!("../../soprano_v4.json"), include_str!("../../tenor_v3.json"), include_str!("../../baritone_v1.json")] { horns.push(Model::parse(t, "built-in horn")?) }
+        for t in [include_str!("../../soprano_v5.json"), include_str!("../../tenor_v4.json"), include_str!("../../baritone_v2.json")] { horns.push(Model::parse(t, "built-in horn")?) }
     }
     let sh = Arc::new(Shared {
         breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32),

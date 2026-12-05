@@ -1,5 +1,5 @@
 {
- "note": "Tenor: measured bore (M. Postma's graphs and hole tables), mouthpiece as a duct (an open design's dimensions), calibrated and voiced by playing (synth/cone/measured/duct.py, voice2.py); a body vent and a neck vent; palm-key holes. Reed and player: alto_v22_wip.json Palm keys: 3 of five (the higher ones do not speak reliably yet; notes above are played on the scaled horn).",
+ "note": "Tenor: measured bore (M. Postma's graphs and hole tables), mouthpiece as a duct (an open design's dimensions), calibrated and voiced by playing (synth/cone/measured/duct.py, voice2.py); a body vent and a neck vent; palm-key holes. Reed and player: alto_v22_wip.json Lip on the reed at 1.0 of the fitted free length, x0.75 on the palm keys. Palm keys: all five.",
  "n_cells": 365,
  "apex": 0,
  "holes": [
@@ -74,6 +74,14 @@
   {
    "node": 94,
    "radius": 0.006731452384789295
+  },
+  {
+   "node": 88,
+   "radius": 0.006272044841652372
+  },
+  {
+   "node": 85,
+   "radius": 0.0068019395880479895
   }
  ],
  "vents": [
@@ -117,7 +125,9 @@
   "g_thr": 0.36,
   "b_thr": 0.16,
   "b_pp": 0.36,
-  "b_mf": 0.65
+  "b_mf": 0.65,
+  "lip_pos": 1.0,
+  "lip_palm": 0.75
  },
  "out_lp_hz": 1500.4956336223554,
  "hole_nl": 0.5,

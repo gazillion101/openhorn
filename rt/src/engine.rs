@@ -105,6 +105,15 @@ pub struct Params {
     /// Turbulence in the jet through the reed gap: the flow fluctuates by this fraction (rms). The source of breath noise.
     #[serde(default)]
     pub reed_noise: f64,
+    /// Where the lip presses on the reed: the free length from the tip to the lip, as a fraction of the reference
+    /// (the facing, where every other reed value was fitted). A reed tapers to its tip, so its stiffness goes as
+    /// 1 / length^2 and its resonance as 1 / length; the lip's damping acts on a shorter lever (1 / length); and the
+    /// reed feels the pressure and lets its air in over that shorter (or longer) span. 1 = the reference.
+    #[serde(default = "one")]
+    pub lip_pos: f64,
+    /// The lip's place on the palm-key notes, as a factor on `lip_pos`: a player moves in towards the tip for them.
+    #[serde(default = "one")]
+    pub lip_palm: f64,
     /// > 1 (with `lay` 0): a reed that stiffens past half closure and does shut, at `lay_c` times the linear closing
     /// pressure (contact force growing with the square of the travel past half closure).
     #[serde(default)]
@@ -269,6 +278,8 @@ pub struct Drive {
     pub pm: f64,
     pub h: f64,
     pub qr: f64,
+    /// Free length of the reed against its reference (Params::lip_pos).
+    pub lip_pos: f64,
 }
 
 pub struct Engine {
@@ -498,11 +509,20 @@ impl Engine {
             self.refresh_caps();
         }
         // reed (y > 0 closes); hard lay at y = h
-        let wr = self.wr;
-        let mu = if self.k_reed > 0.0 { self.k_reed / (wr * wr) } else { self.pm_close / d.h / (wr * wr) };
-        // the pressure the reed feels: at the tip, or the mean over the cells it spans
-        let span = self.reed_span;
-        let p_reed = if span == 1 { self.p[0] as f64 } else { self.p[..span].iter().map(|v| *v as f64).sum::<f64>() / span as f64 };
+        // where the lip presses sets the reed's free length (Params::lip_pos): resonance 1/L, stiffness 1/L^2, lip damping 1/L
+        let lp = d.lip_pos.clamp(0.4, 1.6);
+        let wr = if lp == 1.0 { self.wr } else { self.wr / lp };
+        let mu = if self.k_reed > 0.0 { (if lp == 1.0 { self.k_reed } else { self.k_reed / (lp * lp) }) / (wr * wr) } else { self.pm_close / d.h / (wr * wr) };
+        let d = if lp == 1.0 { d } else { Drive { qr: d.qr / lp, ..d } };
+        // the pressure the reed feels: at the tip, or the mean over the cells it spans (the span follows the free length:
+        // `span` whole cells and `sfrac` of the next one)
+        let (span, sfrac) = if self.reed_span == 1 || lp == 1.0 { (self.reed_span, 0.0) } else {
+            let s = (self.reed_span as f64 * lp).clamp(1.0, (self.n - 2) as f64);
+            (s.floor() as usize, s - s.floor())
+        };
+        let sw = span as f64 + sfrac;
+        let p_reed = if span == 1 && sfrac == 0.0 { self.p[0] as f64 } else if sfrac == 0.0 { self.p[..span].iter().map(|v| *v as f64).sum::<f64>() / span as f64 }
+            else { (self.p[..span].iter().map(|v| *v as f64).sum::<f64>() + sfrac * self.p[span] as f64) / sw };
         let dp = d.pm - p_reed;
         // end stop stiffness in units of the reed's own; the newer reed laws keep it inside what the time step can carry
         let kstop = if self.lay > 0.0 || self.lay_c > 1.0 { (1.4 / (wr * DT)).powi(2).min(100.0) } else { 100.0 };
@@ -571,7 +591,7 @@ impl Engine {
             qa += self.aq[k];
         }
         // the reed's flow comes in at the tip, or evenly over the cells it spans
-        let ur0 = if span == 1 { ur } else { ur / span as f64 };
+        let ur0 = if span == 1 && sfrac == 0.0 { ur } else if sfrac == 0.0 { ur / span as f64 } else { ur / sw };
         self.p[0] += self.kcap[0] * ((ur0 - self.u[0] as f64 - qa) as Fl);
         let (ua, ub) = (&self.u[..n - 1], &self.u[1..n]);
         for ((p, k), (a, b)) in self.p[1..n].iter_mut().zip(&self.kcap[1..n]).zip(ua.iter().zip(ub)) {
@@ -579,6 +599,9 @@ impl Engine {
         }
         for i in 1..span {
             self.p[i] += self.kcap[i] * (ur0 as Fl);
+        }
+        if sfrac > 0.0 {
+            self.p[span] += self.kcap[span] * ((sfrac * ur0) as Fl);
         }
         for j in 0..nh {
             if self.open[j] > 0.0 {
@@ -679,11 +702,14 @@ pub struct Player {
     voicing: f64,
     lowv: f64,
     settle: f64,
+    /// On a palm-key note (set by the voice), and its smoothed value.
+    palm: bool,
+    palmv: f64,
 }
 
 impl Player {
     pub fn new(par: &Params) -> Player {
-        Player { par: par.clone(), breath: 0.0, lip: 0.0, smooth: 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp(), voicing: 0.0, lowv: 0.0, settle: 0.0 }
+        Player { par: par.clone(), breath: 0.0, lip: 0.0, smooth: 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp(), voicing: 0.0, lowv: 0.0, settle: 0.0, palm: false, palmv: 0.0 }
     }
 
     /// Breath b in 0..1: below 0.2 the pressure rises to the pp setting; 0.2 → pp, 0.6 → mf, 1.0 → ff.
@@ -711,8 +737,9 @@ impl Player {
         let (vg, vh, vq) = if vented { (par.vent_g, par.vent_h, par.vent_qr) } else { (1.0, 1.0, 1.0) };
         // blowing pressure is a fraction of the closing pressure of the embouchure chosen for this breath and register;
         // the lip sensor then bends the opening without changing the breath
-        let close = if par.k_reed > 0.0 { par.k_reed * h * vh } else { par.pM };
-        Drive { pm: g * vg * close, h: h * vh * (1.0 - 0.3 * lip.clamp(-1.0, 1.0)), qr: qr * vq }
+        let lp = par.lip_pos.clamp(0.4, 1.6);
+        let close = if par.k_reed > 0.0 { (if lp == 1.0 { par.k_reed } else { par.k_reed / (lp * lp) }) * h * vh } else { par.pM };
+        Drive { pm: g * vg * close, h: h * vh * (1.0 - 0.3 * lip.clamp(-1.0, 1.0)), qr: qr * vq, lip_pos: lp }
     }
 
     /// A new note starts: the upper-register embouchure goes back to its tight starting position.
@@ -730,6 +757,11 @@ impl Player {
     }
 
     #[inline]
+    /// Whether the note fingered is a palm-key note (above the second register).
+    pub fn set_palm(&mut self, palm: bool) {
+        self.palm = palm;
+    }
+
     pub fn next(&mut self, breath_target: f64, lip_target: f64, vented: bool, low: bool) -> Drive {
         self.breath += self.smooth * (breath_target - self.breath);
         self.lip += self.smooth * (lip_target - self.lip);
@@ -750,6 +782,10 @@ impl Player {
         let lg = 1.0 + (self.par.low_g - 1.0) * lw;
         let lh = 1.0 + (self.par.low_h - 1.0) * lw;
         let lq = 1.0 + (self.par.low_qr - 1.0) * lw;
-        Drive { pm: (a.pm + (b.pm - a.pm) * v) * lg, h: (a.h + (b.h - a.h) * v) * lh, qr: (a.qr + (b.qr - a.qr) * v) * lq }
+        // on the palm keys the lip moves along the reed: the free length changes, and the closing pressure with the stiffness (1 / length^2)
+        self.palmv += self.smooth * ((if self.palm { 1.0 } else { 0.0 }) - self.palmv);
+        let lf = 1.0 + (self.par.lip_palm - 1.0) * self.palmv;
+        let (lpos, lpm) = if lf == 1.0 { (a.lip_pos, 1.0) } else { ((a.lip_pos * lf).clamp(0.4, 1.6), 1.0 / (lf * lf)) };
+        Drive { pm: (a.pm + (b.pm - a.pm) * v) * lg * lpm, h: (a.h + (b.h - a.h) * v) * lh, qr: (a.qr + (b.qr - a.qr) * v) * lq, lip_pos: lpos }
     }
 }

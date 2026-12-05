@@ -30,7 +30,7 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v22.json".into());
+    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v23.json".into());
     let chain_path = arg(&args, "--chain").unwrap_or_else(|| "chain.json".into());
     let volume: f64 = arg(&args, "--volume").map(|v| v.parse().unwrap()).unwrap_or(3.0);
     let transpose: i32 = arg(&args, "--transpose").map(|v| v.parse().unwrap()).unwrap_or(0);
@@ -40,7 +40,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let want = arg(&args, "--midi").unwrap_or_else(|| "USB MIDI".into());
     // without a horn file beside it, the built-in horn
     let model = if std::path::Path::new(&model_path).exists() || args.iter().any(|a| a.ends_with(".json") && !a.contains("chain")) { Model::load(&model_path)? }
-        else { Model::parse(include_str!("../../alto_v22.json"), "built-in horn")? };
+        else { Model::parse(include_str!("../../alto_v23.json"), "built-in horn")? };
     if !std::path::Path::new(&chain_path).exists() {
         std::fs::write(&chain_path, serde_json::to_string_pretty(&ChainParams::default())?)?;
         println!("wrote default {chain_path}");

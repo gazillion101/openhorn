@@ -285,7 +285,7 @@ def add_palm(N, order, bore, radii, apex=0, bmin=0.4, bmax=0.98, n1=600, voicing
 
 # ---------------------------------------------------------------- time domain
 @numba.njit(cache=True)
-def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=False, a_phys=0.0, sched_t=None, sched_open=None, napex=0, hole_nl=0.0, lay=0.0, rnoise=0.0, layc=0.0, rp=None, rh=None, X0=R0 / TAN, VMP=VMP, T_HOLE=T_HOLE, T_CLOSED=-1.0, c=C, rho=RHO, ec=0.61, ldel=None, rspan=1):
+def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=False, a_phys=0.0, sched_t=None, sched_open=None, napex=0, hole_nl=0.0, lay=0.0, rnoise=0.0, layc=0.0, rp=None, rh=None, X0=R0 / TAN, VMP=VMP, T_HOLE=T_HOLE, T_CLOSED=-1.0, c=C, rho=RHO, ec=0.61, ldel=None, rspan=1, rfrac=0.0):
     """drive_flow: pm is a volume flow injected at the mouthpiece (no reed) -> p[0] gives the input impedance."""
     n = len(pm); nh = len(hnode); hopen = hopen0.copy(); si = 0
     xs = np.arange(N + 1) * DX; xh = (np.arange(N) + 0.5) * DX
@@ -324,11 +324,11 @@ def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=Fal
                 if hopen[j] and not sched_open[si, j]: cap[hnode[j]] += Sho[j] * T_CLOSED; Uh[j] = 0.0
                 hopen[j] = sched_open[si, j]
             si += 1
-        if rspan == 1: dp = pm[k] - p[0]            # the reed feels the pressure at the tip, or the mean over the cells it spans (spec/HornFile.agda)
-        else:
+        if rspan == 1 and rfrac == 0.0: dp = pm[k] - p[0]            # the reed feels the pressure at the tip, or the mean over the cells it spans (spec/HornFile.agda)
+        else:                                       # rfrac: the lip's place gives a span of rspan whole cells and this much of the next (rt Params::lip_pos)
             pb = 0.0
             for i in range(rspan): pb += p[i]
-            dp = pm[k] - pb / rspan
+            dp = pm[k] - pb / rspan if rfrac == 0.0 else pm[k] - (pb + rfrac * p[rspan]) / (rspan + rfrac)
         # lay > 0: the reed rolls onto the curved facing once it is half closed (uniform beam, uniform pressure, facing of
         # constant curvature): spring force K*y up to H/2, then K*H^2/(4*gap); near full closure it continues as a straight line (end stop)
         ys = y
@@ -370,12 +370,13 @@ def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=Fal
         qa = 0.0
         for m in range(napex):
             aq[m] += DT * (p[0] - ap[m] - aR[m] * aq[m]) / aL[m]; ap[m] += DT * rho * c * c / aV[m] * aq[m]; qa += aq[m]
-        ur0 = ur if rspan == 1 else ur / rspan      # and its flow comes in there, evenly
+        ur0 = ur if (rspan == 1 and rfrac == 0.0) else ur / rspan if rfrac == 0.0 else ur / (rspan + rfrac)      # and its flow comes in there, evenly
         p[0] += DT * rho * c * c / cap[0] * (ur0 - u[0] - qa)
         for i in range(1, N):
             p[i] -= DT * rho * c * c / cap[i] * (u[i] - u[i - 1])
         for i in range(1, rspan):
             p[i] += DT * rho * c * c / cap[i] * ur0
+        if rfrac > 0.0: p[rspan] += DT * rho * c * c / cap[rspan] * (rfrac * ur0)
         for j in range(nh):
             if hopen[j]: p[hnode[j]] -= DT * rho * c * c / cap[hnode[j]] * Uh[j]
         kk = DT * rho * c * c / cap[N]
@@ -396,7 +397,14 @@ class Alto:
         self.hnode = np.array([nd for nd, b in self.order], np.int64)
         self.hb = np.array([b for nd, b in self.order])
 
-    def note(self, midi, pm_env, H=0.5e-3, fr=1800.0, qr=0.3, pM=3500.0, a_lo=0.25, a_hi=0.5, wid=12e-3, a_phys=0.0):
+    def lip(self, pos, fr, qr):
+        """Where the lip presses (rt Params::lip_pos): -> reed resonance, lip damping, whole cells and fraction of the span.
+        The caller scales the closing pressure and the blowing pressure by 1 / pos^2 (the reed's stiffness)."""
+        sp = reed_span(self.bore)
+        if pos == 1.0 or sp == 1: return fr if pos == 1.0 else fr / pos, qr if pos == 1.0 else qr / pos, sp, 0.0
+        s = min(max(sp * pos, 1.0), self.N - 2.0); return fr / pos, qr / pos, int(np.floor(s)), float(s - np.floor(s))
+
+    def note(self, midi, pm_env, H=0.5e-3, fr=1800.0, qr=0.3, pM=3500.0, a_lo=0.25, a_hi=0.5, wid=12e-3, a_phys=0.0, lip_pos=1.0):
         hnode, hb = self.hnode, self.hb
         if midi in FIRST:
             k = FIRST.index(midi)
@@ -405,7 +413,8 @@ class Alto:
             hnode = np.append(hnode, np.int64(nd)); hb = np.append(hb, b)
         hopen = np.zeros(len(hnode), np.bool_); hopen[:k] = True
         if midi not in FIRST: hopen[-1] = True
-        return run(self.N, hnode, hb, hopen, pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, None, None, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore), closed_chimney(self.bore), *air(self.bore), end_corr(self.bore), listen_delays(self.bore, hnode, self.N), reed_span(self.bore))
+        fr, qr, sp, sf = self.lip(lip_pos, fr, qr)
+        return run(self.N, hnode, hb, hopen, pm_env, H, 2 * np.pi * fr, qr, pM, a_lo, a_hi, wid, False, a_phys, None, None, self.apex, self.hole_nl, self.lay, self.rnoise, self.layc, *bore_arrays(self.bore, self.N), *mouthpiece(self.bore), closed_chimney(self.bore), *air(self.bore), end_corr(self.bore), listen_delays(self.bore, hnode, self.N), sp, sf)
 
     def phrase(self, notes, pm_env, H=0.5e-3, fr=1800.0, qr=0.3, pM=3500.0, a_lo=0.25, a_hi=0.0, wid=12e-3, a_phys=0.0):
         """notes: [(midi, start_seconds), ...] slurred: the fingering changes at each start; breath = pm_env."""

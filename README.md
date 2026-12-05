@@ -39,7 +39,7 @@ does.
 
 It also means the horn no longer has to be simplified to fit the method. The solver works on a bore of any
 profile, cell by cell, so the model can follow a real instrument: the neck's own taper, the bow, the flare of the
-bell. The current model (`alto_v22`) is built on the measured bore of a real alto. With the real bell, the bend of
+bell. The current model (`alto_v23`) is built on the measured bore of a real alto. With the real bell, the bend of
 the bow, breath-warm air and nothing calibrated, the tone holes our tuner places land within about a centimetre of
 the real instrument's, and the top of the second register, which no straight cone could hold, simply plays.
 
@@ -86,7 +86,7 @@ are then fitted so that the radiated spectrum, noise level and attack time match
 alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
 Instrument Samples.
 
-## Known faults (models `alto_v22`, `soprano_v4`, `tenor_v3`, `baritone_v1`)
+## Known faults (models `alto_v23`, `soprano_v5`, `tenor_v4`, `baritone_v2`)
 
 The horns have no tuning table and no per-register corrections: what you hear is the geometry, the reed and one embouchure.
 
@@ -95,8 +95,8 @@ The horns have no tuning table and no per-register corrections: what you hear is
 - Soft playing is brighter and noisier than a real alto.
 - Tuning is within about 16 cents on the alto and 18 on the soprano; the tenor goes up to 48 cents flat at the top of
   its second register at full breath.
-- Palm keys: the alto has all five; the soprano two, the tenor three and the baritone four, because the others do not
-  speak reliably yet (the baritone's instrument has no fifth). Notes above a horn's own range are played on a scaled-down copy of it.
+- Palm keys: alto and tenor have all five and the baritone its four (its instrument has no fifth); the soprano has
+  three, because its top two do not speak yet. Notes above a horn's own range are played on a scaled-down copy of it.
 - Soprano, tenor and baritone use the alto's reed scaled to their size, then steadied; they are not fitted to
   recordings. The baritone goes to low B flat, and its mouthpiece is the tenor's design scaled up, as no measured
   baritone interior was found.
@@ -109,6 +109,11 @@ The horns have no tuning table and no per-register corrections: what you hear is
 
 ## How the horns are built
 
+Where the lip presses on the reed is part of the model (`lip_pos`, and `lip_palm` for the palm keys): it sets the
+reed's free length, and with it the stiffness, the resonance, the lip's damping and the span over which the reed feels
+the pressure. Moving the lip towards the tip is what makes the palm keys hold; the app's Horn tab shows the mouthpiece,
+the reed and the lip.
+
 Each horn is the digitised bore of a real instrument with a mouthpiece whose interior is part of the bore (a wedge under
 the baffle, then the shank; dimensions from the Open Mouthpiece project's presets), a reed that lies over its facing, a
 body vent and a neck vent, and palm-key holes. The tenor built this way reproduces the resonances measured on a real
@@ -117,7 +122,7 @@ tenor (UNSW saxophone compendium: Chen, Smith and Wolfe) to about 8 cents across
 
 ## The measured bore
 
-The bore of `alto_v22` comes from measurements by **M. Postma**, published at http://sax.mpostma.nl/ and reused here
+The bore of `alto_v23` comes from measurements by **M. Postma**, published at http://sax.mpostma.nl/ and reused here
 with credit, as his site allows. See `synth/cone/measured/README.md` for exactly what is his and what is ours. The
 model is not a copy of any maker's instrument and is not named after one.
 
