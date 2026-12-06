@@ -8,6 +8,7 @@ S = tempfile.mkdtemp(prefix="ohcl_"); json.dump({"enabled": False}, open(S + "/n
 def model_of(g, base, vent_r=None, vent_x=None):
     b = g["bore"]; N = g["N"]; m = json.loads(json.dumps(base)); rp, rh = A.bore_arrays(b, N); x0, vmp, th = A.mouthpiece(b)
     vx, vr = g["register"]; vr = vr * np.sqrt(th / 12.5e-3) if vent_r is None else vent_r        # the register tube is 12.5 mm long, ours t_hole: same inertance
+    m["out_gain"] = 2.83                # level with the saxophones at the same breath (a small reed opening radiates far less)
     m.update(kind="clarinet", n_cells=N, holes=[dict(node=int(n), radius=float(r)) for n, r in g["order"]], tune=[], air_c=b["air_c"], reed_span=b["reed_span"], pitch=0,
              vents=[dict(note=69, node=int(round((vx if vent_x is None else vent_x) / A.DX)), radius=float(vr))], listen_deg=60,
              bore=dict(rp=[float(v) for v in rp], rh=[float(v) for v in rh], x0=float(x0), vmp=float(vmp), t_hole=float(th), t_closed=float(A.closed_chimney(b))))
