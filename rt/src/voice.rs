@@ -71,6 +71,7 @@ impl Voice {
                 self.eng.set_fingering(holes(k, pl.on_horn), if vent(k, pl.on_horn) { Some(pl.on_horn) } else { None }, self.cur_note.is_none());
                 self.oct = pl.oct as f64;
                 self.vented = vent(k, pl.on_horn);
+                self.eng.set_jet_note(440.0 * 2f64.powf((pl.on_horn as f64 - 69.0 + self.pitch as f64) / 12.0));    // a flute player aims the jet at the note
                 self.player.set_palm(k.palm(pl.on_horn));       // a saxophone above its second register: the palm keys
                 self.player.retrigger();
                 self.low = (pl.on_horn as f64) < self.player.low_below();

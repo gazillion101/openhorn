@@ -353,3 +353,16 @@ fn duduk_model_loads() {
     assert_eq!((holes(m.kind, 66), vent(m.kind, 66)), (12, false));
     assert_eq!(vent_of(m.kind, &[], 66), None);
 }
+
+/// The built-in flute: no reed and no vent, an embouchure hole inside the bore, 13 tone holes, two registers by the jet.
+#[test]
+fn flute_model_loads() {
+    let m = Model::parse(include_str!("../flute_v1.json"), "flute").unwrap();
+    assert_eq!(m.kind, Kind::Flute);
+    assert!(m.embouchure.as_ref().map_or(false, |e| e.node > 0 && e.node < m.n_cells));
+    assert_eq!((m.holes.len(), m.top(), m.vents.len()), (13, 85, 0));
+    assert_eq!((holes(m.kind, 73), vent(m.kind, 73)), (13, false));
+    assert_eq!((holes(m.kind, 74), vent(m.kind, 74)), (2, true));
+    assert_eq!(vent_of(m.kind, &[], 80), None);
+    assert_eq!(place(m.kind, 86, m.top()), Place { on_horn: 74, oct: 1 });
+}

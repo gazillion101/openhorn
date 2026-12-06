@@ -49,6 +49,15 @@
 --    (F sharp 4): 12 tone holes, one per semitone, holes = note − 54. A real duduk has eight finger holes and a thumb
 --    hole on a diatonic scale, plays the semitones between by half-covering, and reaches A4 by the fingers; here, as on
 --    our other horns, each semitone has its own hole.
+--
+-- A fourth kind, the flute (owner, 2026-12-06: "let's do classic flute now"). Ours, to confirm (2026-12-06):
+--  * Notes on the horn are those of a concert flute in C with a C foot. Lowest note 60 (C4), all holes closed.
+--  * First register: 60–73 (C4 to C sharp 5), one fingering each, holes = note − 60: 13 tone holes, one per semitone.
+--  * Second register: 74–85 (D5 to C sharp 6), the fingering of the note an octave below, overblown: holes = note − 72.
+--    A flute has no register vent; the player's jet selects the register. `vent` is still true for these notes: it
+--    tells the player which register is meant, and no vent hole is opened (a flute file lists none).
+--  * The top note is 85. Above it (the third octave, which a real flute plays with other fingerings) and below 60 the
+--    note is played on the horn scaled by whole octaves, as on the other kinds. Not decided: third-octave fingerings.
 module WxControl where
 
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
@@ -57,18 +66,21 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _*_; _<ᵇ_; _≡�
 
 -- The kinds of instrument (a horn file names one; Oracle: "wx.kinds").
 data Kind : Set where
-  saxophone clarinet duduk : Kind
+  saxophone clarinet duduk flute : Kind
 
 lowNote firstTop register : Kind → ℕ
 lowNote  saxophone = 49
 lowNote  clarinet  = 50
 lowNote  duduk     = 54
+lowNote  flute     = 60
 firstTop saxophone = 64      -- top of the first register
 firstTop clarinet  = 68
 firstTop duduk     = 66      -- its only register
+firstTop flute     = 73
 register saxophone = 12      -- semitones the second register sounds above the first with the same fingering
 register clarinet  = 19
 register duduk     = 12      -- never used: no note on the horn is above its first register
+register flute     = 12
 
 -- The top note of a horn with this many tone holes. Saxophone: 15 without palm keys: 76; 20 with all five: 81.
 -- Clarinet: 82, the top of the second register.
@@ -76,6 +88,7 @@ topNote : Kind → (toneHoles : ℕ) → ℕ
 topNote saxophone h = 61 + h
 topNote clarinet  h = 82
 topNote duduk     h = 66
+topNote flute     h = 85
 
 -- Octaves a note must come down (fuel 11 covers 0 … 127), at most 2.
 downs : (highNote : ℕ) → ℕ → ℕ → ℕ
@@ -218,6 +231,14 @@ duduk-above = refl
 
 duduk-no-vent : ventOf duduk (55 ∷ []) 66 ≡ nothing
 duduk-no-vent = refl
+
+-- A flute: every MIDI note lands on 60 … 85; the second register repeats the first an octave up, by the jet alone.
+flute-registers : inRange flute (topNote flute 13) ∧ pitchKept flute (topNote flute 13) 24 85
+                ∧ (holes flute 73 ≡ᵇ 13) ∧ not (vent flute 73) ∧ (holes flute 74 ≡ᵇ 2) ∧ vent flute 74 ∧ (holes flute 85 ≡ᵇ 13) ≡ true
+flute-registers = refl
+
+flute-no-vent-hole : ventOf flute [] 80 ≡ nothing
+flute-no-vent-hole = refl
 
 -- Two vents as on a real saxophone (from 65 and from 71): the body vent up to 70, the neck vent from 71; none below 65.
 two-vents : ventOf saxophone (65 ∷ 71 ∷ []) 64 ≡ nothing
