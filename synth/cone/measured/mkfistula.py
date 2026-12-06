@@ -4,12 +4,13 @@ with a buzzing membrane over a side hole. Measures the tuning table again with t
 usage (from synth/cone/measured, PYTHONPATH=..:.): python mkfistula.py MODEL_OUT.json [key=value membrane settings]"""
 import sys, json, numpy as np, soundfile as sf, mkflute as F, clarinet_model as M
 NOTES = list(range(72, 97)); CCS = (40, 70, 100, 127)
-MEMBRANE = dict(node=10, radius=4.0e-3, hz=1800.0, q=20.0, mass=0.003, slack=20e-6, amount=1.0)        # as on the alto: the size scales it too
+MEMBRANE = dict(node=10, radius=5.0e-3, hz=1800.0, q=20.0, mass=0.003, slack=20e-6, amount=1.0)        # as on the alto: the size scales it too
 def build(tune=None, **mem):
-    m = json.load(open("../../../rt/recorder_v1.json")); m.update(kind="fistula", pitch=7, oversize=7, membrane=dict(MEMBRANE, **mem))
+    mem = dict(mem)
+    m = json.load(open("../../../rt/recorder_v1.json")); lp = mem.pop("lp", 9000.0); m.update(kind="fistula", pitch=7, oversize=7, out_lp_hz=lp, membrane=dict(MEMBRANE, **mem))     # no saxophone bell here: the output low-pass of the alto recorder file (1.5 kHz) would hide the buzz
     m["membrane"]["node"] = int(m["membrane"]["node"])
     if tune is not None: m["tune"] = tune
-    m["note"] = "Gnus fistula: the flutiau bourru of Boris Vian's story L'Ecrevisse (N. Mavlevich's Russian: gnus fistula), which gives no construction. Ours: the baroque alto recorder model at soprano size (pitch 7) and a buzzing membrane over a side hole for the gruff voice. synth/cone/measured/mkfistula.py."
+    m["note"] = "Flutiau bourru, of Boris Vian's story L'Ecrevisse (N. Mavlevich's Russian: gnus fistula), which gives no construction. Ours: the baroque alto recorder model at soprano size (pitch 7) and a buzzing membrane over a side hole for the gruff voice. synth/cone/measured/mkfistula.py."
     return m
 def play(m, ccs=CCS, tag="fi", notes=NOTES):
     """Play every note at every breath, at the horn's own size (clarinet_model.play forces size 0).

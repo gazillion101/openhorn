@@ -15,7 +15,7 @@ MIDI wind controller in Chrome or Edge).
 Linux: build from source, below.
 Both are signed; the macOS one is notarized by Apple. Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays.
-Instrument and preset are chosen from one menu: first the instrument (four saxophones, a clarinet, a duduk, a flute, a kaval, a ney, a baroque and a renaissance recorder, drafts of a trumpet, a trombone, a French horn and a tuba, and under "Fictitious instruments" the gnus fistula of Boris Vian's story "L'Écrevisse": a small pipe with a buzzing membrane, our invention, see `synth/cone/measured/fistula/README.md`), then one of its
+Instrument and preset are chosen from one menu: first the instrument (four saxophones, a clarinet, a duduk, a flute, a kaval, a ney, a baroque and a renaissance recorder, drafts of a trumpet, a trombone, a French horn and a tuba, and under "Fictitious instruments" the flûtiau bourru of Boris Vian's story "L'Écrevisse" (in Russian «гнус фистула»): a small pipe with a buzzing membrane, our invention, see `synth/cone/measured/fistula/README.md`), then one of its
 preset tones (`rt/presets/`). Each preset is a starting position for the same controls, and every control keeps working
 from it. Each instrument brings its own pages of controls (player, horn, tuning); effects, EQ, room and audio follow.
 
