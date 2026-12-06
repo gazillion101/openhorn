@@ -1,6 +1,6 @@
 //! One playable voice at 48 kHz: controller values in, sound out. Used by `play` (live) and `replay` (offline).
 use crate::chain::{Chain, ChainParams};
-use crate::control::{chart, half, holes, lip_up, overtone, place, slide, stopped, vent, Kind};
+use crate::control::{chart, half, holes, lip_up, overtone, place, scaled, slide, stopped, vent, Kind};
 use crate::engine::{Engine, Model, Params, Player};
 
 pub const OUT_SCALE: f64 = 1.0 / 60.0;       // model units -> roughly ±0.3 at full breath
@@ -91,6 +91,10 @@ impl Voice {
                 self.player.retrigger();
                 self.low = (pl.on_horn as f64) < self.player.low_below();
                 self.tune_oct = -self.tune.get((pl.on_horn as usize).saturating_sub(k.low_note() as usize)).copied().unwrap_or(0.0) / 1200.0 + (lip_up(k, pl.on_horn) as f64 - slide(k, pl.on_horn) as f64) / 12.0;     // and the lip bending up (kaval, ney)
+                if let (Some(f), true) = (self.fundamental, ot > 0 && scaled(k)) {
+                    // a fujara as we play it: the pipe's length changed so that the overtone sounds the tempered note
+                    self.tune_oct += (440.0 * 2f64.powf((pl.on_horn as f64 - 69.0) / 12.0) / (f * ot as f64 / 2.0)).log2();
+                }
                 self.fine_note = (pl.on_horn as usize).saturating_sub(k.low_note() as usize);
                 self.cur_note = Some(n);
             }

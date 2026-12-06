@@ -24,10 +24,14 @@ Not physics: the window's length follows the note as a flute player's lip does (
 changes the pressure by only a tenth either way, so that the fingered note, not the breath, chooses the overtone.
 A level balance (`balance` 2) evens out the loudness, which otherwise rises about 20 dB from G4 to D6.
 
+## Second pass (2026-12-06, after playing: "hardly playable")
+Which overtone spoke depended on small details of the attack. The player now holds the overtone aimed at with a
+resonance on the jet's wave (`Jet::focus` 6, not physics; see `../fujara/README.md`); the jet's own filters (`hp`,
+`cut`) are off again, and the breath changes the pressure from 0.6 to 1.5 times.
+
 ## Playing test (four breaths, 20 notes)
-Right overtone 70 of 80: all 20 at the two middle breaths; at the softest two notes and the top two miss, at the
-hardest six in the middle fall two overtones low. Stopped notes sound 4 to 17 cents above the exact multiple (a
-stopped end has no end correction), open ones within 6 cents up to the 16th.
+Right overtone 79 of 80 (before: 70); the miss is the top note at the softest breath. Stopped notes sound 3 to 16
+cents above the exact multiple (a stopped end has no end correction), open ones within 6 cents up to the 16th.
 
 ## Not done
 Breath choosing the overtone, as on the real thing. The lowest overtones (below the 4th harmonic). Nothing heard yet.
