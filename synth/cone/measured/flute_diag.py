@@ -1,0 +1,32 @@
+import sys, json, subprocess, numpy as np, soundfile as sf
+sys.path.insert(0,'.'); import clarinet_model as M
+S=M.S; RT=M.RT
+def render(m, ev, tag='dg'):
+    json.dump(m,open(S+f'/{tag}.json','w')); json.dump(ev,open(S+f'/{tag}e.json','w'))
+    subprocess.run([RT+'/target/release/replay',S+f'/{tag}.json',S+f'/{tag}e.json',S+f'/{tag}.wav','--chain',S+'/nochain.json','--size','0'],check=True,capture_output=True)
+    return sf.read(S+f'/{tag}.wav')
+def harmonics(m, n, cc=90, tag='dg'):
+    ev=[[0.1,0x90,n,100]]+[[0.1+0.002*i,0xB0,2,int(cc*i/10)] for i in range(11)]+[[1.1,0xB0,2,0],[1.12,0x80,n,0]]
+    x,fs=render(m,ev,tag); s=x[int(0.6*fs):int(1.0*fs)]; X=np.abs(np.fft.rfft(s*np.hanning(len(s)))); f=np.fft.rfftfreq(len(s),1/fs)
+    f0=M.f0(s,fs,130,2500); H=[]
+    for k in range(1,9):
+        i=int(round(k*f0/(f[1]))); H.append(X[max(i-3,0):i+4].max())
+    nz=np.median(X[(f>3000)&(f<8000)])
+    return round(f0), [round(20*np.log10(h/H[0]+1e-9)) for h in H], round(20*np.log10(nz/H[0]+1e-9))
+def slur(m, a, b, cc=90, lip=0, up_cc=None, tag='dg'):
+    ev=[[0.1,0x90,a,100]]+[[0.1+0.002*i,0xB0,2,int(cc*i/10)] for i in range(11)]
+    if lip: ev.append([0.1,0xE0,(8192+lip)&127,(8192+lip)>>7])
+    ev+=[[0.7,0x90,b,100],[0.71,0x80,a,0]]
+    if up_cc: ev+=[[0.7+0.002*i,0xB0,2,int(cc+(up_cc-cc)*i/10)] for i in range(11)]
+    ev+=[[1.5,0xB0,2,0],[1.52,0x80,b,0]]; ev.sort(key=lambda e:e[0])
+    x,fs=render(m,ev,tag); s=x[int(1.15*fs):int(1.45*fs)]
+    if np.sqrt((s**2).mean())<1e-3: return '-'
+    f=440*2**((b-69)/12); st=12*np.log2(M.f0(s,fs,f*0.28,f*2.6)/f); return '=' if abs(st)<1.5 else 'L' if abs(st+12)<1.5 else f'{st:+.0f}'
+if __name__=='__main__':
+    m=json.load(open(RT+'/flute_v1.json'))
+    for n in (60,67,72,76,81,84): print(n, [harmonics(m,n,cc) for cc in (50,90,127)])
+    print('slur up an octave  ', ' '.join(slur(m,n-12,n,cc) for cc in (50,90,127) for n in range(74,86,2)))
+    print('slur up a step     ', ' '.join(slur(m,n-1,n,cc) for cc in (50,90,127) for n in range(72,86,2)))
+    print('swell 60->127 on up', ' '.join(slur(m,n,n,60,up_cc=127) for n in range(74,86)))
+    print('swell 60->127 on lo', ' '.join(slur(m,n,n,60,up_cc=127) for n in range(60,74)))
+    print('lip +2000 / -2000 up', ' '.join(slur(m,n,n,90,lip=l) for l in (2000,-2000,6000,-6000) for n in range(74,86,3)))

@@ -21,13 +21,20 @@ What is ours, and therefore our error if it is wrong:
 - one acoustic length for every open hole with its pad (10 mm) and for every closed one (1.5 mm);
 - the embouchure hole's lengths (8.4 mm, plus 4 mm outside times the factor that grows with the note);
 - air at 30 degrees along the whole tube;
-- every number of the jet and the player: lip slit 0.64 mm by 10 mm, the jet crossing in 0.2 of the note's period,
-  blowing pressure 400 Pa at A4, 1.65 times that in the second register, and less on the lowest notes;
+- every number of the jet and the player (`../flute_settings_v1.json`): lip slit 0.64 mm by 10 mm, the jet aimed 2
+  degrees into the hole and crossing in 0.17 of the note's period, blowing pressure 400 Pa at A4, 1.65 times that in
+  the second register, and less on the lowest notes. These are the player's settings (Params::jet), sliders in the app;
+- the listener stands 60 degrees off the tube's axis. Square to the tube the embouchure hole and the first open hole
+  are equally far away and the even harmonics, which leave them in opposite phase, cancel: the flute then has a
+  clarinet's spectrum. Every opening's sound, the embouchure hole's included, is heard after its own travel time;
 - the jet stops amplifying fast disturbances (two first-order sections at 0.2 x jet speed / jet height): without this
   the model whistles on high resonances. This stands in for the real jet's instability falling off with frequency.
 
 The jet exists only in the Rust engine (`rt/src/engine.rs`); the Python reference (`synth/cone/alto.py`) has no jet.
 
-Playing test (`../mkflute.py`, `../voice_flute.py`): all 26 notes, C4 to C sharp 6, speak in the right register at four
-breaths. Tuning is within 22 cents (the low register 10 to 20 flat, the second up to 18 sharp) and hardly moves
-with breath. Loudness also changes little with breath, about 3 dB from soft to full.
+Playing test (`../mkflute.py`, `../voice_flute.py`, `../voice_flute2.py`, `../flute_diag.py`): of 26 notes, C4 to
+C sharp 6, at four breaths, 101 of 104 speak in the right register when tongued (C4 and C sharp 4 are silent at the
+softest breath; D5 drops an octave at the fullest); 17 of 18 octave slurs and 7 of 8 step slurs into the second
+register land there. Tuning is within 23 cents (the low register up to 15 flat, the second up to 23 sharp) and hardly
+moves with breath. Loudness also changes little with breath, about 2 dB from soft to full. The second harmonic is
+10 to 20 dB under the fundamental, the third lower.
