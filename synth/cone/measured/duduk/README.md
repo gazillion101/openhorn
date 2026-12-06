@@ -10,15 +10,25 @@ the numbers below that are credited to it come from search-result excerpts and a
   resonance 480 Hz, stiffness 15 MPa/m, closing pressure about 4500 Pa (as excerpted, not read).
 - `fingering_range.json`: range and fingering practice from several pages.
 
-The model (`../mkduduk.py`, `../voice_duduk.py` → `../duduk_geom_v1.json`, `rt/duduk_v1.json`) uses the body length and
-bore, and the reed's length, width, slit, stiffness and resonance.
+The reed (owner, 2026-12-06, with a photograph and a description): not a mouthpiece with a reed on it and not two
+separate blades, but one piece of cane tube, round at the end that goes into the body and pressed flat at the other,
+where its two sides leave the slit; a bridle round the middle sets the opening, a cap keeps the tip flat when it is
+not played. Wet, the tip stands about 2 mm open by itself; the lips cushion it and press it nearly shut.
+
+The model (`../mkduduk.py`, `../voice_duduk.py` → `../duduk_geom_v1.json`, `rt/duduk_v1.json`) uses the bore, and the reed's length, width, slit, stiffness and resonance. The reed has no facing to
+roll onto: its two sides meet and shut the slit.
 
 What is ours, and therefore our error if it is wrong:
 - 12 holes, one per semitone, over one octave (sounding F sharp 3 to F sharp 4), placed by our tuner and voiced by
   playing; a real duduk has eight finger holes and a thumb hole on a diatonic scale and half-covers for the semitones;
-- the inside shape of the reed (flat at the tip, widening to the bore, 95 mm outside the body) and its volume;
+- the inside shape of the reed: a tube of 11.5 mm inside (half its circumference is the 18 mm of the tip) whose height
+  falls evenly from round at the bridle, 55 mm from the tip, to the slit, the last 15 mm inside the body;
+- the tube's sounding length: 333 mm of body, chosen for the lowest note. The measured body is 355 mm with an
+  always-open tuning hole 59 mm above its end; nothing says how long that makes the tube act;
+- the bridle and the 2 mm rest opening are not modelled: the slit is simply the height played;
 - chimney heights (9 mm acoustic length open, 5.5 mm closed);
-- the reed's damping and the player (the alto's), not fitted to recordings.
+- the reed's damping and the player (the alto's), not fitted to recordings; the reed's resonance ended at 576 Hz in
+  the search for steadiness, against the 480 Hz reported.
 
-Playing test (`voice_duduk.py`): all 13 notes speak at three breaths. In tune within 3 cents at a middle breath; the
-pitch falls with breath, about +30 to +55 cents very soft and -27 to -55 very loud, most at the top.
+Playing test (`voice_duduk.py`): all 13 notes speak at three breaths. In tune within 2 cents averaged over the breaths; the
+pitch falls with breath, about +20 to +50 cents very soft and -20 to -45 very loud.
