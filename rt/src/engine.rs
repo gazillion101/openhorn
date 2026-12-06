@@ -193,10 +193,25 @@ pub struct Jet {
     /// Height and width of the lip opening, m.
     pub h: f64,
     pub b: f64,
+    /// How the lip opening widens for low notes: its width is `b` from A4 up, and below A4 `b` times (440 / note's
+    /// frequency) to this power, up to 2.2 times.
+    /// Flute players open the lips wide for low notes and narrow them going up (Fletcher 1975: about 12 mm for loud
+    /// low notes, 5 mm for soft high ones); without it the low register, blown gently, is much the quieter. 0: one width.
+    pub widen: f64,
+    /// How the blowing pressure rises with the note: as its frequency to this power (1: in proportion, Fletcher's
+    /// 0.8 Pa per Hz; measured players are between 0.6 and 0.9). Below 1 the low notes are blown harder than in
+    /// proportion and are louder.
+    pub rise: f64,
     /// Lip-to-edge distance the player may use, m, and the part of the note's period the jet takes to cross it.
     /// The player's settings scale that part: the "reed opening" of a breath or register (Params::H_*, vent_h), read
     /// as 1 at 1 mm, and the lip (a flute player rolls and reaches to bend a note and to change register).
+    /// Level balance, not physics: the output is scaled by (440 / note's frequency) to this power, to even out the
+    /// registers. The model's low register is weaker against the top than a played flute's. 0: off.
+    pub balance: f64,
     pub w_min: f64,
+    /// How the lips draw back for low notes: below A4 the nearest distance is `w_min` times (440 / note's frequency)
+    /// to this power (never beyond `w_max`). A longer jet drives the tube harder: a fuller low register. 0: one distance.
+    pub reach: f64,
     pub w_max: f64,
     pub phase: f64,
     /// Speed at which a disturbance travels along the jet, as a fraction of the jet's speed.
@@ -221,7 +236,7 @@ pub struct Jet {
 
 impl Default for Jet {
     fn default() -> Jet {
-        Jet { h: 1.0e-3, b: 10.0e-3, w_min: 3.0e-3, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02 }
+        Jet { h: 1.0e-3, b: 10.0e-3, widen: 0.0, rise: 1.0, balance: 0.0, w_min: 3.0e-3, reach: 0.0, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02 }
     }
 }
 
@@ -723,11 +738,11 @@ impl Engine {
             self.e_hist[self.e_pos] = v_ac;
             // a flute player blows harder the higher the note, about in proportion to its frequency (Fletcher); the
             // pressure asked for (Params::pM times the breath's g) is that of A4
-            let uj = (2.0 * (d.pm * self.jet_f / 440.0).max(0.0) / self.rho).sqrt();
+            let uj = (2.0 * (d.pm * (self.jet_f / 440.0).powf(j.rise)).max(0.0) / self.rho).sqrt();
             let mut drive = 0.0;
             if uj > 1.0 {
                 // the player's lip-to-edge distance: the jet crosses in `phase` of the note's period (the lip moves it a little)
-                let w = (j.phase * (d.h / 1.0e-3) * d.lip_pos * j.conv * uj / self.jet_f).clamp(j.w_min, j.w_max);
+                let w = (j.phase * (d.h / 1.0e-3) * d.lip_pos * j.conv * uj / self.jet_f).clamp((j.w_min * (440.0 / self.jet_f).powf(j.reach).max(1.0)).min(j.w_max), j.w_max);
                 let delay = (w / (j.conv * uj) / DT).min((len - 2) as f64);
                 let (di, df) = (delay.floor() as usize, delay - delay.floor());
                 let a = self.e_hist[(self.e_pos + len - di) % len];
@@ -743,10 +758,11 @@ impl Engine {
                 // flow fed inside less outside: a jet with a Bickley velocity profile of half-width 2 h / 5 (as in the
                 // jet-drive papers). The offset from the edge makes the two half-cycles unequal: the even harmonics.
                 let bj = 0.4 * j.h;
-                let mut q = j.b * bj * uj * ((eta - w * j.angle.to_radians().tan()) / bj).tanh();
+                let bw = if j.widen == 0.0 { j.b } else { j.b * (440.0 / self.jet_f).powf(j.widen).clamp(1.0, 2.2) };     // up to 2.2 times the width; never narrower than `b`
+                let mut q = bw * bj * uj * ((eta - w * j.angle.to_radians().tan()) / bj).tanh();
                 if j.noise > 0.0 {
                     self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
-                    q += j.b * bj * uj * j.noise * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
+                    q += bw * bj * uj * j.noise * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
                 }
                 let dd = j.delta * (4.0 / PI) * (2.0 * j.h * w).sqrt();
                 drive = self.rho * dd / self.e_area * (q - self.e_q) / DT;
@@ -842,6 +858,11 @@ impl Engine {
 
     /// Listening direction, degrees from the bore's axis (spec/HornFile.agda; the caller keeps it within 0 to 180).
     /// Same arithmetic as alto.py listen_delays. Not for the audio thread's inner loop: it allocates.
+    /// Output scale for the level balance of a flute (1 for other horns).
+    pub fn balance(&self) -> f64 {
+        if self.emb.is_some() && self.jet.balance != 0.0 { (440.0 / self.jet_f).powf(self.jet.balance).clamp(0.25, 4.0) } else { 1.0 }
+    }
+
     pub fn set_listen(&mut self, deg: f64) {
         self.rpos = 0;
         if deg == 90.0 {

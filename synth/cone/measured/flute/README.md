@@ -36,5 +36,10 @@ Playing test (`../mkflute.py`, `../voice_flute.py`, `../voice_flute2.py`, `../fl
 C sharp 6, at four breaths, 101 of 104 speak in the right register when tongued (C4 and C sharp 4 are silent at the
 softest breath; D5 drops an octave at the fullest); 17 of 18 octave slurs and 7 of 8 step slurs into the second
 register land there. Tuning is within 23 cents (the low register up to 15 flat, the second up to 23 sharp) and hardly
-moves with breath. Loudness also changes little with breath, about 2 dB from soft to full. The second harmonic is
+moves with breath. Loudness also changes little with breath, about 2 dB from soft to full.
+
+Loudness across the range: as first built the lowest notes were about 22 dB under the highest at one breath. The
+player now opens the lips wider (`widen` 1.5) and draws them back (`reach` 1.0) for notes below A4, which gains about
+6 dB at the bottom, and a level balance that is not physics (`balance` 1.1: output times (440 / frequency) to that
+power) takes the rest down to about 8 dB from C4 to C sharp 6. The second harmonic is
 10 to 20 dB under the fundamental, the third lower.

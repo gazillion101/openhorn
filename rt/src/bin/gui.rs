@@ -179,6 +179,9 @@ fn help(label: &str) -> &'static str {
         "lip opening width (mm)" => "Width of the slit between the lips: how much air the jet carries. Wider is louder.",
         "lips to edge, nearest (mm)" => "The closest the lips can come to the edge. It limits the highest notes at soft breath.",
         "lips to edge, farthest (mm)" => "The farthest the lips can be from the edge. It limits how hard a low note can be blown before it overblows.",
+        "lips wider for low notes" => "Flute players open the lips wider for low notes: more air in the jet, a louder low register. 0 keeps one width.",
+        "lips farther for low notes" => "Flute players draw the lips back from the edge for low notes: a longer jet, a fuller low register. Too much and the lowest notes jump up an octave.",
+        "level balance (low notes up)" => "Not physics: a volume correction by note that raises the low register and lowers the top. 0 is the model as it is, where the low register is much the quieter.",
         "breath noise in the jet" => "Turbulence of the jet: the breathy part of a flute's tone.",
         "blowing pressure at A4 (Pa)" => "Mouth pressure for A4 at a medium breath. The pressure for other notes follows their frequency (about 0.8 Pa per Hz on a real flute).",
         "reed opening x" => "Upper register: reed opening relative to the lower register. Players close up for high notes.",
@@ -484,7 +487,8 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     if let Some(e) = &m.embouchure {
         // the jet as the engine sets it for the note fingered (rt/src/engine.rs)
         let f = on_horn.map_or(440.0, |k| 440.0 * 2f64.powf((k as f64 - 69.0 + m.pitch as f64) / 12.0));
-        let (pj, j) = (d.pm * f / 440.0, &par.jet);
+        let j = &par.jet;
+        let pj = d.pm * (f / 440.0).powf(j.rise);
         let uj = (2.0 * pj.max(0.0) / 1.2).sqrt();
         let w = (j.phase * (d.h / 1.0e-3) * d.lip_pos * j.conv * uj / f).clamp(j.w_min, j.w_max);
         group(ui, "Jet, at this breath");
@@ -758,6 +762,9 @@ impl eframe::App for App {
                     if slider(ui, "lips to edge, nearest (mm)", &mut w0, 1.5..=8.0, false) { p.jet.w_min = w0 / 1000.0; params_changed = true }
                     if slider(ui, "lips to edge, farthest (mm)", &mut w1, 6.0..=16.0, false) { p.jet.w_max = w1 / 1000.0; params_changed = true }
                     params_changed |= slider(ui, "breath noise in the jet", &mut p.jet.noise, 0.0..=0.2, false);
+                    params_changed |= slider(ui, "lips wider for low notes", &mut p.jet.widen, 0.0..=2.0, false);
+                    params_changed |= slider(ui, "lips farther for low notes", &mut p.jet.reach, 0.0..=2.0, false);
+                    params_changed |= slider(ui, "level balance (low notes up)", &mut p.jet.balance, 0.0..=1.5, false);
                     ui.label(egui::RichText::new("A flute has no reed. The pressure rises with the note, in proportion to its frequency; the player keeps the jet's travel time a fixed part of the note's period.").small().color(egui::Color32::from_gray(140)));
                 } else {
                 group(ui, "Reed (can stop the note!)");

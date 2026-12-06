@@ -12,7 +12,10 @@
   "cut": 0.2,
   "growth": 0.5,
   "delta": 1.0,
-  "angle": 2.0
+  "angle": 2.0,
+  "widen": 1.5,
+  "reach": 1.0,
+  "balance": 1.1
  },
  "P": {
   "vent_g": 1.65,
@@ -20,7 +23,7 @@
   "g_pp": 0.921875,
   "g_mf": 1.0,
   "g_ff": 1.2,
-  "low_g": 0.885,
-  "low_below": 68
+  "low_g": 0.75,
+  "low_below": 64
  }
 }
