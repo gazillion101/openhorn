@@ -147,7 +147,7 @@ proptest! {
     #[test]
     fn overtone_matches(k in 0usize..KINDS.len(), n in 0u8..128) {
         if let Some(v) = ask(&format!("wx.overtone {k} {n}")) {
-            prop_assert_eq!((v["k"].as_u64().unwrap(), v["stopped"].as_bool().unwrap()), (overtone(KINDS[k].0, n) as u64, stopped(KINDS[k].0, n)));
+            prop_assert_eq!((v["k"].as_u64().unwrap(), v["stopped"].as_bool().unwrap(), v["scaled"].as_bool().unwrap()), (overtone(KINDS[k].0, n) as u64, stopped(KINDS[k].0, n), scaled(KINDS[k].0)));
         }
     }
 

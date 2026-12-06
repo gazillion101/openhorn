@@ -306,11 +306,15 @@ pub struct Jet {
     /// How the jet's gain falls for slow waves: two high-pass poles at this times (jet speed / `h`), rad/s. 0: off.
     #[serde(default)]
     pub hp: f64,
+    /// Not physics: how firmly the player holds the overtone aimed at, as the quality factor of a resonance at the
+    /// note on the jet's wave. Without it an overtone flute's note depends on the details of the attack. 0: off.
+    #[serde(default)]
+    pub focus: f64,
 }
 
 impl Default for Jet {
     fn default() -> Jet {
-        Jet { h: 1.0e-3, b: 10.0e-3, widen: 0.0, rise: 1.0, balance: 0.0, w_min: 3.0e-3, reach: 0.0, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02, lag: 0.0, hp: 0.0 }
+        Jet { h: 1.0e-3, b: 10.0e-3, widen: 0.0, rise: 1.0, balance: 0.0, w_min: 3.0e-3, reach: 0.0, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02, lag: 0.0, hp: 0.0, focus: 0.0 }
     }
 }
 
@@ -581,6 +585,7 @@ pub struct Engine {
     e_q: f64,
     e_lp: [f64; 2],
     e_hp: [f64; 2],
+    e_bp: [f64; 2],
     e_hist: Vec<f64>,
     e_pos: usize,
     /// Frequency of the note the player aims the jet at, Hz (on this horn at its own size).
@@ -711,6 +716,7 @@ impl Engine {
             e_q: 0.0,
             e_lp: [0.0; 2],
             e_hp: [0.0; 2],
+            e_bp: [0.0; 2],
             e_hist: vec![0.0; if m.embouchure.is_some() { 4096 } else { 0 }],
             e_pos: 0,
             jet_f: 440.0,
@@ -963,6 +969,15 @@ impl Engine {
                     self.e_lp[1] += k * (self.e_lp[0] - self.e_lp[1]);
                     vd = self.e_lp[1];
                 }
+                if j.focus > 0.0 {
+                    // the player holds the overtone aimed at: a resonance at the note on the jet's wave, gain 1 and no
+                    // delay at the note itself, less and out of step for the overtones beside it
+                    let f1 = 2.0 * (PI * self.jet_f * DT).sin();
+                    self.e_bp[0] += f1 * self.e_bp[1];
+                    let high = vd - self.e_bp[0] - self.e_bp[1] / j.focus;
+                    self.e_bp[1] += f1 * high;
+                    vd = self.e_bp[1] / j.focus;
+                }
                 if j.hp > 0.0 {
                     // a jet amplifies slow waves less (its growth falls with the Strouhal number): two high-pass poles
                     let k = 1.0 - (-DT * j.hp * uj / j.h).exp();
@@ -1156,6 +1171,7 @@ impl Engine {
         self.e_q = 0.0;
         self.e_lp = [0.0; 2];
         self.e_hp = [0.0; 2];
+        self.e_bp = [0.0; 2];
         self.e_hist.iter_mut().for_each(|x| *x = 0.0);
         self.last = 0.0;
         self.resets += 1;

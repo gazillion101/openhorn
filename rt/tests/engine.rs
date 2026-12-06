@@ -448,6 +448,31 @@ fn chindinkalu_sounds_its_overtones() {
     }
 }
 
+/// The fujara as we play it: no fingering; every note sounds in tune on the harmonic nearest to it, the pipe's
+/// length changed for the remainder.
+#[test]
+fn fujara_plays_every_note_in_tune() {
+    use openhorn_rt::chain::ChainParams;
+    use openhorn_rt::control::{overtone, scaled, stopped};
+    use openhorn_rt::voice::Voice;
+    let m = Model::parse(include_str!("../fujara_v1.json"), "fujara").unwrap();
+    assert_eq!((m.kind, m.holes.len(), m.top()), (Kind::Fujara, 0, 86));
+    assert!(scaled(Kind::Fujara) && !scaled(Kind::Chindinkalu));
+    assert_eq!((overtone(Kind::Fujara, 55), overtone(Kind::Fujara, 69), stopped(Kind::Fujara, 69), overtone(Kind::Fujara, 86)), (4, 10, false, 24));
+    // G3 (2nd harmonic), A4 (5th, lengthened), E5 (7th, shortened), C6 (11th)
+    for note in [55u8, 69, 76, 84] {
+        let mut v = Voice::new(&m, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
+        v.set_note(Some(note));
+        let x: Vec<f64> = (0..48000).map(|_| v.sample(0.7, 0.0)).collect();
+        let s = &x[28000..];
+        assert!(s.iter().map(|a: &f64| a * a).sum::<f64>() > 1e-4, "note {note} is silent");
+        // the wave repeats after the tempered note's period, and not after that of a note a semitone away
+        let want = 440.0 * 2f64.powf((note as f64 - 69.0) / 12.0);
+        let corr = |hz: f64| { let l = (48000.0 / hz).round() as usize; (0..s.len() - 1000).map(|i| s[i] * s[i + l]).sum::<f64>() / (0..s.len() - 1000).map(|i| s[i] * s[i]).sum::<f64>() };
+        assert!(corr(want) > 0.7 && corr(want) > corr(want * 1.06) && corr(want) > corr(want / 1.06), "note {note}: {} at its period, {} and {} a semitone away", corr(want), corr(want * 1.06), corr(want / 1.06));
+    }
+}
+
 /// The built-in recorders: 8 holes, a window as the embouchure hole, fingerings from the chart (forks, a pinched thumb).
 #[test]
 fn recorder_models_load() {

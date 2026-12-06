@@ -1,7 +1,7 @@
 {-# OPTIONS --safe #-}
 -- Wire adapter only: one request line in, one JSON line out.
 --   "ops"                       → {"ops":["checksum",...]}
---   KIND in a request is the instrument kind's place in "wx.kinds": 0 saxophone, 1 clarinet, 2 duduk, 3 flute, 4 kaval, 5 ney, 6 trumpet, 7 trombone, 8 horn, 9 tuba, 10 recorder, 11 ganassi, 12 fistula, 13 chindinkalu
+--   KIND in a request is the instrument kind's place in "wx.kinds": 0 saxophone, 1 clarinet, 2 duduk, 3 flute, 4 kaval, 5 ney, 6 trumpet, 7 trombone, 8 horn, 9 tuba, 10 recorder, 11 ganassi, 12 fistula, 13 chindinkalu, 14 fujara
 --   "<op> <int> <int> ..."      → {"v":N} | {"v":true|false} | {"bytes":[...]} | {"data":[...]|null}
 --   anything that does not read → {"error":"Bad"}
 module Oracle where
@@ -200,7 +200,7 @@ bytesOut bs = "{\"bytes\":" ++ jsonList bs ++ "}"
 -- Instrument kinds on the wire: by name in a horn file, by place in this list in a request
 
 allKinds : List Kind
-allKinds = saxophone ∷ clarinet ∷ duduk ∷ flute ∷ kaval ∷ ney ∷ trumpet ∷ trombone ∷ horn ∷ tuba ∷ recorder ∷ ganassi ∷ fistula ∷ chindinkalu ∷ []
+allKinds = saxophone ∷ clarinet ∷ duduk ∷ flute ∷ kaval ∷ ney ∷ trumpet ∷ trombone ∷ horn ∷ tuba ∷ recorder ∷ ganassi ∷ fistula ∷ chindinkalu ∷ fujara ∷ []
 
 kindText : Kind → String
 kindText saxophone = "saxophone"
@@ -217,6 +217,7 @@ kindText recorder  = "recorder"
 kindText ganassi   = "ganassi"
 kindText fistula   = "fistula"
 kindText chindinkalu = "chindinkalu"
+kindText fujara      = "fujara"
 
 kindP : ℕ → Maybe Kind
 kindP 0 = just saxophone
@@ -233,6 +234,7 @@ kindP 10 = just recorder
 kindP 11 = just ganassi
 kindP 12 = just fistula
 kindP 13 = just chindinkalu
+kindP 14 = just fujara
 kindP _ = nothing
 
 ------------------------------------------------------------------------
@@ -305,10 +307,10 @@ run wxChartOp ws with natsP ws
 ...   | just kind = "{\"closed\":" ++ NS.show (closed kind n) ++ ",\"half\":" ++ NS.show (halved kind n) ++ "}"
 ...   | nothing   = bad
 run wxChartOp ws | _ = bad
--- wx.overtone KIND NOTE: {"k":multiple of half the fundamental,"stopped":bool}
+-- wx.overtone KIND NOTE: {"k":multiple of half the fundamental,"stopped":bool,"scaled":bool}
 run wxOvertoneOp ws with natsP ws
 ... | just (k ∷ n ∷ []) with kindP k
-...   | just kind = "{\"k\":" ++ NS.show (overtone kind n) ++ ",\"stopped\":" ++ (if stopped kind n then "true" else "false") ++ "}"
+...   | just kind = "{\"k\":" ++ NS.show (overtone kind n) ++ ",\"stopped\":" ++ (if stopped kind n then "true" else "false") ++ ",\"scaled\":" ++ (if scaled kind then "true" else "false") ++ "}"
 ...   | nothing   = bad
 run wxOvertoneOp ws | _ = bad
 -- wx.slide KIND NOTE

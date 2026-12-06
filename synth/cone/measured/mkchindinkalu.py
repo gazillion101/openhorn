@@ -6,11 +6,11 @@ import sys, json, subprocess, numpy as np, soundfile as sf, clarinet_model as M
 import mkrim as R
 DX = R.DX
 CHART = [8, 8, 9, 10, 10, 11, 11, 12, 13, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24]; LOW = 67; NOTES = list(range(LOW, LOW + len(CHART))); CCS = (40, 70, 100, 127)
-G = dict(g_lo=0.9, g_hi=1.1, cut=0.25, hp=0.05, growth=None, lag=1.2e-4, balance=2.0, gain=15.0, length=1.72, bore_mm=28.0, window_mm=(14.0, 6.0), open_part=0.3, emb_len=6.0e-3, h=0.8e-3, w_min=0.5e-3, w_max=14.0e-3, pM=250.0, rise=2.0, phase=0.33, fund=98.0, air=27.0, lp=6000.0)
+G = dict(g_lo=0.6, g_hi=1.5, cut=0.0, hp=0.0, focus=6.0, growth=None, lag=1.2e-4, balance=2.0, gain=15.0, length=1.72, bore_mm=28.0, window_mm=(14.0, 6.0), open_part=0.3, emb_len=6.0e-3, h=0.8e-3, w_min=0.5e-3, w_max=14.0e-3, pM=250.0, rise=2.0, phase=0.33, fund=97.91, air=27.0, lp=6000.0)
 def build(**g):
     g = dict(G, **g); base = json.load(open("../../../rt/flute_v1.json")); m = json.loads(json.dumps(base)); p = m["params"]; N = int(round(g["length"] / DX)); r = g["bore_mm"] / 2000
     p["jet"].update(h=g["h"], b=g["window_mm"][0] / 1000, w_min=g["w_min"], w_max=g["w_max"], widen=0.0, reach=0.0, balance=0.0)
-    for k in ("rise", "phase", "cut", "growth", "lag", "hp", "balance"):
+    for k in ("rise", "phase", "cut", "growth", "lag", "hp", "balance", "focus"):
         if g[k] is not None: p["jet"][k] = g[k]
     if g["pM"] is not None: p["pM"] = g["pM"]
     p.update(g_pp=g["g_lo"], g_mf=1.0, g_ff=g["g_hi"], g_thr=0.0)       # the breath changes the blowing pressure less than on other horns: the pressure chooses the overtone

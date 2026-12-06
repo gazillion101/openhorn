@@ -115,6 +115,15 @@
 --    pipe where two are equally near. The notes are the pipe's own: untempered (the 7th harmonic at F5 is a third
 --    of a semitone flat), and two keys can share an overtone (G4 and G sharp 4). Outside 67 to 86 the horn is
 --    scaled by octaves as for the other kinds. No register vent, no holes.
+-- Fujara (owner, 2026-12-06: "Our Fujara should just be an overtone scalable thing. No good fingering exists, so
+-- we should modify the length"). Ours, to confirm (2026-12-06):
+--  * `fujara`: an overtone flute with a G2 (43) fundamental and no fingering: no holes are used and the end stays
+--    open. Every note from 55 (G3) to 86 (D6) sounds on the harmonic of the pipe nearest to it (`overtone`: twice
+--    the harmonic's number, so always even), the lower one where two are equally near, and the pipe's length is
+--    changed by the remainder so that the note is in tune (`scaled`). At most 3 semitones of length either way
+--    (around B3), under 1 from F sharp 5 up.
+--  * A real fujara's three holes and its natural scale are not modelled. Outside 55 to 86 the horn is scaled by
+--    octaves as for the other kinds.
 module WxControl where
 
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
@@ -123,7 +132,7 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _*_; _<ᵇ_; _≡�
 
 -- The kinds of instrument (a horn file names one; Oracle: "wx.kinds").
 data Kind : Set where
-  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula chindinkalu : Kind
+  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula chindinkalu fujara : Kind
 
 lowNote firstTop register : Kind → ℕ
 lowNote  saxophone = 49
@@ -140,6 +149,7 @@ lowNote  recorder  = 65
 lowNote  ganassi   = 67
 lowNote  fistula   = 65
 lowNote  chindinkalu = 67
+lowNote  fujara      = 55
 firstTop saxophone = 64      -- top of the first register
 firstTop clarinet  = 68
 firstTop duduk     = 66      -- its only register
@@ -154,6 +164,7 @@ firstTop recorder  = 80
 firstTop ganassi   = 81
 firstTop fistula   = 80
 firstTop chindinkalu = 86
+firstTop fujara      = 86
 register saxophone = 12      -- semitones the second register sounds above the first with the same fingering
 register clarinet  = 19
 register duduk     = 12      -- never used: no note on the horn is above its first register
@@ -168,6 +179,7 @@ register recorder  = 12
 register ganassi   = 12
 register fistula   = 12
 register chindinkalu = 12
+register fujara      = 12
 
 -- The top note of a horn with this many tone holes. Saxophone: 15 without palm keys: 76; 20 with all five: 81.
 -- Clarinet: 82, the top of the second register.
@@ -186,6 +198,7 @@ topNote recorder  h = 89
 topNote ganassi   h = 88
 topNote fistula   h = 89
 topNote chindinkalu h = 86
+topNote fujara      h = 86
 
 -- Octaves a note must come down (fuel 11 covers 0 … 127), at most 2.
 downs : (highNote : ℕ) → ℕ → ℕ → ℕ
@@ -263,6 +276,7 @@ rung recorder  s = 0
 rung ganassi   s = 0
 rung fistula   s = 0
 rung chindinkalu s = 0
+rung fujara      s = 0
 
 halfAt : Kind → ℕ → Bool
 halfAt saxophone s = false
@@ -279,6 +293,7 @@ halfAt recorder  s = false
 halfAt ganassi   s = false
 halfAt fistula   s = false
 halfAt chindinkalu s = false
+halfAt fujara      s = false
 
 lipAt : Kind → ℕ → ℕ
 lipAt saxophone s = 0
@@ -295,6 +310,7 @@ lipAt recorder  s = 0
 lipAt ganassi   s = 0
 lipAt fistula   s = 0
 lipAt chindinkalu s = 0
+lipAt fujara      s = 0
 
 holes : Kind → ℕ → ℕ
 holes k m = rung k (step k m)
@@ -442,6 +458,7 @@ secondPartial recorder  = 0
 secondPartial ganassi   = 0
 secondPartial fistula   = 0
 secondPartial chindinkalu = 0
+secondPartial fujara      = 0
 
 brass : Kind → Bool
 brass k = 0 <ᵇ secondPartial k
@@ -495,6 +512,7 @@ closedChart recorder  = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 251 ∷ 246 ∷ 
 closedChart ganassi   = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 250 ∷ 247 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 124 ∷ 124 ∷ 120 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ []
 closedChart fistula   = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 251 ∷ 246 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 62 ∷ 124 ∷ 122 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ 110 ∷ 108 ∷ 76 ∷ []
 closedChart chindinkalu = []
+closedChart fujara      = []
 halvedChart saxophone = []
 halvedChart clarinet  = []
 halvedChart duduk     = []
@@ -509,6 +527,7 @@ halvedChart recorder  = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 2 ∷ 0 
 halvedChart ganassi   = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 130 ∷ 128 ∷ 130 ∷ 130 ∷ 128 ∷ 128 ∷ 128 ∷ []
 halvedChart fistula   = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ []
 halvedChart chindinkalu = []
+halvedChart fujara      = []
 
 closed halved : Kind → ℕ → ℕ
 closed k m = nth (closedChart k) (m ∸ lowNote k)
@@ -540,6 +559,7 @@ overtoneChart recorder    = []
 overtoneChart ganassi     = []
 overtoneChart fistula     = []
 overtoneChart chindinkalu = 8 ∷ 8 ∷ 9 ∷ 10 ∷ 10 ∷ 11 ∷ 11 ∷ 12 ∷ 13 ∷ 13 ∷ 14 ∷ 15 ∷ 16 ∷ 17 ∷ 18 ∷ 19 ∷ 20 ∷ 21 ∷ 23 ∷ 24 ∷ []
+overtoneChart fujara      = 4 ∷ 4 ∷ 4 ∷ 4 ∷ 6 ∷ 6 ∷ 6 ∷ 6 ∷ 6 ∷ 6 ∷ 8 ∷ 8 ∷ 8 ∷ 8 ∷ 10 ∷ 10 ∷ 10 ∷ 10 ∷ 12 ∷ 12 ∷ 12 ∷ 14 ∷ 14 ∷ 16 ∷ 16 ∷ 16 ∷ 18 ∷ 20 ∷ 20 ∷ 22 ∷ 22 ∷ 24 ∷ []
 
 overtone : Kind → ℕ → ℕ
 overtone k m = nth (overtoneChart k) (m ∸ lowNote k)
@@ -547,6 +567,30 @@ overtone k m = nth (overtoneChart k) (m ∸ lowNote k)
 -- The far end stopped by a finger: the odd multiples.
 stopped : Kind → ℕ → Bool
 stopped k m = (overtone k m) % 2 ≡ᵇ 1
+
+-- Whether the pipe's length is changed so that the overtone sounds the tempered note (a fujara as we play it), or the
+-- overtone sounds as the pipe gives it (a chindinkalu).
+scaled : Kind → Bool
+scaled saxophone   = false
+scaled clarinet    = false
+scaled duduk       = false
+scaled flute       = false
+scaled kaval       = false
+scaled ney         = false
+scaled trumpet     = false
+scaled trombone    = false
+scaled horn        = false
+scaled tuba        = false
+scaled recorder    = false
+scaled ganassi     = false
+scaled fistula     = false
+scaled chindinkalu = false
+scaled fujara      = true
+
+-- Fujara: G3 on the 2nd harmonic, G4 on the 4th, A4 on the 5th (lengthened), D6 on the 12th; never stopped.
+fujara-chart : (overtone fujara 55 ≡ᵇ 4) ∧ (overtone fujara 67 ≡ᵇ 8) ∧ (overtone fujara 69 ≡ᵇ 10) ∧ (overtone fujara 86 ≡ᵇ 24) ∧ not (stopped fujara 69)
+             ∧ (Data.List.Base.length (overtoneChart fujara) ≡ᵇ 32) ∧ scaled fujara ∧ not (scaled chindinkalu) ∧ not (vent fujara 86) ∧ inRange fujara 86 ∧ (holes fujara 70 ≡ᵇ 0) ≡ true
+fujara-chart = refl
 
 -- G4 is the 4th harmonic of the open pipe, A4 the 9th multiple with the end stopped, G5 the 8th harmonic, D6 the 12th.
 chindinkalu-chart : (overtone chindinkalu 67 ≡ᵇ 8) ∧ not (stopped chindinkalu 67) ∧ (overtone chindinkalu 69 ≡ᵇ 9) ∧ stopped chindinkalu 69
