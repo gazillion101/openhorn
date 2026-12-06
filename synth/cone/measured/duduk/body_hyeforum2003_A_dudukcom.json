@@ -1,0 +1,27 @@
+{
+  "instrument": "Armenian duduk in A (reference figures given by 'MosJan', signing as 'Moses of Duduk.com', a duduk seller)",
+  "source_type": "forum post by a seller; partial figures only",
+  "citation": "User 'MosJan', post of 25 Nov 2003, thread 'Duduk', HyeForum",
+  "url": "https://hyeforum.com/topic/7568-duduk/",
+  "accessed": "2026-12-06",
+  "licence": "none stated (forum post)",
+  "units": "mm",
+  "reference_point": "as stated: 'top to bottom', 'from the top to the first top hole', 'from middle of #1 hole to middle of #6', 'from bottom of your duduk to the bottom hole'",
+  "total_length_mm": 355,
+  "top_to_first_top_hole_mm": 43,
+  "hole1_centre_to_hole6_centre_mm": 157,
+  "bottom_end_to_bottom_hole_mm": 59,
+  "bore_diameter_mm": {
+    "value": 11,
+    "as_stated": "inside hole diameter - is 11mm in some part even up to 15mm (if it's tuned)",
+    "note": "Suggests the bore is not uniform: locally enlarged where the maker tuned it. Location of the wider parts not stated."
+  },
+  "outer_diameter_mm": 23,
+  "wall_thickness_mm": {
+    "value": 6,
+    "derived": true,
+    "note": "(23-11)/2, my arithmetic"
+  },
+  "holes": [],
+  "holes_comment": "No per-hole table. In the unmarked A instrument of the same thread, #1..#6 sums to 153 mm (vs 157 here)."
+}

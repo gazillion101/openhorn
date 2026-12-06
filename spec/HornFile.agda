@@ -50,6 +50,9 @@
 --  * Kind of instrument. A horn file may say it is a clarinet (WxControl.Kind); one that says nothing is a saxophone.
 --    A clarinet has exactly the 18 tone holes of its first register (WxControl: 50 to 68) and no palm keys; the other
 --    rules here are the same for both kinds. Its pitch (below) is counted against the clarinet in B flat, not the alto.
+-- Ours, to confirm (2026-12-06):
+--  * A duduk (WxControl.Kind) has exactly the 12 tone holes of its one octave (WxControl: 54 to 66). It needs no vent;
+--    vents a file lists are judged as for the other kinds and never opened. Its pitch is counted against the duduk in A.
 -- Not decided here: limits on radii, hole sizes, the mouthpiece; the engine takes what the file says.
 -- Physics, not a rule (rt/src/engine.rs, synth/cone/alto.py): c = 343 m/s * sqrt((273.15 + T) / 293.15),
 -- density = 1.2 kg/m^3 * 293.15 / (273.15 + T); the length of a cell does not change with temperature.
@@ -59,12 +62,13 @@ open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _<ᵇ_; _≡ᵇ_)
-open import WxControl using (Kind; saxophone; clarinet; lowNote; firstTop)
+open import WxControl using (Kind; saxophone; clarinet; duduk; lowNote; firstTop)
 
 toneHoles palmHoles : Kind → ℕ
 toneHoles k = firstTop k ∸ lowNote k     -- the first register's
 palmHoles saxophone = 5                  -- at most this many more above them (WxControl: palm keys)
 palmHoles clarinet  = 0
+palmHoles duduk     = 0
 
 inBore : (cells position : ℕ) → Bool
 inBore cells p = (0 <ᵇ p) ∧ (p <ᵇ cells)
@@ -141,6 +145,13 @@ clarinet-19-rejected = refl
 
 clarinet-15-rejected : valid clarinet 20 0 0 (15 ∷ 14 ∷ 13 ∷ 12 ∷ 11 ∷ 10 ∷ 9 ∷ 8 ∷ 7 ∷ 6 ∷ 5 ∷ 4 ∷ 3 ∷ 2 ∷ 1 ∷ []) [] ≡ false
 clarinet-15-rejected = refl
+
+-- A duduk with 12 holes and no vent is accepted; one with 13 is not.
+duduk-valid : valid duduk 40 0 0 (36 ∷ 33 ∷ 30 ∷ 27 ∷ 24 ∷ 21 ∷ 18 ∷ 15 ∷ 12 ∷ 9 ∷ 6 ∷ 3 ∷ []) [] ≡ true
+duduk-valid = refl
+
+duduk-13-rejected : valid duduk 40 0 0 (38 ∷ 36 ∷ 33 ∷ 30 ∷ 27 ∷ 24 ∷ 21 ∷ 18 ∷ 15 ∷ 12 ∷ 9 ∷ 6 ∷ 3 ∷ []) [] ≡ false
+duduk-13-rejected = refl
 
 -- The v14 horn (cone, 233 cells) is accepted.
 v14-valid : valid saxophone 233 0 0 (201 ∷ 186 ∷ 173 ∷ 160 ∷ 151 ∷ 142 ∷ 130 ∷ 121 ∷ 111 ∷ 102 ∷ 93 ∷ 85 ∷ 77 ∷ 69 ∷ 61 ∷ [])

@@ -10,10 +10,11 @@ pub enum Kind {
     #[default]
     Saxophone,
     Clarinet,
+    Duduk,
 }
 
 /// Every kind, in the order the oracle numbers them ("wx.kinds"), with its name in a horn file.
-pub const KINDS: [(Kind, &str); 2] = [(Kind::Saxophone, "saxophone"), (Kind::Clarinet, "clarinet")];
+pub const KINDS: [(Kind, &str); 3] = [(Kind::Saxophone, "saxophone"), (Kind::Clarinet, "clarinet"), (Kind::Duduk, "duduk")];
 
 impl Kind {
     /// Lowest note on the horn, all holes closed.
@@ -21,6 +22,7 @@ impl Kind {
         match self {
             Kind::Saxophone => 49,
             Kind::Clarinet => 50,
+            Kind::Duduk => 54,
         }
     }
     /// Top note of the first register.
@@ -28,6 +30,7 @@ impl Kind {
         match self {
             Kind::Saxophone => 64,
             Kind::Clarinet => 68,
+            Kind::Duduk => 66,
         }
     }
     /// Semitones the second register sounds above the first with the same fingering: an octave, or a twelfth.
@@ -35,6 +38,7 @@ impl Kind {
         match self {
             Kind::Saxophone => 12,
             Kind::Clarinet => 19,
+            Kind::Duduk => 12,
         }
     }
     /// Tone holes of the first register, one per semitone above the lowest note.
@@ -45,7 +49,7 @@ impl Kind {
     pub fn palm_holes(self) -> usize {
         match self {
             Kind::Saxophone => 5,
-            Kind::Clarinet => 0,
+            Kind::Clarinet | Kind::Duduk => 0,
         }
     }
     /// Its place in `KINDS`, as the oracle numbers kinds.
@@ -53,6 +57,7 @@ impl Kind {
         match self {
             Kind::Saxophone => 0,
             Kind::Clarinet => 1,
+            Kind::Duduk => 2,
         }
     }
     /// Is this note on the horn a palm-key note (a saxophone's notes above its second register)? Not a rule of the
@@ -60,7 +65,7 @@ impl Kind {
     pub fn palm(self, on_horn: u8) -> bool {
         match self {
             Kind::Saxophone => on_horn > 76,
-            Kind::Clarinet => false,
+            Kind::Clarinet | Kind::Duduk => false,
         }
     }
 }
@@ -71,6 +76,7 @@ pub fn top_note(kind: Kind, tone_holes: usize) -> u8 {
     match kind {
         Kind::Saxophone => (61 + tone_holes) as u8,
         Kind::Clarinet => 82,
+        Kind::Duduk => 66,
     }
 }
 pub const MAX_DOWN: i32 = 2;

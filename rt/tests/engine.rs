@@ -342,3 +342,14 @@ fn clarinet_model_loads() {
     assert_eq!((holes(m.kind, 69), vent(m.kind, 69)), (0, true));
     assert_eq!(vent_of(m.kind, &[69], 82), Some(0));
 }
+
+/// The built-in duduk: 12 tone holes, one octave on the horn (54 to 66), no vent ever, the rest by size.
+#[test]
+fn duduk_model_loads() {
+    let m = Model::parse(include_str!("../duduk_v1.json"), "duduk").unwrap();
+    assert_eq!(m.kind, Kind::Duduk);
+    assert_eq!((m.holes.len(), m.top(), m.vents.len()), (12, 66, 0));
+    assert_eq!(place(m.kind, 67, m.top()), Place { on_horn: 55, oct: 1 });
+    assert_eq!((holes(m.kind, 66), vent(m.kind, 66)), (12, false));
+    assert_eq!(vent_of(m.kind, &[], 66), None);
+}

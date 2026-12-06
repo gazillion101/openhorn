@@ -84,6 +84,7 @@ impl Panel {
         match kind {
             Kind::Saxophone => &[(Panel::Player, "Player"), (Panel::Horn, "Horn"), (Panel::Tuning, "Tuning")],
             Kind::Clarinet => &[(Panel::Player, "Player"), (Panel::Horn, "Clarinet"), (Panel::Tuning, "Tuning")],
+            Kind::Duduk => &[(Panel::Player, "Player"), (Panel::Horn, "Duduk"), (Panel::Tuning, "Tuning")],
         }
     }
     /// The panels every instrument is followed by.
@@ -105,6 +106,8 @@ fn words(kind: Kind) -> Words {
             about: "A saxophone as physics: the air column with its tone holes, the mouthpiece and the reed, solved sample by sample. No samples, no oscillators." },
         Kind::Clarinet => Words { upper: "Clarion register (relative to the chalumeau)", vents: "register vent", neck: "barrel", straight: "grey: a straight tube",
             about: "A clarinet as physics: a cylinder with its tone holes and bell, the mouthpiece and the reed, solved sample by sample. It overblows a twelfth because the tube is closed at the reed. No samples, no oscillators." },
+        Kind::Duduk => Words { upper: "", vents: "register vents", neck: "reed", straight: "grey: a straight tube",
+            about: "A duduk as physics: a short cylinder with its tone holes and a large, soft double reed, solved sample by sample. The reed is so slow that the pipe never jumps to a higher register: one octave on the horn, the rest by size. No samples, no oscillators." },
     }
 }
 
@@ -665,10 +668,12 @@ impl eframe::App for App {
                 });
                 params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false);
                 if kind == Kind::Saxophone { params_changed |= slider(ui, "lip position on the palm keys x", &mut p.lip_palm, 0.5..=1.2, false); }
-                group(ui, wd.upper);
-                params_changed |= slider(ui, "blowing pressure x", &mut p.vent_g, 0.5..=2.5, false);
-                params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
-                params_changed |= slider(ui, "lip damping x", &mut p.vent_qr, 0.3..=12.0, true);
+                if kind != Kind::Duduk {                        // a duduk has one register
+                    group(ui, wd.upper);
+                    params_changed |= slider(ui, "blowing pressure x", &mut p.vent_g, 0.5..=2.5, false);
+                    params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
+                    params_changed |= slider(ui, "lip damping x", &mut p.vent_qr, 0.3..=12.0, true);
+                }
                 group(ui, "Reed (can stop the note!)");
                 params_changed |= slider(ui, "reed resonance (Hz)", &mut p.fr, 400.0..=8000.0, true);
                 if p.k_reed > 0.0 {
@@ -908,6 +913,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let m = Model::load(&model_path)?;
         let (name, id, transpose) = match (m.kind, m.pitch) {
             (Kind::Clarinet, _) => ("Clarinet", "clarinet", 10 + m.pitch),
+            (Kind::Duduk, _) => ("Duduk", "duduk", 9 + m.pitch),
             (Kind::Saxophone, 7) => ("Soprano saxophone", "soprano", 10),
             (Kind::Saxophone, -5) => ("Tenor saxophone", "tenor", -2),
             (Kind::Saxophone, -12) => ("Baritone saxophone", "baritone", -9),
@@ -919,12 +925,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if std::path::Path::new(&model_path).exists() { alto.model = Model::load(&model_path)?; alto.path = model_path.clone() }
         (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v6.json"), 10)?, alto,
               built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v5.json"), -2)?, built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v2.json"), -9)?,
-              built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?], 1)
+              built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?,
+              built_in("Duduk in A", "duduk", include_str!("../../duduk_v1.json"), 9)?], 1)
     };
     let (model, model_path) = (instruments[start].model.clone(), instruments[start].path.clone());
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
     // also carry "name", "transpose", and the instrument it is for: "instrument" (alto, tenor, soprano, baritone,
-    // clarinet) or, in older files, "size" (the saxophone's pitch against the alto).
+    // clarinet, duduk) or, in older files, "size" (the saxophone's pitch against the alto).
     let mut presets = vec![Preset { name: "As started".to_string(), chain: chain0.clone(), transpose: None, params: serde_json::Value::Null, inst: None }];
     let mut add = |t: &str, fallback: &str| -> Result<(), Box<dyn std::error::Error>> {
         let (c, v): (ChainParams, serde_json::Value) = (serde_json::from_str(t)?, serde_json::from_str(t)?);
@@ -936,7 +943,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), params: v["params"].clone(), inst }) }
         Ok(())
     };
-    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json")] { add(t, "preset")? }
+    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json")] { add(t, "preset")? }
     if let Some(dir) = arg(&args, "--presets") {
         let mut files: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "json")).collect();
         files.sort();

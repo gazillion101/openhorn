@@ -1,0 +1,48 @@
+{
+  "citation": "S. Maugeais, J.-P. Dalmont, 'What makes the duduk special', Acta Acustica 8, 60 (2024), DOI 10.1051/aacus/2024037",
+  "url": "https://doi.org/10.1051/aacus/2024037",
+  "pdf": "https://acta-acustica.edpsciences.org/articles/aacus/pdf/2024/01/aacus240044.pdf",
+  "hal_record": "https://hal.science/hal-04908129 (notice only, no file)",
+  "licence": "CC BY (per OpenAlex / Semantic Scholar metadata; gold open access). Not checked on the article page.",
+  "accessed": "2026-12-06",
+  "IMPORTANT": "I could NOT open the article: the publisher site answers 403 (bot wall) to curl and WebFetch. Every value below was obtained from search-engine result snippets/summaries of the article text. Treat all of it as UNVERIFIED until checked against the PDF. Figures 1 (body dimensions, A duduk by Simon, mm), 5 (reed tip photo), 6 (reed bore model, mm), Table 1 (fingerings) and Table 2 (reed parameters) were not retrieved.",
+  "instrument": "A duduk, maker Simon; artificial mouth; input impedance per fingering measured with a CTTM impedance sensor",
+  "reed_geometry": {
+    "length_mm": 105,
+    "shape": "single piece of cane ('bamboo' in the paper); conical at the end that fits the body, flattened at the other",
+    "tip_width_w_mm": 18,
+    "opening_area_mm2": 5.4,
+    "mean_opening_height_H_mm": 0.3,
+    "H_note": "opening modelled as a rectangle w x H; 5.4/18 = 0.30 mm. 'typical value that ensures the duduk can produce a sound'; the opening changes with humidity and is reset with the regulator while playing",
+    "bore_model": "cone next to the body followed by a cylinder (Fig. 6, dimensions in mm, NOT retrieved); 'cannot be modelled as a simple volume as its size is not small compared to that of the duduk body'",
+    "regulator": "movable regulator on the reed; moving it toward the body closes the opening and raises the pitch (as summarised in the snippet)"
+  },
+  "reed_model_parameters": {
+    "model": "clarinet-type single-degree-of-freedom reed, four parameters, coupled to measured input impedance",
+    "resonance_frequency_Fr_Hz": 480,
+    "Fr_lower_bound_Hz": 471,
+    "quality_factor_Qr": 3.3,
+    "Qr_range_tested": [
+      2.3,
+      3.8
+    ],
+    "stiffness_K_MPa_per_m": 15,
+    "closing_pressure_Pcr_Pa": {
+      "typical_used": 4500,
+      "one_measurement": 3500,
+      "note": "drifts as the reed dries"
+    },
+    "air": {
+      "rho_kg_m3": 1.2,
+      "c_m_s": 340
+    },
+    "Zc": "rho*c/(pi R^2), R = resonator entry radius (value not retrieved)"
+  },
+  "findings": [
+    "Low reed resonance frequency (about 480 Hz) and heavy damping are 'the main specificity of the duduk'; the second register cannot be played (CFA 2025 abstract of the same authors: 'une anche tres amortie et de frequence propre tres basse qui ne permet pas de jouer le second registre').",
+    "Lower octave (fingerings G-1 to G): playing frequency follows the first input-impedance peak. For the three highest notes it does not; reed dynamics set the intonation.",
+    "Spectrum: fundamental dominant, other harmonics more than 10 dB below; 2nd harmonic small for low notes and growing for higher ones; 3rd harmonic higher for low notes and almost absent for high ones.",
+    "Range about an octave and a fourth; one tone higher by pressing the lips, experienced players one semitone more; bending up to about 230 cents on fingering C+1."
+  ],
+  "follow_up": "Same authors, 'Une interface web pour l'etude du fonctionnement du duduk', CFA 2025 (HAL hal-05365963, notice only): refines the model with a double-reed flow model and the vocal tract; real-time web demonstrator. URL of the demonstrator not found."
+}
