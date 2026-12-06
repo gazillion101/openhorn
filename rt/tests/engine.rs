@@ -394,6 +394,33 @@ fn brass_models_load() {
     assert_eq!((slide(Kind::Trumpet, 69), slide(Kind::Trumpet, 72), slide(Kind::Trombone, 45)), (1, 2, 1));
 }
 
+/// The gnus fistula (a fictitious instrument): the recorder's chart, a soprano by its size, and a buzzing membrane
+/// that puts energy into the upper harmonics and can be switched off.
+#[test]
+fn fistula_buzzes() {
+    use openhorn_rt::control::chart;
+    use openhorn_rt::chain::ChainParams;
+    use openhorn_rt::voice::Voice;
+    let m = Model::parse(include_str!("../fistula_v1.json"), "fistula").unwrap();
+    assert_eq!((m.kind, m.holes.len(), m.pitch, m.oversize, m.top()), (Kind::Fistula, 8, 7, 7, 89));
+    assert!(m.membrane.is_some() && m.embouchure.is_some());
+    assert_eq!(chart(Kind::Fistula, 65), chart(Kind::Recorder, 65));
+    // roughness of the waveform: the mean square of the second difference against the mean square
+    let rough = |buzz: f64| {
+        let mut v = Voice::new(&m, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
+        v.set_buzz(buzz);
+        v.set_note(Some(77));
+        let x: Vec<f64> = (0..48000).map(|_| v.sample(0.7, 0.0)).collect();
+        let s = &x[24000..];
+        assert!(s.iter().all(|a: &f64| a.is_finite()));
+        let e: f64 = s.iter().map(|a| a * a).sum();
+        assert!(e > 1e-6, "silent");
+        s.windows(3).map(|w| (w[2] - 2.0 * w[1] + w[0]).powi(2)).sum::<f64>() / e
+    };
+    let (with, without) = (rough(1.0), rough(0.0));
+    assert!(with > 2.0 * without, "the membrane should add upper harmonics: {with} against {without}");
+}
+
 /// The built-in recorders: 8 holes, a window as the embouchure hole, fingerings from the chart (forks, a pinched thumb).
 #[test]
 fn recorder_models_load() {

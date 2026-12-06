@@ -48,7 +48,7 @@ pub struct Voice {
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch, top: model.top(), kind: model.kind }
+                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -61,6 +61,9 @@ impl Voice {
 
     /// Listening direction in degrees from the bore's axis, 0 to 180 (spec/HornFile.agda).
     pub fn set_listen(&mut self, deg: f64) { self.eng.set_listen(deg.clamp(0.0, 180.0)) }
+
+    /// How much of a buzzing membrane's motion is felt and heard, 0 to 1 (nothing on a horn without one).
+    pub fn set_buzz(&mut self, amount: f64) { if let Some(m) = &mut self.eng.mem { m.amount = amount.clamp(0.0, 1.0) } }
 
     /// `note`: the fingered MIDI note (after transpose), if any yet.
     pub fn set_note(&mut self, note: Option<u8>) {

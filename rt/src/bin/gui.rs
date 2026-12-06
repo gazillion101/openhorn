@@ -25,6 +25,8 @@ struct Shared {
     transpose: AtomicI32,
     size: AtomicI32,
     listen: AtomicI32,
+    /// A buzzing membrane's amount, in thousandths.
+    buzz: AtomicI32,
     fine: std::sync::atomic::AtomicBool,
     volume: AtomicU64,
     bend_range: AtomicU64,
@@ -92,7 +94,7 @@ impl Panel {
             Kind::Trombone => &[(Panel::Player, "Player"), (Panel::Horn, "Trombone"), (Panel::Tuning, "Tuning")],
             Kind::Horn => &[(Panel::Player, "Player"), (Panel::Horn, "French horn"), (Panel::Tuning, "Tuning")],
             Kind::Tuba => &[(Panel::Player, "Player"), (Panel::Horn, "Tuba"), (Panel::Tuning, "Tuning")],
-            Kind::Recorder | Kind::Ganassi => &[(Panel::Player, "Player"), (Panel::Horn, "Recorder"), (Panel::Tuning, "Tuning")],
+            Kind::Recorder | Kind::Ganassi | Kind::Fistula => &[(Panel::Player, "Player"), (Panel::Horn, "Recorder"), (Panel::Tuning, "Tuning")],
         }
     }
     /// The panels every instrument is followed by.
@@ -119,7 +121,7 @@ fn words(kind: Kind) -> Words {
             about: "A clarinet as physics: a cylinder with its tone holes and bell, the mouthpiece and the reed, solved sample by sample. It overblows a twelfth because the tube is closed at the reed. No samples, no oscillators." },
         Kind::Duduk => Words { upper: "", vents: "register vents", neck: "body", mouth: "reed", gap: "Height of the slit at the flattened end of the cane, as the lips and the bridle hold it. A wet reed stands about 2 mm open by itself; the lips press it nearly shut. A looser lip opens it: louder and flatter.", straight: "grey: a straight tube",
             about: "A duduk as physics: a short cylinder with its tone holes and its reed, one wide tube of cane pressed flat at the end the player blows, with no mouthpiece, solved sample by sample. The reed is so slow that the pipe never jumps to a higher register: one octave on the horn, the rest by size. No samples, no oscillators." },
-        Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi => Words { upper: "Second register (relative to the first)", vents: "register vents (a flute has none)", neck: "cork", mouth: "embouchure hole", gap: "", straight: "grey: a straight tube",
+        Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi | Kind::Fistula => Words { upper: "Second register (relative to the first)", vents: "register vents (a flute has none)", neck: "cork", mouth: "embouchure hole", gap: "", straight: "grey: a straight tube",
             about: "A flute as physics: a tube open at both ends with its tone holes, and the player's air jet crossing the embouchure hole and splitting on its edge, solved sample by sample. No reed; the jet's speed and length choose the register. No samples, no oscillators." },
     }
 }
@@ -142,6 +144,7 @@ struct App {
     /// Semitones the horn is scaled from its own size (0 = as built).
     resize: i32,
     listen: i32,
+    buzz: i32,
     /// Fine tuning overlay on (off by default: the horn plays as it is).
     fine: bool,
     status: String,
@@ -325,6 +328,11 @@ fn eq_graph(ui: &mut egui::Ui, eq: &mut [[f64; 3]; 5]) -> bool {
 
 /// The instrument as it is in the model: the bore to scale with its tone holes (open ones light, following the
 /// fingered note), the octave vents, the mouthpiece as its volume, and the reed at the opening the breath sets now.
+/// Instruments that exist only in books: they get a menu of their own.
+fn fictitious(kind: Kind) -> bool {
+    matches!(kind, Kind::Fistula)
+}
+
 fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64, lip: f64) {
     let n = m.n_cells;
     let (rp, vmp, t_hole): (Vec<f64>, f64, f64) = match &m.bore {
@@ -582,12 +590,26 @@ impl eframe::App for App {
                     let mut pick: Option<(usize, usize)> = None;
                     let title = format!("{}  ·  {}", self.instruments[self.inst].name, if self.preset == 0 { "As built" } else { self.presets[self.preset].name.as_str() });
                     ui.menu_button(egui::RichText::new(title).strong(), |ui| {
-                        for (i, ins) in self.instruments.iter().enumerate() {
-                            let label = if i == self.inst { egui::RichText::new(ins.name).color(ACCENT) } else { egui::RichText::new(ins.name) };
+                        // real instruments first; the fictitious ones (from books) in a menu of their own
+                        let (inst, preset, presets) = (self.inst, self.preset, &self.presets);
+                        let mut entry = |ui: &mut egui::Ui, i: usize, name: &str| {
+                            let label = if i == inst { egui::RichText::new(name).color(ACCENT) } else { egui::RichText::new(name) };
                             ui.menu_button(label, |ui| {
-                                for (j, pr) in self.presets.iter().enumerate() {
+                                for (j, pr) in presets.iter().enumerate() {
                                     if j != 0 && pr.inst != Some(i) { continue }
-                                    if ui.selectable_label(i == self.inst && j == self.preset, if j == 0 { "As built" } else { pr.name.as_str() }).clicked() { pick = Some((i, j)); ui.close_menu() }
+                                    if ui.selectable_label(i == inst && j == preset, if j == 0 { "As built" } else { pr.name.as_str() }).clicked() { pick = Some((i, j)); ui.close_menu() }
+                                }
+                            });
+                        };
+                        for (i, ins) in self.instruments.iter().enumerate() {
+                            if !fictitious(ins.model.kind) { entry(ui, i, ins.name) }
+                        }
+                        if self.instruments.iter().any(|ins| fictitious(ins.model.kind)) {
+                            ui.separator();
+                            let on = fictitious(self.instruments[inst].model.kind);
+                            ui.menu_button(if on { egui::RichText::new("Fictitious instruments").color(ACCENT) } else { egui::RichText::new("Fictitious instruments") }, |ui| {
+                                for (i, ins) in self.instruments.iter().enumerate() {
+                                    if fictitious(ins.model.kind) { entry(ui, i, ins.name) }
                                 }
                             });
                         }
@@ -633,6 +655,10 @@ impl eframe::App for App {
                 } else                 if self.tab == Panel::Horn {
                     row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false);
                     sh.listen.store(self.listen, Ordering::Relaxed);
+                    if self.model.membrane.is_some() {
+                        row(ui, "membrane buzz (thousandths; 0 = no membrane)", &mut self.buzz, 0..=1000, false);
+                        sh.buzz.store(self.buzz, Ordering::Relaxed);
+                    }
                     // the picture shows what is fingered on the horn: the sounding note less the horn size
                     let fingered = if note == 255 { 255 } else { (note as i32 - self.size()).clamp(0, 127) as u32 };
                     horn_view(ui, &self.model, &self.params, fingered, breath as f64, lip as f64);
@@ -924,6 +950,8 @@ impl App {
             self.params0 = self.model.params.clone();
             self.listen = self.model.listen_deg.round() as i32;
             sh.listen.store(self.listen, Ordering::Relaxed);
+            self.buzz = self.model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32);
+            sh.buzz.store(self.buzz, Ordering::Relaxed);
             self.preset_params();
             *sh.new_params.lock().unwrap() = None;
             sh.transpose.store(self.transpose, Ordering::Relaxed);
@@ -985,6 +1013,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         voice.fine = s3.fine.load(Ordering::Relaxed);
         let l = s3.listen.load(Ordering::Relaxed);
         if l != listen { listen = l; voice.set_listen(l as f64) }
+        voice.set_buzz(s3.buzz.load(Ordering::Relaxed) as f64 / 1000.0);
         let volume = f64::from_bits(s3.volume.load(Ordering::Relaxed));
         let key = s3.key.load(Ordering::Relaxed);
         let note = if key == 255 { 255 } else { (key as i32 + s3.transpose.load(Ordering::Relaxed)).clamp(0, 127) as u32 };
@@ -1039,6 +1068,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (Kind::Ney, _) => ("Ney", "ney", 12 + m.pitch),
             (Kind::Recorder, _) => ("Baroque recorder", "recorder", 12 + m.pitch),
             (Kind::Ganassi, _) => ("Renaissance recorder", "ganassi", 12 + m.pitch),
+            (Kind::Fistula, _) => ("Gnus fistula", "fistula", 12 + m.pitch),
             (Kind::Trumpet, _) => ("Trumpet", "trumpet", m.pitch),
             (Kind::Trombone, _) => ("Trombone", "trombone", -12 + m.pitch),
             (Kind::Horn, _) => ("French horn", "horn", -12 + m.pitch),
@@ -1061,6 +1091,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               built_in("Ney", "ney", include_str!("../../ney_v1.json"), 12)?,
               built_in("Baroque recorder", "recorder", include_str!("../../recorder_v1.json"), 12)?,
               built_in("Renaissance recorder", "ganassi", include_str!("../../ganassi_v1.json"), 12)?,
+              built_in("Gnus fistula", "fistula", include_str!("../../fistula_v1.json"), 19)?,
               built_in("Trumpet", "trumpet", include_str!("../../trumpet_v1.json"), 0)?,
               built_in("Trombone", "trombone", include_str!("../../trombone_v1.json"), -12)?,
               built_in("French horn", "horn", include_str!("../../horn_v1.json"), -12)?,
@@ -1090,7 +1121,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let transpose0 = instruments[start].transpose;
     let sh = Arc::new(Shared {
-        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), fine: std::sync::atomic::AtomicBool::new(false),
+        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), fine: std::sync::atomic::AtomicBool::new(false),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
         xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0),
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
@@ -1147,7 +1178,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rt_status = if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20) } else { String::new() };
 
     let app = App {
-        sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, resize: 0, listen: model.listen_deg.round() as i32, fine: false,
+        sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), fine: false,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };

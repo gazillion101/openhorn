@@ -96,6 +96,13 @@
 --    G4 to D6, then E flat 6 and E6 from Ganassi's own chart (1535).
 --  * `vent` flags the notes with the thumb hole pinched (from 81 on the baroque alto, 82 on the Ganassi): the player
 --    blows for the upper register. No vent hole. Top note: 89 and 88; beyond, the horn is scaled by octaves.
+-- Gnus fistula (owner, 2026-12-06: "let's add a hypothetical acoustic instrument gnus fistula"; the flutiau bourru of
+-- B. Vian's story L'Ecrevisse, in N. Mavlevich's Russian "гнус фистула"). The story gives no construction.
+-- Ours, to confirm (2026-12-06):
+--  * `fistula`: a small duct pipe with 8 holes, fingered exactly as the baroque recorder (`recorder`): the same
+--    chart, lowest note on the horn 65, thumb pinched from 81, top note 89. It is a soprano in C: its horn file
+--    gives the size (HornFile: pitch 7, so the lowest note sounds C5). Its gruff voice is a buzzing membrane over a
+--    side hole, which is the horn file's matter, not a fingering rule.
 module WxControl where
 
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
@@ -104,7 +111,7 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _*_; _<ᵇ_; _≡�
 
 -- The kinds of instrument (a horn file names one; Oracle: "wx.kinds").
 data Kind : Set where
-  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi : Kind
+  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula : Kind
 
 lowNote firstTop register : Kind → ℕ
 lowNote  saxophone = 49
@@ -119,6 +126,7 @@ lowNote  horn      = 35
 lowNote  tuba      = 28
 lowNote  recorder  = 65
 lowNote  ganassi   = 67
+lowNote  fistula   = 65
 firstTop saxophone = 64      -- top of the first register
 firstTop clarinet  = 68
 firstTop duduk     = 66      -- its only register
@@ -131,6 +139,7 @@ firstTop horn      = 77
 firstTop tuba      = 58
 firstTop recorder  = 80
 firstTop ganassi   = 81
+firstTop fistula   = 80
 register saxophone = 12      -- semitones the second register sounds above the first with the same fingering
 register clarinet  = 19
 register duduk     = 12      -- never used: no note on the horn is above its first register
@@ -143,6 +152,7 @@ register horn      = 12
 register tuba      = 12
 register recorder  = 12
 register ganassi   = 12
+register fistula   = 12
 
 -- The top note of a horn with this many tone holes. Saxophone: 15 without palm keys: 76; 20 with all five: 81.
 -- Clarinet: 82, the top of the second register.
@@ -159,6 +169,7 @@ topNote horn      h = 77
 topNote tuba      h = 58
 topNote recorder  h = 89
 topNote ganassi   h = 88
+topNote fistula   h = 89
 
 -- Octaves a note must come down (fuel 11 covers 0 … 127), at most 2.
 downs : (highNote : ℕ) → ℕ → ℕ → ℕ
@@ -234,6 +245,7 @@ rung horn      s = 0
 rung tuba      s = 0
 rung recorder  s = 0
 rung ganassi   s = 0
+rung fistula   s = 0
 
 halfAt : Kind → ℕ → Bool
 halfAt saxophone s = false
@@ -248,6 +260,7 @@ halfAt horn      s = false
 halfAt tuba      s = false
 halfAt recorder  s = false
 halfAt ganassi   s = false
+halfAt fistula   s = false
 
 lipAt : Kind → ℕ → ℕ
 lipAt saxophone s = 0
@@ -262,6 +275,7 @@ lipAt horn      s = 0
 lipAt tuba      s = 0
 lipAt recorder  s = 0
 lipAt ganassi   s = 0
+lipAt fistula   s = 0
 
 holes : Kind → ℕ → ℕ
 holes k m = rung k (step k m)
@@ -407,6 +421,7 @@ secondPartial horn      = 41
 secondPartial tuba      = 34
 secondPartial recorder  = 0
 secondPartial ganassi   = 0
+secondPartial fistula   = 0
 
 brass : Kind → Bool
 brass k = 0 <ᵇ secondPartial k
@@ -458,6 +473,7 @@ closedChart horn      = []
 closedChart tuba      = []
 closedChart recorder  = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 251 ∷ 246 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 62 ∷ 124 ∷ 122 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ 110 ∷ 108 ∷ 76 ∷ []
 closedChart ganassi   = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 250 ∷ 247 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 124 ∷ 124 ∷ 120 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ []
+closedChart fistula   = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 251 ∷ 246 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 62 ∷ 124 ∷ 122 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ 110 ∷ 108 ∷ 76 ∷ []
 halvedChart saxophone = []
 halvedChart clarinet  = []
 halvedChart duduk     = []
@@ -470,6 +486,7 @@ halvedChart horn      = []
 halvedChart tuba      = []
 halvedChart recorder  = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ []
 halvedChart ganassi   = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 130 ∷ 128 ∷ 130 ∷ 130 ∷ 128 ∷ 128 ∷ 128 ∷ []
+halvedChart fistula   = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ []
 
 closed halved : Kind → ℕ → ℕ
 closed k m = nth (closedChart k) (m ∸ lowNote k)
@@ -484,6 +501,12 @@ recorder-chart : (closed recorder 65 ≡ᵇ 255) ∧ (halved recorder 65 ≡ᵇ 
                ∧ not (vent recorder 80) ∧ vent recorder 81 ∧ vent ganassi 82 ∧ (holes recorder 70 ≡ᵇ 0) ∧ (slide ganassi 70 ≡ᵇ 0)
                ∧ inRange recorder 89 ∧ pitchKept recorder 89 29 85 ∧ inRange ganassi 88 ∧ pitchKept ganassi 88 31 82 ≡ true
 recorder-chart = refl
+
+-- Gnus fistula: the baroque chart.
+fistula-chart : (closed fistula 65 ≡ᵇ 255) ∧ (closed fistula 67 ≡ᵇ 254) ∧ (closed fistula 81 ≡ᵇ 124) ∧ (halved fistula 81 ≡ᵇ 128)
+              ∧ (Data.List.Base.length (closedChart fistula) ≡ᵇ 25) ∧ (Data.List.Base.length (halvedChart fistula) ≡ᵇ 25)
+              ∧ not (vent fistula 80) ∧ vent fistula 81 ∧ inRange fistula 89 ∧ (holes fistula 70 ≡ᵇ 0) ≡ true
+fistula-chart = refl
 
 -- The other kinds have neither half holes nor a bending lip.
 plain-kinds : not (half flute 61) ∧ (lipUp flute 73 ≡ᵇ 0) ∧ not (half saxophone 50) ∧ (lipUp clarinet 82 ≡ᵇ 0) ∧ (lipUp duduk 66 ≡ᵇ 0) ≡ true
