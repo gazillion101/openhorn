@@ -6,15 +6,15 @@ import sys, json, numpy as np
 from concurrent.futures import ThreadPoolExecutor
 import mkrim as R
 kind = sys.argv[1]; base = json.load(open("../../../rt/flute_v1.json")); sp = R.SPEC[kind]; NOTES = list(range(sp["low"], sp["top"] + 1)); tags = iter(range(10 ** 6)); CCS = (60, 110)
-G = dict(wall=4.0e-3, open_part=0.3, emb_len=3.0e-3 if kind == "kaval" else 8.0e-3, lip_len=0.0, half_open=0.5, air=27.0)
+G = dict(wall=4.0e-3, open_part=0.3, emb_len=3.0e-3 if kind == "kaval" else 8.0e-3, lip_len=0.0, half_open=0.25 if "window_mm2" in sp else 0.5, air=27.0)
 def cents(g, ccs=CCS):
     o = R.play(kind, R.rim(kind, base, **g), ccs=ccs, tag="v%d" % next(tags)); return o
 def score(g):
     o = cents(g); c = np.array([[o[(n, cc)][1] if o[(n, cc)][0] != "-" else 400.0 for n in NOTES] for cc in CCS]); c = np.clip(c, -400, 400)
     return -float(np.mean(np.abs(c - np.median(c)) + 0.3 * np.abs(c))) - 3.0 * sum(v[0] != "=" for v in o.values())
-MOVES = [(k, f) for k, fs in (("emb_len", (0.7, 1.4)), ("open_part", (0.75, 1.33)), ("wall", (0.75, 1.33)), ("half_open", (0.7, 1.3)), ("phase", (0.85, 1.18)), ("vent_gx", (0.9, 1.1))) for f in fs]
+MOVES = [(k, f) for k, fs in (("emb_len", (0.7, 1.4)), ("open_part", (0.75, 1.33)), ("wall", (0.75, 1.33)), ("half_open", (0.7, 1.3)), ("phase", (0.85, 1.18)), ("vent_gx", (0.8, 1.25)), ("pM", (0.8, 1.25)), ("h", (0.8, 1.25))) for f in fs]
 def moved(g, mv):
-    g = dict(g); g[mv[0]] = g.get(mv[0], dict(phase=base["params"]["jet"]["phase"], vent_gx=1.0).get(mv[0])) * mv[1]; return g
+    g = dict(g); g[mv[0]] = g.get(mv[0], dict(phase=base["params"]["jet"]["phase"], vent_gx=1.0, pM=base["params"]["pM"], h=sp.get("jet", {}).get("h", base["params"]["jet"]["h"])).get(mv[0])) * mv[1]; return g
 def build(g, **kw):
     g = dict(g); vg = g.pop("vent_gx", 1.0); m = R.rim(kind, base, **g, **kw); m["params"]["vent_g"] = base["params"]["vent_g"] * vg; return m
 _rim = R.rim

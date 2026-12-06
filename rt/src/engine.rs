@@ -465,6 +465,7 @@ pub struct Engine {
     target: Vec<bool>,
     /// A tone hole held half open (a kaval's or a ney's note between two holes), and how far open that is.
     half: Option<usize>,
+    goals: Option<(u8, u8)>,
     half_open: f64,
     open: Vec<f64>,
     uh: Vec<f64>,
@@ -585,6 +586,7 @@ impl Engine {
             hvol,
             target: vec![false; nh],
             half: None,
+            goals: None,
             half_open: m.half_open,
             open: vec![0.0; nh],
             uh: vec![0.0; nh],
@@ -671,6 +673,20 @@ impl Engine {
     /// Fingering: the `n_open` tone holes nearest the bell are open; `vent_for` is the note on the horn, which opens
     /// the register vent that serves it (spec/WxControl.agda `ventOf`).
     /// `instant` skips the pad travel (start-up).
+    /// A recorder's fingering: bit j of `closed` closes tone hole j (counted from the bell), bit j of `half` leaves it
+    /// half open; the others are open. Holes need not open in order (fork fingerings).
+    pub fn set_chart(&mut self, closed: u8, half: u8, instant: bool) {
+        self.goals = Some((closed, half));
+        for j in 0..self.target.len() {
+            self.target[j] = j < self.n_tone && j < 8 && closed >> j & 1 == 0;
+            if instant {
+                self.open[j] = self.goal(j);
+                if self.open[j] == 0.0 { self.uh[j] = 0.0 }
+            }
+        }
+        self.refresh_caps();
+    }
+
     /// Hold this tone hole (counted from the bell) half open from the next `set_fingering` on; None: no half hole.
     pub fn set_half(&mut self, hole: Option<usize>) {
         self.half = hole.filter(|&j| j < self.n_tone);
@@ -678,6 +694,7 @@ impl Engine {
 
     #[inline]
     fn goal(&self, j: usize) -> f64 {
+        if let Some((_, h)) = self.goals { if j < 8 && h >> j & 1 == 1 { return self.half_open } }
         if self.half == Some(j) { self.half_open } else if self.target[j] { 1.0 } else { 0.0 }
     }
 
@@ -821,7 +838,7 @@ impl Engine {
         for j in 0..nh {
             let o = self.open[j];
             if o > 0.0 {
-                let closing = if self.half == Some(j) { 0.0 } else { (1.0 - o) * 3000.0 };      // a pad on its way; a finger half over a hole stays
+                let closing = if self.half == Some(j) || self.goals.map_or(false, |(_, h)| j < 8 && h >> j & 1 == 1) { 0.0 } else { (1.0 - o) * 3000.0 };      // a pad on its way; a finger half over a hole stays
                 self.uh[j] += DT * (o * self.p[self.hnode[j]] as f64 / self.lh[j] - (self.a_lo / self.hb[j] + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs());
                 if self.ring.is_empty() {
                     rad += self.uh[j];

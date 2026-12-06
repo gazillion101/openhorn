@@ -1,7 +1,7 @@
 //! Control rules. The rules are spec/WxControl.agda and spec/HornFile.agda; tests/spec.rs checks this file against the oracle.
 
 /// Operations of the spec this module implements (vocabulary handshake).
-pub const OPS: [&str; 16] = ["wx.kinds", "wx.place", "wx.holes", "wx.half", "wx.lip", "wx.slide", "wx.vent", "wx.ventof", "wx.midi", "wx.fingered", "wx.horn", "wx.air", "wx.end", "wx.listen", "wx.pitch", "wx.reed"];
+pub const OPS: [&str; 17] = ["wx.kinds", "wx.place", "wx.holes", "wx.half", "wx.lip", "wx.slide", "wx.chart", "wx.vent", "wx.ventof", "wx.midi", "wx.fingered", "wx.horn", "wx.air", "wx.end", "wx.listen", "wx.pitch", "wx.reed"];
 
 /// The kinds of instrument (spec/WxControl.agda `Kind`). A horn file names its kind; one that names none is a saxophone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
@@ -18,10 +18,12 @@ pub enum Kind {
     Trombone,
     Horn,
     Tuba,
+    Recorder,
+    Ganassi,
 }
 
 /// Every kind, in the order the oracle numbers them ("wx.kinds"), with its name in a horn file.
-pub const KINDS: [(Kind, &str); 10] = [(Kind::Saxophone, "saxophone"), (Kind::Clarinet, "clarinet"), (Kind::Duduk, "duduk"), (Kind::Flute, "flute"), (Kind::Kaval, "kaval"), (Kind::Ney, "ney"), (Kind::Trumpet, "trumpet"), (Kind::Trombone, "trombone"), (Kind::Horn, "horn"), (Kind::Tuba, "tuba")];
+pub const KINDS: [(Kind, &str); 12] = [(Kind::Saxophone, "saxophone"), (Kind::Clarinet, "clarinet"), (Kind::Duduk, "duduk"), (Kind::Flute, "flute"), (Kind::Kaval, "kaval"), (Kind::Ney, "ney"), (Kind::Trumpet, "trumpet"), (Kind::Trombone, "trombone"), (Kind::Horn, "horn"), (Kind::Tuba, "tuba"), (Kind::Recorder, "recorder"), (Kind::Ganassi, "ganassi")];
 
 impl Kind {
     /// Lowest note on the horn, all holes closed.
@@ -37,6 +39,8 @@ impl Kind {
             Kind::Trombone => 40,
             Kind::Horn => 35,
             Kind::Tuba => 28,
+            Kind::Recorder => 65,
+            Kind::Ganassi => 67,
         }
     }
     /// Top note of the first register.
@@ -52,6 +56,8 @@ impl Kind {
             Kind::Trombone => 74,
             Kind::Horn => 77,
             Kind::Tuba => 58,
+            Kind::Recorder => 80,
+            Kind::Ganassi => 81,
         }
     }
     /// Semitones the second register sounds above the first with the same fingering: an octave, or a twelfth.
@@ -59,7 +65,7 @@ impl Kind {
         match self {
             Kind::Saxophone => 12,
             Kind::Clarinet => 19,
-            Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => 12,
+            Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => 12,
         }
     }
     /// Tone holes of the first register: one per semitone above the lowest note, but a kaval has 11 (its bottom holes
@@ -70,6 +76,7 @@ impl Kind {
             Kind::Kaval => 11,
             Kind::Ney => 6,
             Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => 0,
+            Kind::Recorder | Kind::Ganassi => 8,
         }
     }
     /// Blown with a jet of air across a hole or a rim, not with a reed. Not a rule of the spec: it chooses the
@@ -80,7 +87,7 @@ impl Kind {
     /// Brass: the second partial of the open tube, sounding (spec `secondPartial`); 0 for the other kinds.
     pub fn second_partial(self) -> u8 {
         match self {
-            Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney => 0,
+            Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi => 0,
             Kind::Trumpet => 58,
             Kind::Trombone => 46,
             Kind::Horn => 41,
@@ -88,13 +95,13 @@ impl Kind {
         }
     }
     pub fn jet(self) -> bool {
-        matches!(self, Kind::Flute | Kind::Kaval | Kind::Ney)
+        matches!(self, Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi)
     }
     /// How many more holes a horn may have above those (a saxophone's palm keys).
     pub fn palm_holes(self) -> usize {
         match self {
             Kind::Saxophone => 5,
-            Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => 0,
+            Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => 0,
         }
     }
     /// Its place in `KINDS`, as the oracle numbers kinds.
@@ -110,6 +117,8 @@ impl Kind {
             Kind::Trombone => 7,
             Kind::Horn => 8,
             Kind::Tuba => 9,
+            Kind::Recorder => 10,
+            Kind::Ganassi => 11,
         }
     }
     /// Is this note on the horn a palm-key note (a saxophone's notes above its second register)? Not a rule of the
@@ -117,7 +126,7 @@ impl Kind {
     pub fn palm(self, on_horn: u8) -> bool {
         match self {
             Kind::Saxophone => on_horn > 76,
-            Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => false,
+            Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => false,
         }
     }
 }
@@ -136,6 +145,8 @@ pub fn top_note(kind: Kind, tone_holes: usize) -> u8 {
         Kind::Trombone => 74,
         Kind::Horn => 77,
         Kind::Tuba => 58,
+        Kind::Recorder => 89,
+        Kind::Ganassi => 88,
     }
 }
 pub const MAX_DOWN: i32 = 2;
@@ -180,7 +191,7 @@ pub fn holes(kind: Kind, on_horn: u8) -> usize {
         Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute => s,
         Kind::Kaval => if s < 2 { 3 } else { (s + 2).min(11) },
         Kind::Ney => [0, 0, 1, 1, 2, 3, 4, 5, 5].get(s).copied().unwrap_or(6),
-        Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => 0,
+        Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => 0,
     }
 }
 
@@ -196,14 +207,14 @@ pub fn half(kind: Kind, on_horn: u8) -> bool {
         Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute => false,
         Kind::Kaval => s == 1,
         Kind::Ney => s == 1 || s == 3 || s == 8,
-        Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => false,
+        Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => false,
     }
 }
 
 /// Semitones the lip bends the note up from its fingering (spec `lipUp`): a kaval's and a ney's notes above all holes open.
 pub fn lip_up(kind: Kind, on_horn: u8) -> u8 {
     match kind {
-        Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => 0,
+        Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => 0,
         Kind::Kaval | Kind::Ney => step(kind, on_horn).saturating_sub(9) as u8,
     }
 }
@@ -321,4 +332,18 @@ pub const MAX_LISTEN: i64 = 180;
 /// Is this listening direction (whole degrees) accepted (spec/HornFile.agda `listenOk`)?
 pub fn listen_valid(degrees: i64) -> bool {
     (0..=MAX_LISTEN).contains(&degrees)
+}
+
+/// Recorders: the fingering chart (spec `closed`, `halved`): which holes are closed and which half closed for a note on
+/// the horn, as bits counted from the foot (bit 0 the lowest hole, bit 7 the thumb hole). None for the other kinds,
+/// whose holes open in order (`holes`).
+pub fn chart(kind: Kind, on_horn: u8) -> Option<(u8, u8)> {
+    const RECORDER: [(u8, u8); 25] = [(255, 0), (254, 1), (254, 0), (252, 2), (252, 0), (251, 0), (246, 0), (240, 0), (236, 2), (224, 0), (216, 0), (192, 0), (160, 0), (96, 0), (32, 0), (62, 0), (124, 128), (122, 128), (116, 128), (112, 128), (104, 128), (96, 128), (110, 128), (108, 128), (76, 128)];
+    const GANASSI: [(u8, u8); 22] = [(255, 0), (254, 1), (254, 0), (252, 2), (252, 0), (250, 0), (247, 0), (240, 0), (236, 0), (224, 0), (216, 0), (192, 0), (160, 0), (96, 0), (32, 0), (124, 130), (124, 128), (120, 130), (116, 130), (112, 128), (104, 128), (96, 128)];
+    let t: &[(u8, u8)] = match kind {
+        Kind::Recorder => &RECORDER,
+        Kind::Ganassi => &GANASSI,
+        Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => return None,
+    };
+    Some(t.get(on_horn.saturating_sub(kind.low_note()) as usize).copied().unwrap_or((0, 0)))
 }
