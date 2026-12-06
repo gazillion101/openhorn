@@ -26,19 +26,42 @@
 --    highest first note not above it (the first such vent in the file if two name the same note), and no other.
 --    A real saxophone has two: a body vent from written D5 and a neck vent from A5. Older horn files name a vent
 --    for every note from 65 to 73: each still serves its note, and the last one serves the notes above.
+--
+-- Confirmed by the owner (2026-12-06: "rules are fine"): a second kind of instrument, the clarinet (owner, the same
+-- day: "add a new instrument - a clarinet"). A horn file says which kind it is; one that does not is a saxophone, and every rule above is unchanged
+-- for it. What differs on a clarinet (a cylinder closed at the reed: it overblows a twelfth, not an octave):
+--  * Notes on the horn are the sounding notes of a clarinet in B flat. Lowest note 50 (written E3), all holes closed.
+--  * First register (chalumeau): 50–68 (written E3 to B flat 4), one fingering each, holes = note − 50: 18 tone holes
+--    opened one after another from the bell, the throat notes included. A real clarinet has more holes than that and
+--    some forked fingerings; here, as on our saxophones, each semitone has one hole.
+--  * Second register (clarion): from 69 up, the fingering of the note a twelfth (19 semitones) below with the register
+--    vent open: 69–82 (written B4 to C6), so holes = note − 69. The top note is 82 however the horn is built.
+--  * Above 82 (the altissimo, which a real clarinet plays on its fifth resonance with other fingerings) and below 50
+--    the note is played on the horn scaled by whole octaves, as on the saxophone. Not decided: real altissimo fingerings.
+--  * No palm keys: a clarinet has exactly 18 tone holes (HornFile).
 module WxControl where
 
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
 open import Data.Integer.Base as ℤ using (ℤ; +_)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _*_; _<ᵇ_; _≡ᵇ_; _/_; _%_)
 
-lowNote firstTop : ℕ
-lowNote  = 49
-firstTop = 64      -- top of the first register
+-- The kinds of instrument (a horn file names one; Oracle: "wx.kinds").
+data Kind : Set where
+  saxophone clarinet : Kind
 
--- The top note of a horn with this many tone holes (15 without palm keys: 76; 20 with all five: 81).
-topNote : (toneHoles : ℕ) → ℕ
-topNote h = 61 + h
+lowNote firstTop register : Kind → ℕ
+lowNote  saxophone = 49
+lowNote  clarinet  = 50
+firstTop saxophone = 64      -- top of the first register
+firstTop clarinet  = 68
+register saxophone = 12      -- semitones the second register sounds above the first with the same fingering
+register clarinet  = 19
+
+-- The top note of a horn with this many tone holes. Saxophone: 15 without palm keys: 76; 20 with all five: 81.
+-- Clarinet: 82, the top of the second register.
+topNote : Kind → (toneHoles : ℕ) → ℕ
+topNote saxophone h = 61 + h
+topNote clarinet  h = 82
 
 -- Octaves a note must come down (fuel 11 covers 0 … 127), at most 2.
 downs : (highNote : ℕ) → ℕ → ℕ → ℕ
@@ -46,9 +69,9 @@ downs highNote zero    n = 0
 downs highNote (suc k) n = if highNote <ᵇ n then suc (downs highNote k (n ∸ 12)) else 0
 
 -- Octaves a note must go up, at most 3.
-ups : ℕ → ℕ → ℕ
-ups zero    n = 0
-ups (suc k) n = if n <ᵇ lowNote then suc (ups k (n + 12)) else 0
+ups : (low : ℕ) → ℕ → ℕ → ℕ
+ups low zero    n = 0
+ups low (suc k) n = if n <ᵇ low then suc (ups low k (n + 12)) else 0
 
 maxDown maxUp : ℕ
 maxDown = 2        -- horn at most 4× smaller (oct = +2)
@@ -62,12 +85,12 @@ record Place : Set where
 
 open import Data.Nat.Base using (_⊓_)
 
-place : (highNote : ℕ) → ℕ → Place
-place highNote n =
+place : Kind → (highNote : ℕ) → ℕ → Place
+place kind highNote n =
   let d = downs highNote 11 n ⊓ maxDown
-      u = ups 11 n ⊓ maxUp
+      u = ups (lowNote kind) 11 n ⊓ maxUp
   in if highNote <ᵇ n then place′ (foldInto (n ∸ d * 12)) (+ d)
-     else if n <ᵇ lowNote then place′ (foldInto (n + u * 12)) (ℤ.- (+ u))
+     else if n <ᵇ lowNote kind then place′ (foldInto (n + u * 12)) (ℤ.- (+ u))
      else place′ n (+ 0)
   where
     -- past the size limit: keep folding by octaves so the fingering is still valid
@@ -76,24 +99,25 @@ place highNote n =
     fd (suc k) m = if highNote <ᵇ m then fd k (m ∸ 12) else m
     fu : ℕ → ℕ → ℕ
     fu zero    m = m
-    fu (suc k) m = if m <ᵇ lowNote then fu k (m + 12) else m
+    fu (suc k) m = if m <ᵇ lowNote kind then fu k (m + 12) else m
     foldInto : ℕ → ℕ
     foldInto m = fu 11 (fd 11 m)
 
 -- On the horn: open tone holes (from the bell) and whether a register vent is open.
-holes : ℕ → ℕ
-holes m = if firstTop <ᵇ m then m ∸ 61 else m ∸ lowNote
+-- Second register: the fingering of the note one register interval below (saxophone: m − 61; clarinet: m − 69).
+holes : Kind → ℕ → ℕ
+holes k m = if firstTop k <ᵇ m then m ∸ (lowNote k + register k) else m ∸ lowNote k
 
-vent : ℕ → Bool
-vent m = firstTop <ᵇ m
+vent : Kind → ℕ → Bool
+vent k m = firstTop k <ᵇ m
 
 -- Which vent (its place in the file, from 0): the one with the highest first note not above the note.
 open import Data.List.Base using (List; []; _∷_)
 open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Product.Base using (_×_; _,_; proj₁)
 
-ventOf : (firstNotes : List ℕ) → (onHorn : ℕ) → Maybe ℕ
-ventOf vs m = if vent m then Data.Maybe.Base.map proj₁ (go 0 nothing vs) else nothing
+ventOf : Kind → (firstNotes : List ℕ) → (onHorn : ℕ) → Maybe ℕ
+ventOf kind vs m = if vent kind m then Data.Maybe.Base.map proj₁ (go 0 nothing vs) else nothing
   where
     better : ℕ → ℕ → Maybe (ℕ × ℕ) → Maybe (ℕ × ℕ)
     better i v nothing        = just (i , v)
@@ -133,39 +157,62 @@ open import Data.Bool.ListAction using (and)
 open import Data.Bool.Base using (not)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
--- Every MIDI note lands on a note the horn has, without palm keys (top 76) and with all five (top 81).
-inRange : (top : ℕ) → Bool
-inRange top = and (map (λ n → not (Place.onHorn (place top n) <ᵇ lowNote) ∧ not (top <ᵇ Place.onHorn (place top n))) (upTo 128))
+-- Every MIDI note lands on a note the horn has: a saxophone without palm keys (top 76) and with all five (top 81),
+-- and a clarinet (50 to 82).
+inRange : Kind → (top : ℕ) → Bool
+inRange kind top = and (map (λ n → not (Place.onHorn (place kind top n) <ᵇ lowNote kind) ∧ not (top <ᵇ Place.onHorn (place kind top n))) (upTo 128))
 
-place-in-range : inRange (topNote 15) ∧ inRange (topNote 20) ≡ true
+place-in-range : inRange saxophone (topNote saxophone 15) ∧ inRange saxophone (topNote saxophone 20) ∧ inRange clarinet (topNote clarinet 18) ≡ true
 place-in-range = refl
 
 -- A note the horn has is played as itself, at normal size.
-place-fixed : and (map (λ k → Place.onHorn (place (topNote 15) (lowNote + k)) ≡ᵇ (lowNote + k)) (upTo 28))
-            ∧ and (map (λ k → Place.onHorn (place (topNote 20) (lowNote + k)) ≡ᵇ (lowNote + k)) (upTo 33)) ≡ true
+fixedOn : Kind → (top count : ℕ) → Bool
+fixedOn kind top count = and (map (λ k → Place.onHorn (place kind top (lowNote kind + k)) ≡ᵇ (lowNote kind + k)) (upTo count))
+
+place-fixed : fixedOn saxophone (topNote saxophone 15) 28 ∧ fixedOn saxophone (topNote saxophone 20) 33 ∧ fixedOn clarinet (topNote clarinet 18) 33 ≡ true
 place-fixed = refl
 
--- Within the size limits the sounding pitch is the key pressed: onHorn + 12·oct = n (for 13 … 97).
-place-pitch : and (map (λ k → (let n = 13 + k ; pl = place (topNote 15) n in ℤ._≤ᵇ_ (+ n) ((+ Place.onHorn pl) ℤ.+ (+ 12) ℤ.* Place.oct pl) ∧ ℤ._≤ᵇ_ ((+ Place.onHorn pl) ℤ.+ (+ 12) ℤ.* Place.oct pl) (+ n))) (upTo 85)) ≡ true
+-- Within the size limits the sounding pitch is the key pressed: onHorn + 12·oct = n (saxophone: 13 … 97; clarinet: 14 … 103).
+pitchKept : Kind → (top from count : ℕ) → Bool
+pitchKept kind top from count = and (map (λ k → (let n = from + k ; pl = place kind top n in ℤ._≤ᵇ_ (+ n) ((+ Place.onHorn pl) ℤ.+ (+ 12) ℤ.* Place.oct pl) ∧ ℤ._≤ᵇ_ ((+ Place.onHorn pl) ℤ.+ (+ 12) ℤ.* Place.oct pl) (+ n))) (upTo count))
+
+place-pitch : pitchKept saxophone (topNote saxophone 15) 13 85 ∧ pitchKept clarinet (topNote clarinet 18) 14 90 ≡ true
 place-pitch = refl
 
--- The top note opens every tone hole the horn has.
-top-opens-all : (holes (topNote 15) ≡ᵇ 15) ∧ (holes (topNote 20) ≡ᵇ 20) ≡ true
+-- The top note opens every tone hole a saxophone has.
+top-opens-all : (holes saxophone (topNote saxophone 15) ≡ᵇ 15) ∧ (holes saxophone (topNote saxophone 20) ≡ᵇ 20) ≡ true
 top-opens-all = refl
 
+-- Clarinet: the top of the first register opens all 18 holes; the second register starts with all closed and the vent
+-- open, a twelfth above the lowest note, and ends with 13 open.
+clarinet-registers : (holes clarinet 50 ≡ᵇ 0) ∧ (holes clarinet 68 ≡ᵇ 18) ∧ not (vent clarinet 68)
+                   ∧ (holes clarinet 69 ≡ᵇ 0) ∧ vent clarinet 69 ∧ (holes clarinet 82 ≡ᵇ 13) ≡ true
+clarinet-registers = refl
+
+-- One octave above the clarinet's top note: the same fingering as an octave below, on a horn half the size.
+clarinet-above : (Place.onHorn (place clarinet 82 83) ≡ᵇ 71) ∧ (Place.onHorn (place clarinet 82 49) ≡ᵇ 61) ≡ true
+clarinet-above = refl
+
 -- Two vents as on a real saxophone (from 65 and from 71): the body vent up to 70, the neck vent from 71; none below 65.
-two-vents : ventOf (65 ∷ 71 ∷ []) 64 ≡ nothing
+two-vents : ventOf saxophone (65 ∷ 71 ∷ []) 64 ≡ nothing
 two-vents = refl
 
-two-vents-body : ventOf (65 ∷ 71 ∷ []) 70 ≡ just 0
+two-vents-body : ventOf saxophone (65 ∷ 71 ∷ []) 70 ≡ just 0
 two-vents-body = refl
 
-two-vents-neck : ventOf (65 ∷ 71 ∷ []) 81 ≡ just 1
+two-vents-neck : ventOf saxophone (65 ∷ 71 ∷ []) 81 ≡ just 1
 two-vents-neck = refl
 
 -- An older file with a vent for every note from 65 to 73: each note its own, the last one for the notes above.
-nine-vents : ventOf (65 ∷ 66 ∷ 67 ∷ 68 ∷ 69 ∷ 70 ∷ 71 ∷ 72 ∷ 73 ∷ []) 68 ≡ just 3
+nine-vents : ventOf saxophone (65 ∷ 66 ∷ 67 ∷ 68 ∷ 69 ∷ 70 ∷ 71 ∷ 72 ∷ 73 ∷ []) 68 ≡ just 3
 nine-vents = refl
 
-nine-vents-above : ventOf (65 ∷ 66 ∷ 67 ∷ 68 ∷ 69 ∷ 70 ∷ 71 ∷ 72 ∷ 73 ∷ []) 76 ≡ just 8
+nine-vents-above : ventOf saxophone (65 ∷ 66 ∷ 67 ∷ 68 ∷ 69 ∷ 70 ∷ 71 ∷ 72 ∷ 73 ∷ []) 76 ≡ just 8
 nine-vents-above = refl
+
+-- A clarinet's one register vent (from 69): shut in the first register, open through the second.
+clarinet-vent : ventOf clarinet (69 ∷ []) 68 ≡ nothing
+clarinet-vent = refl
+
+clarinet-vent-open : ventOf clarinet (69 ∷ []) 82 ≡ just 0
+clarinet-vent-open = refl

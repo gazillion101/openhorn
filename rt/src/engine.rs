@@ -210,6 +210,11 @@ pub struct Model {
     /// none given = 0). The fingerings and note numbers on the horn are the alto's.
     #[serde(default)]
     pub pitch: i32,
+    /// Kind of instrument (spec/WxControl.agda `Kind`; none given = a saxophone). It decides the fingerings: which
+    /// notes the horn has, how many tone holes, and the interval between its registers. On a clarinet the notes on
+    /// the horn are those of the clarinet in B flat, and `pitch` is counted against that instrument.
+    #[serde(default)]
+    pub kind: crate::control::Kind,
     /// Bore. Default: the v1-v10 cone (alto.py BORE).
     #[serde(default = "bore0")]
     pub bore: Bore,
@@ -250,9 +255,10 @@ fn bore0() -> Bore {
 }
 
 impl Model {
-    /// The horn's top note: 76 with the 15 tone holes of the first register, one more for each palm-key hole.
+    /// The horn's top note. Saxophone: 76 with the 15 tone holes of the first register, one more for each palm-key
+    /// hole. Clarinet: 82.
     pub fn top(&self) -> u8 {
-        crate::control::top_note(self.holes.len())
+        crate::control::top_note(self.kind, self.holes.len())
     }
 
     pub fn load(path: &str) -> Result<Model, String> {
@@ -264,7 +270,7 @@ impl Model {
     pub fn parse(s: &str, path: &str) -> Result<Model, String> {
         let m: Model = serde_json::from_str(s).map_err(|e| format!("{path}: {e}"))?;
         if !m.valid() {
-            return Err(format!("{path}: not a valid horn (spec/HornFile.agda: 15 to 20 tone holes from the bell upward, holes and vents inside the bore, radius tables of n_cells + 1 and n_cells entries, air between 0 and 45 degrees, bell end correction between 0.05 and 1)"));
+            return Err(format!("{path}: not a valid horn (spec/HornFile.agda: a saxophone's 15 to 20 or a clarinet's 18 tone holes from the bell upward, holes and vents inside the bore, radius tables of n_cells + 1 and n_cells entries, air between 0 and 45 degrees, bell end correction between 0.05 and 1)"));
         }
         Ok(m)
     }
@@ -277,7 +283,7 @@ impl Model {
         };
         let holes: Vec<usize> = self.holes.iter().map(|h| h.node).collect();
         let vents: Vec<usize> = self.vents.iter().map(|v| v.node).collect();
-        crate::control::horn_valid(self.n_cells, rp, rh, &holes, &vents) && crate::control::air_valid((self.air_c * 10.0).round() as i64)
+        crate::control::horn_valid(self.kind, self.n_cells, rp, rh, &holes, &vents) && crate::control::air_valid((self.air_c * 10.0).round() as i64)
             && crate::control::end_valid((self.end_corr * 1000.0).round() as i64)
             && crate::control::listen_valid(self.listen_deg.round() as i64)
             && crate::control::pitch_valid(self.pitch as i64)
@@ -312,6 +318,7 @@ pub struct Engine {
     ring: Vec<f64>,
     rpos: usize,
     n_tone: usize,
+    kind: crate::control::Kind,
     vent_notes: Vec<u8>,
     reed_span: usize,
     hb: Vec<f64>,
@@ -410,6 +417,7 @@ impl Engine {
             ldel: Vec::new(),
             rpos: 0,
             n_tone: m.holes.len(),
+            kind: m.kind,
             vent_notes: m.vents.iter().map(|v| v.note).collect(),
             reed_span: m.reed_span.clamp(1, n.max(2) - 1),
             hb,
@@ -485,7 +493,7 @@ impl Engine {
     /// the register vent that serves it (spec/WxControl.agda `ventOf`).
     /// `instant` skips the pad travel (start-up).
     pub fn set_fingering(&mut self, n_open: usize, vent_for: Option<u8>, instant: bool) {
-        let open_vent = vent_for.and_then(|n| crate::control::vent_of(&self.vent_notes, n));
+        let open_vent = vent_for.and_then(|n| crate::control::vent_of(self.kind, &self.vent_notes, n));
         for j in 0..self.target.len() {
             self.target[j] = if j < self.n_tone { j < n_open } else { open_vent == Some(j - self.n_tone) };
             if instant {

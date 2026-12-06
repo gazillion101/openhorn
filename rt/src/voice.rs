@@ -1,6 +1,6 @@
 //! One playable voice at 48 kHz: controller values in, sound out. Used by `play` (live) and `replay` (offline).
 use crate::chain::{Chain, ChainParams};
-use crate::control::{holes, place, vent};
+use crate::control::{holes, place, vent, Kind};
 use crate::engine::{Engine, Model, Params, Player};
 
 pub const OUT_SCALE: f64 = 1.0 / 60.0;       // model units -> roughly ±0.3 at full breath
@@ -40,12 +40,14 @@ pub struct Voice {
     pitch: i32,
     /// The horn's top note (Model::top).
     top: u8,
+    /// Kind of instrument (Model::kind): its fingering rules.
+    kind: Kind,
 }
 
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch, top: model.top() }
+                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch, top: model.top(), kind: model.kind }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -64,15 +66,16 @@ impl Voice {
         if let Some(n) = note {
             if self.cur_note != Some(n) || self.size != self.last_size {
                 self.last_size = self.size;
-                let pl = place((n as i32 - self.size).clamp(0, 127) as u8, self.top);
-                self.eng.set_fingering(holes(pl.on_horn), if vent(pl.on_horn) { Some(pl.on_horn) } else { None }, self.cur_note.is_none());
+                let k = self.kind;
+                let pl = place(k, (n as i32 - self.size).clamp(0, 127) as u8, self.top);
+                self.eng.set_fingering(holes(k, pl.on_horn), if vent(k, pl.on_horn) { Some(pl.on_horn) } else { None }, self.cur_note.is_none());
                 self.oct = pl.oct as f64;
-                self.vented = vent(pl.on_horn);
-                self.player.set_palm(pl.on_horn > 76);          // above the second register: the palm keys
+                self.vented = vent(k, pl.on_horn);
+                self.player.set_palm(k.palm(pl.on_horn));       // a saxophone above its second register: the palm keys
                 self.player.retrigger();
                 self.low = (pl.on_horn as f64) < self.player.low_below();
-                self.tune_oct = -self.tune.get((pl.on_horn as usize).saturating_sub(49)).copied().unwrap_or(0.0) / 1200.0;
-                self.fine_note = (pl.on_horn as usize).saturating_sub(49);
+                self.tune_oct = -self.tune.get((pl.on_horn as usize).saturating_sub(k.low_note() as usize)).copied().unwrap_or(0.0) / 1200.0;
+                self.fine_note = (pl.on_horn as usize).saturating_sub(k.low_note() as usize);
                 self.cur_note = Some(n);
             }
         }

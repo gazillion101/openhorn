@@ -1,0 +1,74 @@
+{
+ "instrument": "B-flat clarinet, Buffet Crampon (model not stated)",
+ "citation": {
+  "authors": "V. Debut, J. Kergomard, F. Laloë",
+  "title": "Analysis and optimisation of the tuning of the twelfths for a clarinet resonator",
+  "journal": "Applied Acoustics 66 (2005) 365-409 (journal reference as given by a secondary listing; the numbers were read from arXiv:physics/0309051v2)",
+  "table": "Table 3",
+  "url": "https://arxiv.org/abs/physics/0309051",
+  "urls_read": [
+   "https://arxiv.org/pdf/physics/0309051v2",
+   "https://ar5iv.labs.arxiv.org/html/physics/0309051"
+  ],
+  "arxiv_licence": "arXiv 'assumed 1991-2003' licence (http://arxiv.org/licenses/assumed-1991-2003/)"
+ },
+ "units": {
+  "position": "mm",
+  "diameter": "mm"
+ },
+ "position_reference": "reed tip (same table as the holes; Figure 2 plots 'Radius of a clarinet as a function of the distance from the reed tip (see table 3)')",
+ "points_position_mm_diameter_mm": [
+  [
+   0,
+   0
+  ],
+  [
+   89,
+   14.8
+  ],
+  [
+   117.5,
+   14.6
+  ],
+  [
+   117.5,
+   15.6
+  ],
+  [
+   152.5,
+   14.5
+  ],
+  [
+   492.5,
+   14.5
+  ],
+  [
+   526,
+   15.1
+  ],
+  [
+   565,
+   16.9
+  ],
+  [
+   578.2,
+   18.4
+  ],
+  [
+   598,
+   22.2
+  ],
+  [
+   664,
+   60
+  ]
+ ],
+ "notes": [
+  "Printed exactly as two columns 'position (mm)' / 'diameter (mm)'; the paper does not label which rows are mouthpiece, barrel, joints, bell. The step at 117.5 mm (14.6 -> 15.6) is the discontinuity the text describes between barrel and upper joint ('Both the barrel and the top part of the upper joint are tapered towards the bottom with a step discontinuity between them').",
+  "First row is '0 / 0' as printed: the mouthpiece is represented as starting from zero diameter at the reed tip. This is a schematic of the mouthpiece, not a measured interior.",
+  "Cylindrical part: diameter 14.5 mm from 152.5 to 492.5 mm. Total length 664 mm from reed tip, end diameter 60 mm.",
+  "Text: the bell 'has been modeled as a catenoidal horn with a horn constant h=0.085' (unit not printed; Moers & Kergomard quote the expansion parameter as m = 1/0.085 m^-1).",
+  "Text: for optimisation 'the radius of the main tube is taken as R=7.5 mm. The height of the register hole is 12.5 mm and its radius 1.55 mm' (differs from table row 24: r 1.4, h 13.0).",
+  "Mouthpiece for measurements replaced by a cylinder of length 77 mm, 'the sum of an equivalent embouchure of volume v=11 cm3 plus a length correction due to reed effects equal to 10 mm'. Measurement temperature 18.5 C."
+ ]
+}

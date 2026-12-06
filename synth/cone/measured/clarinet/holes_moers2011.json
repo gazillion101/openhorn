@@ -1,0 +1,191 @@
+{
+ "instrument": "B-flat clarinet Yamaha Y250 (as written in the paper: 'clarinet Yamaha Y250')",
+ "citation": {
+  "authors": "E. Moers, J. Kergomard",
+  "title": "On the cutoff frequency of clarinet-like instruments. Geometrical versus acoustical regularity",
+  "journal": "arXiv:1101.4742v2 (18 Aug 2011); published in Acta Acustica united with Acustica (2011) - volume/pages NOT verified by me",
+  "table": "Appendix A, Table 1 (holes) and Table 2 (first open hole per note)",
+  "url": "https://arxiv.org/abs/1101.4742",
+  "arxiv_licence": "arXiv non-exclusive distribution licence 1.0"
+ },
+ "units": {
+  "x_mm": "mm",
+  "hole_radius_b_mm": "mm",
+  "bore_radius_a_mm": "mm",
+  "hole_height_h_mm": "mm"
+ },
+ "position_reference": "Column header is 'x [mm]'. The caption says 'Holes are numbered for decreasing distance to the tip of the reed' and the paper's hole-position figure axis is 'Distance to reed tip [mm]'; the table itself does not restate the origin. Values are within about 0.5-4 mm of Debut's Buffet table (which is from the reed tip), so reed tip is the consistent reading - but treat as 'reed tip, inferred'.",
+ "caption_verbatim": "Numerical data for the complete set of tone holes. Holes are numbered for decreasing distance to the tip of the reed. Hole 24 is the register hole. Holes 22 and 23 are not used for basic fingerings (see Table 2), therefore they have not been considered in the study. The uncertainties of the measurements are ±0.02mm for the tone-hole radius, ±0.04mm for the tone-hole height, and ±0.005mm for the tube radius.",
+ "hole_labels": "Numbers only (1 = nearest bell, 24 = register hole). No key names.",
+ "transcription": "pypdf text of the arXiv v2 PDF, page 22; clean text layer, no doubtful digits.",
+ "holes": [
+  {
+   "no": 24,
+   "x_mm": 156.5,
+   "hole_radius_b_mm": 1.5,
+   "bore_radius_a_mm": 7.53,
+   "hole_height_h_mm": 12.5
+  },
+  {
+   "no": 23,
+   "x_mm": 167.33,
+   "hole_radius_b_mm": 2.46,
+   "bore_radius_a_mm": 7.5,
+   "hole_height_h_mm": 6.9
+  },
+  {
+   "no": 22,
+   "x_mm": 193.98,
+   "hole_radius_b_mm": 2.88,
+   "bore_radius_a_mm": 7.46,
+   "hole_height_h_mm": 6.87
+  },
+  {
+   "no": 21,
+   "x_mm": 203.51,
+   "hole_radius_b_mm": 2.7,
+   "bore_radius_a_mm": 7.46,
+   "hole_height_h_mm": 6.66
+  },
+  {
+   "no": 20,
+   "x_mm": 213.74,
+   "hole_radius_b_mm": 2.47,
+   "bore_radius_a_mm": 7.46,
+   "hole_height_h_mm": 6.81
+  },
+  {
+   "no": 19,
+   "x_mm": 231.14,
+   "hole_radius_b_mm": 2.47,
+   "bore_radius_a_mm": 7.46,
+   "hole_height_h_mm": 6.68
+  },
+  {
+   "no": 18,
+   "x_mm": 239.66,
+   "hole_radius_b_mm": 3.58,
+   "bore_radius_a_mm": 7.47,
+   "hole_height_h_mm": 10.23
+  },
+  {
+   "no": 17,
+   "x_mm": 241.78,
+   "hole_radius_b_mm": 2.48,
+   "bore_radius_a_mm": 7.47,
+   "hole_height_h_mm": 6.89
+  },
+  {
+   "no": 16,
+   "x_mm": 252.9,
+   "hole_radius_b_mm": 2.69,
+   "bore_radius_a_mm": 7.47,
+   "hole_height_h_mm": 8.95
+  },
+  {
+   "no": 15,
+   "x_mm": 271.38,
+   "hole_radius_b_mm": 2.36,
+   "bore_radius_a_mm": 7.47,
+   "hole_height_h_mm": 6.91
+  },
+  {
+   "no": 14,
+   "x_mm": 285.12,
+   "hole_radius_b_mm": 3.44,
+   "bore_radius_a_mm": 7.47,
+   "hole_height_h_mm": 9.2
+  },
+  {
+   "no": 13,
+   "x_mm": 287.43,
+   "hole_radius_b_mm": 2.75,
+   "bore_radius_a_mm": 7.47,
+   "hole_height_h_mm": 6.6
+  },
+  {
+   "no": 12,
+   "x_mm": 289.95,
+   "hole_radius_b_mm": 2.83,
+   "bore_radius_a_mm": 7.47,
+   "hole_height_h_mm": 6.67
+  },
+  {
+   "no": 11,
+   "x_mm": 308.62,
+   "hole_radius_b_mm": 3.94,
+   "bore_radius_a_mm": 7.47,
+   "hole_height_h_mm": 7.19
+  },
+  {
+   "no": 10,
+   "x_mm": 318.88,
+   "hole_radius_b_mm": 2.61,
+   "bore_radius_a_mm": 7.47,
+   "hole_height_h_mm": 6.66
+  },
+  {
+   "no": 9,
+   "x_mm": 349.86,
+   "hole_radius_b_mm": 3.65,
+   "bore_radius_a_mm": 7.49,
+   "hole_height_h_mm": 6.08
+  },
+  {
+   "no": 8,
+   "x_mm": 365.19,
+   "hole_radius_b_mm": 4.13,
+   "bore_radius_a_mm": 7.51,
+   "hole_height_h_mm": 8.72
+  },
+  {
+   "no": 7,
+   "x_mm": 370.36,
+   "hole_radius_b_mm": 3.8,
+   "bore_radius_a_mm": 7.52,
+   "hole_height_h_mm": 6.99
+  },
+  {
+   "no": 6,
+   "x_mm": 391.39,
+   "hole_radius_b_mm": 4.02,
+   "bore_radius_a_mm": 7.54,
+   "hole_height_h_mm": 8.66
+  },
+  {
+   "no": 5,
+   "x_mm": 414.34,
+   "hole_radius_b_mm": 4.91,
+   "bore_radius_a_mm": 7.55,
+   "hole_height_h_mm": 8.66
+  },
+  {
+   "no": 4,
+   "x_mm": 446.63,
+   "hole_radius_b_mm": 5.25,
+   "bore_radius_a_mm": 7.53,
+   "hole_height_h_mm": 5.13
+  },
+  {
+   "no": 3,
+   "x_mm": 473.6,
+   "hole_radius_b_mm": 6.22,
+   "bore_radius_a_mm": 7.52,
+   "hole_height_h_mm": 5.27
+  },
+  {
+   "no": 2,
+   "x_mm": 505.78,
+   "hole_radius_b_mm": 5.7,
+   "bore_radius_a_mm": 7.67,
+   "hole_height_h_mm": 4.63
+  },
+  {
+   "no": 1,
+   "x_mm": 544.1,
+   "hole_radius_b_mm": 5.71,
+   "bore_radius_a_mm": 8.4,
+   "hole_height_h_mm": 4.46
+  }
+ ]
+}

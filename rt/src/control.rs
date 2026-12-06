@@ -1,17 +1,77 @@
 //! Control rules. The rules are spec/WxControl.agda and spec/HornFile.agda; tests/spec.rs checks this file against the oracle.
 
 /// Operations of the spec this module implements (vocabulary handshake).
-pub const OPS: [&str; 12] = ["wx.place", "wx.holes", "wx.vent", "wx.ventof", "wx.midi", "wx.fingered", "wx.horn", "wx.air", "wx.end", "wx.listen", "wx.pitch", "wx.reed"];
+pub const OPS: [&str; 13] = ["wx.kinds", "wx.place", "wx.holes", "wx.vent", "wx.ventof", "wx.midi", "wx.fingered", "wx.horn", "wx.air", "wx.end", "wx.listen", "wx.pitch", "wx.reed"];
 
-pub const LOW_NOTE: u8 = 49;
-pub const FIRST_TOP: u8 = 64;
-/// Tone holes of the first register, and how many palm-key holes a horn may have above them.
-pub const TONE_HOLES: usize = 15;
-pub const PALM_HOLES: usize = 5;
+/// The kinds of instrument (spec/WxControl.agda `Kind`). A horn file names its kind; one that names none is a saxophone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    #[default]
+    Saxophone,
+    Clarinet,
+}
 
-/// The top note of a horn with this many tone holes (spec/WxControl.agda `topNote`): 76 without palm keys, 81 with five.
-pub fn top_note(tone_holes: usize) -> u8 {
-    (61 + tone_holes) as u8
+/// Every kind, in the order the oracle numbers them ("wx.kinds"), with its name in a horn file.
+pub const KINDS: [(Kind, &str); 2] = [(Kind::Saxophone, "saxophone"), (Kind::Clarinet, "clarinet")];
+
+impl Kind {
+    /// Lowest note on the horn, all holes closed.
+    pub fn low_note(self) -> u8 {
+        match self {
+            Kind::Saxophone => 49,
+            Kind::Clarinet => 50,
+        }
+    }
+    /// Top note of the first register.
+    pub fn first_top(self) -> u8 {
+        match self {
+            Kind::Saxophone => 64,
+            Kind::Clarinet => 68,
+        }
+    }
+    /// Semitones the second register sounds above the first with the same fingering: an octave, or a twelfth.
+    pub fn register(self) -> u8 {
+        match self {
+            Kind::Saxophone => 12,
+            Kind::Clarinet => 19,
+        }
+    }
+    /// Tone holes of the first register, one per semitone above the lowest note.
+    pub fn tone_holes(self) -> usize {
+        (self.first_top() - self.low_note()) as usize
+    }
+    /// How many more holes a horn may have above those (a saxophone's palm keys).
+    pub fn palm_holes(self) -> usize {
+        match self {
+            Kind::Saxophone => 5,
+            Kind::Clarinet => 0,
+        }
+    }
+    /// Its place in `KINDS`, as the oracle numbers kinds.
+    pub fn code(self) -> usize {
+        match self {
+            Kind::Saxophone => 0,
+            Kind::Clarinet => 1,
+        }
+    }
+    /// Is this note on the horn a palm-key note (a saxophone's notes above its second register)? Not a rule of the
+    /// spec: it only chooses the player's embouchure (Params::lip_palm).
+    pub fn palm(self, on_horn: u8) -> bool {
+        match self {
+            Kind::Saxophone => on_horn > 76,
+            Kind::Clarinet => false,
+        }
+    }
+}
+
+/// The top note of a horn with this many tone holes (spec/WxControl.agda `topNote`). Saxophone: 76 without palm keys,
+/// 81 with five. Clarinet: 82, the top of its second register.
+pub fn top_note(kind: Kind, tone_holes: usize) -> u8 {
+    match kind {
+        Kind::Saxophone => (61 + tone_holes) as u8,
+        Kind::Clarinet => 82,
+    }
 }
 pub const MAX_DOWN: i32 = 2;
 pub const MAX_UP: i32 = 3;
@@ -25,14 +85,15 @@ pub struct Place {
 }
 
 /// `top`: the horn's top note (`top_note`).
-pub fn place(note: u8, top: u8) -> Place {
+pub fn place(kind: Kind, note: u8, top: u8) -> Place {
+    let low = kind.low_note() as i32;
     let mut n = note as i32;
     let mut oct = 0;
     while n > top as i32 && oct < MAX_DOWN {
         n -= 12;
         oct += 1;
     }
-    while n < LOW_NOTE as i32 && oct > -MAX_UP {
+    while n < low && oct > -MAX_UP {
         n += 12;
         oct -= 1;
     }
@@ -40,26 +101,27 @@ pub fn place(note: u8, top: u8) -> Place {
     while n > top as i32 {
         n -= 12;
     }
-    while n < LOW_NOTE as i32 {
+    while n < low {
         n += 12;
     }
     Place { on_horn: n as u8, oct }
 }
 
-/// Open tone holes (counted from the bell) for a note on the horn.
-pub fn holes(on_horn: u8) -> usize {
-    if on_horn > FIRST_TOP { (on_horn - 61) as usize } else { on_horn.saturating_sub(LOW_NOTE) as usize }
+/// Open tone holes (counted from the bell) for a note on the horn: in the second register, those of the note one
+/// register interval below.
+pub fn holes(kind: Kind, on_horn: u8) -> usize {
+    if on_horn > kind.first_top() { on_horn.saturating_sub(kind.low_note() + kind.register()) as usize } else { on_horn.saturating_sub(kind.low_note()) as usize }
 }
 
 /// Whether a register vent is open for a note on the horn.
-pub fn vent(on_horn: u8) -> bool {
-    on_horn > FIRST_TOP
+pub fn vent(kind: Kind, on_horn: u8) -> bool {
+    on_horn > kind.first_top()
 }
 
 /// Which vent a note on the horn opens (spec/WxControl.agda `ventOf`): each vent names the first note it serves; the
 /// one with the highest first note not above the note, the first in the file if two name the same.
-pub fn vent_of(first_notes: &[u8], on_horn: u8) -> Option<usize> {
-    if !vent(on_horn) {
+pub fn vent_of(kind: Kind, first_notes: &[u8], on_horn: u8) -> Option<usize> {
+    if !vent(kind, on_horn) {
         return None;
     }
     let mut best: Option<(usize, u8)> = None;
@@ -102,12 +164,12 @@ pub fn fingered(state: Option<u8>, ev: Event) -> Option<u8> {
 
 /// Is this horn file accepted (spec/HornFile.agda `valid`)? Positions are cell numbers, 0 at the mouthpiece end.
 /// `node_radii` and `cell_radii` are the lengths of the bore's radius tables, both 0 for a cone.
-pub fn horn_valid(cells: usize, node_radii: usize, cell_radii: usize, holes: &[usize], vents: &[usize]) -> bool {
+pub fn horn_valid(kind: Kind, cells: usize, node_radii: usize, cell_radii: usize, holes: &[usize], vents: &[usize]) -> bool {
     let in_bore = |p: &usize| 0 < *p && *p < cells;
     let profile_ok = (node_radii == 0 && cell_radii == 0) || (node_radii == cells + 1 && cell_radii == cells);
     cells > 1
         && profile_ok
-        && (TONE_HOLES..=TONE_HOLES + PALM_HOLES).contains(&holes.len())
+        && (kind.tone_holes()..=kind.tone_holes() + kind.palm_holes()).contains(&holes.len())
         && holes.iter().all(in_bore)
         && holes.windows(2).all(|w| w[1] < w[0])
         && vents.iter().all(in_bore)

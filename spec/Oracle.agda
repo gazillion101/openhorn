@@ -1,6 +1,7 @@
 {-# OPTIONS --safe #-}
 -- Wire adapter only: one request line in, one JSON line out.
 --   "ops"                       → {"ops":["checksum",...]}
+--   KIND in a request is the instrument kind's place in "wx.kinds": 0 saxophone, 1 clarinet
 --   "<op> <int> <int> ..."      → {"v":N} | {"v":true|false} | {"bytes":[...]} | {"data":[...]|null}
 --   anything that does not read → {"error":"Bad"}
 module Oracle where
@@ -29,7 +30,7 @@ import HornFile
 
 data Op : Set where
   checksumOp requestOp paramOp bulkOp dumpOp s7decOp s7encOp clampOp : Op
-  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp wxListenOp wxPitchOp wxVentOfOp wxReedOp : Op
+  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp wxListenOp wxPitchOp wxVentOfOp wxReedOp wxKindsOp : Op
 
 opText : Op → String
 opText checksumOp = "checksum"
@@ -52,6 +53,7 @@ opText wxListenOp   = "wx.listen"
 opText wxPitchOp    = "wx.pitch"
 opText wxVentOfOp   = "wx.ventof"
 opText wxReedOp     = "wx.reed"
+opText wxKindsOp    = "wx.kinds"
 
 opP : String → Maybe Op
 opP "checksum" = just checksumOp
@@ -74,11 +76,12 @@ opP "wx.listen"   = just wxListenOp
 opP "wx.pitch"    = just wxPitchOp
 opP "wx.ventof"   = just wxVentOfOp
 opP "wx.reed"     = just wxReedOp
+opP "wx.kinds"    = just wxKindsOp
 opP _          = nothing
 
 allOps : List Op
 allOps = checksumOp ∷ requestOp ∷ paramOp ∷ bulkOp ∷ dumpOp ∷ s7decOp ∷ s7encOp ∷ clampOp
-       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ wxListenOp ∷ wxPitchOp ∷ wxVentOfOp ∷ wxReedOp ∷ []
+       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ wxListenOp ∷ wxPitchOp ∷ wxVentOfOp ∷ wxReedOp ∷ wxKindsOp ∷ []
 
 allOps-complete : ∀ o → o ∈ allOps
 allOps-complete checksumOp = here refl
@@ -101,6 +104,7 @@ allOps-complete wxListenOp   = there (there (there (there (there (there (there (
 allOps-complete wxPitchOp    = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))
 allOps-complete wxVentOfOp   = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))))))
 allOps-complete wxReedOp     = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))))
+allOps-complete wxKindsOp    = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))))))))
 
 opP-opText : ∀ o → opP (opText o) ≡ just o
 opP-opText checksumOp = refl
@@ -123,6 +127,7 @@ opP-opText wxListenOp   = refl
 opP-opText wxPitchOp    = refl
 opP-opText wxVentOfOp   = refl
 opP-opText wxReedOp     = refl
+opP-opText wxKindsOp    = refl
 
 ------------------------------------------------------------------------
 -- Reading numbers
@@ -172,6 +177,21 @@ bytesOut : List ℕ → String
 bytesOut bs = "{\"bytes\":" ++ jsonList bs ++ "}"
 
 ------------------------------------------------------------------------
+-- Instrument kinds on the wire: by name in a horn file, by place in this list in a request
+
+allKinds : List Kind
+allKinds = saxophone ∷ clarinet ∷ []
+
+kindText : Kind → String
+kindText saxophone = "saxophone"
+kindText clarinet  = "clarinet"
+
+kindP : ℕ → Maybe Kind
+kindP 0 = just saxophone
+kindP 1 = just clarinet
+kindP _ = nothing
+
+------------------------------------------------------------------------
 -- Evaluate
 
 eventOut : Event → String
@@ -217,23 +237,31 @@ run clampOp (a ∷ b ∷ c ∷ []) with intP a | intP b | intP c
 ... | just lo | just hi | just v = vInt (clamp lo hi v)
 ... | _ | _ | _ = bad
 run clampOp _ = bad
--- wx.place NOTE HOLES : where a MIDI note is played on a horn with HOLES tone holes
+-- wx.place KIND NOTE HOLES : where a MIDI note is played on a horn of this kind with HOLES tone holes
 run wxPlaceOp ws with natsP ws
-... | just (n ∷ h ∷ []) = "{\"note\":" ++ showNat (Place.onHorn (place (topNote h) n)) ++ ",\"oct\":" ++ showInt (Place.oct (place (topNote h) n)) ++ "}"
-... | _ = bad
-run wxVentOp (w ∷ []) with natP w
-... | just n = if vent n then "{\"v\":true}" else "{\"v\":false}"
-... | nothing = bad
-run wxVentOp _ = bad
-run wxHolesOp (w ∷ []) with natP w
-... | just n = vNat (holes n)
-... | nothing = bad
-run wxHolesOp _ = bad
--- wx.ventof NOTE v1 v2 … : which vent (its place in the file) a note on the horn opens, given each vent's first note
+... | just (k ∷ n ∷ h ∷ []) with kindP k
+...   | just kind = "{\"note\":" ++ showNat (Place.onHorn (place kind (topNote kind h) n)) ++ ",\"oct\":" ++ showInt (Place.oct (place kind (topNote kind h) n)) ++ "}"
+...   | nothing   = bad
+run wxPlaceOp ws | _ = bad
+-- wx.vent KIND NOTE
+run wxVentOp ws with natsP ws
+... | just (k ∷ n ∷ []) with kindP k
+...   | just kind = if vent kind n then "{\"v\":true}" else "{\"v\":false}"
+...   | nothing   = bad
+run wxVentOp ws | _ = bad
+-- wx.holes KIND NOTE
+run wxHolesOp ws with natsP ws
+... | just (k ∷ n ∷ []) with kindP k
+...   | just kind = vNat (holes kind n)
+...   | nothing   = bad
+run wxHolesOp ws | _ = bad
+-- wx.ventof KIND NOTE v1 v2 … : which vent (its place in the file) a note on the horn opens, given each vent's first note
 run wxVentOfOp ws with natsP ws
-... | just (n ∷ vs) with ventOf vs n
-...   | just i  = vNat i
-...   | nothing = "{\"v\":null}"
+... | just (k ∷ n ∷ vs) with kindP k
+...   | nothing   = bad
+...   | just kind with ventOf kind vs n
+...     | just i  = vNat i
+...     | nothing = "{\"v\":null}"
 run wxVentOfOp ws | _ = bad
 run wxMidiOp ws with natsP ws
 ... | just (s ∷ a ∷ b ∷ []) = eventOut (decode s a b)
@@ -245,11 +273,12 @@ run wxFingeredOp ws with natsP ws
 ...   | just nothing  = "{\"v\":null}"
 ...   | nothing       = bad
 
--- wx.horn CELLS NODE-RADII CELL-RADII HOLES h1 … hHOLES v1 … : is this horn file accepted?
+-- wx.horn KIND CELLS NODE-RADII CELL-RADII HOLES h1 … hHOLES v1 … : is this horn file accepted?
 run wxHornOp ws with natsP ws
-... | just (cells ∷ rp ∷ rh ∷ nh ∷ rest) =
-        if HornFile.valid cells rp rh (List.take nh rest) (List.drop nh rest) then "{\"v\":true}" else "{\"v\":false}"
-... | _ = bad
+... | just (k ∷ cells ∷ rp ∷ rh ∷ nh ∷ rest) with kindP k
+...   | just kind = if HornFile.valid kind cells rp rh (List.take nh rest) (List.drop nh rest) then "{\"v\":true}" else "{\"v\":false}"
+...   | nothing   = bad
+run wxHornOp ws | _ = bad
 
 -- wx.air            → the temperature (tenths of a degree C) of a horn file that gives none
 -- wx.air TENTHS     → is this air temperature accepted? (a negative one does not read as a number here: the
@@ -288,6 +317,10 @@ run wxReedOp [] = vNat HornFile.defaultReedSpan
 run wxReedOp ws with natsP ws
 ... | just (c ∷ sp ∷ []) = if HornFile.reedSpanOk c sp then "{\"v\":true}" else "{\"v\":false}"
 ... | _ = bad
+
+-- wx.kinds → the instrument kinds by name, in the order a request numbers them
+run wxKindsOp [] = "{\"kinds\":[" ++ intersperse "," (map (λ k → quoted (kindText k)) allKinds) ++ "]}"
+run wxKindsOp _  = bad
 
 evaluate : String → String
 evaluate line with words line
