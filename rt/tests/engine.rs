@@ -381,3 +381,15 @@ fn kaval_and_ney_load() {
     assert_eq!((holes(n.kind, 69), half(n.kind, 68), lip_up(n.kind, 71), holes(n.kind, 72)), (6, true, 2, 0));
     assert_eq!(place(n.kind, 84, n.top()), Place { on_horn: 72, oct: 1 });
 }
+
+/// The built-in brass drafts: no holes, no vents; the slide and the partial from the chart; each speaks.
+#[test]
+fn brass_models_load() {
+    use openhorn_rt::control::slide;
+    for (text, kind, top) in [(include_str!("../trumpet_v1.json"), Kind::Trumpet, 86), (include_str!("../trombone_v1.json"), Kind::Trombone, 74), (include_str!("../horn_v1.json"), Kind::Horn, 77), (include_str!("../tuba_v1.json"), Kind::Tuba, 58)] {
+        let m = Model::parse(text, "brass").unwrap();
+        assert_eq!((m.kind, m.holes.len(), m.vents.len(), m.top()), (kind, 0, 0, top));
+        assert_eq!((slide(kind, kind.second_partial()), slide(kind, kind.low_note()), holes(kind, top), vent(kind, top)), (0, 6, 0, false));
+    }
+    assert_eq!((slide(Kind::Trumpet, 69), slide(Kind::Trumpet, 72), slide(Kind::Trombone, 45)), (1, 2, 1));
+}

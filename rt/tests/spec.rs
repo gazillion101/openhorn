@@ -107,7 +107,7 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(400))]
 
     #[test]
-    fn place_matches(k in 0usize..KINDS.len(), n in 0u8..128, h in 6usize..=20) {
+    fn place_matches(k in 0usize..KINDS.len(), n in 0u8..128, h in 0usize..=20) {
         let kind = KINDS[k].0;
         if let Some(v) = ask(&format!("wx.place {k} {n} {h}")) {
             let p = place(kind, n, top_note(kind, h));
@@ -132,6 +132,11 @@ proptest! {
     }
 
     #[test]
+    fn slide_matches(k in 0usize..KINDS.len(), n in 0u8..128) {
+        if let Some(v) = ask(&format!("wx.slide {k} {n}")) { prop_assert_eq!(v["v"].as_u64().unwrap(), slide(KINDS[k].0, n) as u64); }
+    }
+
+    #[test]
     fn vent_matches(k in 0usize..KINDS.len(), n in 0u8..128) {
         if let Some(v) = ask(&format!("wx.vent {k} {n}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), vent(KINDS[k].0, n)); }
     }
@@ -142,7 +147,7 @@ proptest! {
     }
 
     #[test]
-    fn horn_matches(k in 0usize..KINDS.len(), cells in 0usize..40, table in 0usize..3, off in 0usize..3, nh in 4usize..23, start in 0usize..60, gaps in proptest::collection::vec(0usize..4, 23), vents in proptest::collection::vec(0usize..45, 0..5)) {
+    fn horn_matches(k in 0usize..KINDS.len(), cells in 0usize..40, table in 0usize..3, off in 0usize..3, nh in 0usize..23, start in 0usize..60, gaps in proptest::collection::vec(0usize..4, 23), vents in proptest::collection::vec(0usize..45, 0..5)) {
         // holes mostly descending from `start` (a gap of 0 repeats a place); tables: none, right, or off by `off`
         let mut holes = Vec::new(); let mut p = start as i64;
         for g in gaps.iter().take(nh) { holes.push(p.max(0) as usize); p -= *g as i64; }

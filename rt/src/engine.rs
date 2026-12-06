@@ -131,6 +131,47 @@ pub struct Params {
     /// A flute player's jet (used when the horn has an embouchure hole).
     #[serde(default)]
     pub jet: Jet,
+    /// A brass player's lips (used when the horn is of a brass kind).
+    #[serde(default)]
+    pub lips: Lips,
+}
+
+/// A brass player's lips: one mass on a spring that the mouth pressure pushes open into the mouthpiece (an
+/// outward-striking valve, as in Adachi and Sato 1996 and Velut and others 2017):
+///   y'' + (w / q) y' + w^2 (y - h0) = (p_mouth - p_mouthpiece) / mu,   flow = width * max(y, 0) * sqrt(2 |dp| / rho).
+/// The player tunes the lips to the note: w = 2 pi * ratio * the note's frequency.
+#[derive(Deserialize, serde::Serialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct Lips {
+    /// Lip resonance as a part of the note's frequency. Lips that open outward sound a little above their own
+    /// resonance, so this is under 1.
+    pub ratio: f64,
+    /// Quality factor of the lips' resonance.
+    pub q: f64,
+    /// Mass of the lips per area the pressure acts on, kg/m^2.
+    pub mu: f64,
+    /// Width of the opening between the lips, m.
+    pub width: f64,
+    /// Opening at rest, m.
+    pub h0: f64,
+    /// How the lips' mass grows for low notes: mu times (reference note / note's frequency) to this power, the
+    /// reference being `mu_at` Hz. 0: one mass for all notes.
+    pub mass_low: f64,
+    pub mu_at: f64,
+    /// How the blowing pressure rises with the note: the player's pressure times (note's frequency / `mu_at`) to this
+    /// power. Brass players blow much harder for high notes.
+    pub rise: f64,
+    /// How the rest opening narrows for high notes: h0 times (`mu_at` / note's frequency) to this power.
+    pub narrow: f64,
+    /// Level balance, not physics: the output is scaled by (`mu_at` / note's frequency) to this power, to even out
+    /// the range. The model's low notes are much weaker against its high ones than a played instrument's. 0: off.
+    pub balance: f64,
+}
+
+impl Default for Lips {
+    fn default() -> Self {
+        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0 }
+    }
 }
 
 fn half() -> f64 { 0.5 }
@@ -463,6 +504,10 @@ pub struct Engine {
     pub resets: u32,
     /// Flute: the embouchure hole (node, area, inertance, loss) and the jet's state.
     emb: Option<Embouchure>,
+    lips: Lips,
+    brass: bool,
+    ly: f64,
+    lv: f64,
     jet_goal: f64,
     jet_glide: f64,
     jet_first: bool,
@@ -580,6 +625,10 @@ impl Engine {
             pad_step: { let t = m.finger_ms.map_or(pad_time, |ms| ms / 1000.0); if t > 0.0 { DT / t } else { 2.0 } },
             resets: 0,
             emb: m.embouchure.clone(),
+            lips: m.params.lips.clone(),
+            brass: m.kind.brass(),
+            ly: m.params.lips.h0,
+            lv: 0.0,
             jet_goal: 440.0,
             jet_glide: if m.jet_ms > 0.0 { DT / (m.jet_ms / 1000.0) } else { 0.0 },
             jet_first: true,
@@ -730,6 +779,18 @@ impl Engine {
         self.y += DT * self.v;
         let h = d.h - self.y;
         let mut ur = if self.emb.is_some() { 0.0 } else if h > 0.0 { self.wid * h * (2.0 * dp.abs() / self.rho).sqrt() * dp.signum() } else { 0.0 };
+        if self.brass {
+            // lips instead of a reed: pushed open by the mouth pressure, tuned by the player to the note
+            let l = &self.lips;
+            let wl = 2.0 * PI * l.ratio * self.jet_f / lp;
+            let mu = if l.mass_low == 0.0 { l.mu } else { l.mu * (l.mu_at / self.jet_f).powf(l.mass_low) };
+            let rel = self.jet_f / l.mu_at;
+            let dpl = d.pm * rel.powf(l.rise) - p_reed;
+            let h0 = if l.narrow == 0.0 { l.h0 } else { l.h0 / rel.powf(l.narrow) };
+            self.lv += DT * (dpl / mu - wl / l.q * self.lv - wl * wl * (self.ly - h0));
+            self.ly += DT * self.lv;
+            ur = if self.ly > 0.0 { l.width * self.ly * (2.0 * dpl.abs() / self.rho).sqrt() * dpl.signum() } else { 0.0 };
+        }
         if self.reed_noise > 0.0 {
             self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
             ur *= 1.0 + self.reed_noise * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
@@ -770,7 +831,7 @@ impl Engine {
             }
         }
         // flute: the embouchure hole with the jet across it
-        if self.emb.is_some() && self.jet_f != self.jet_goal {
+        if (self.brass || self.emb.is_some()) && self.jet_f != self.jet_goal {
             let f = self.jet_f + self.jet_glide * (self.jet_goal - self.jet_f);
             self.aim(if (f - self.jet_goal).abs() < 0.01 { self.jet_goal } else { f });
         }
@@ -881,6 +942,7 @@ impl Engine {
     pub fn set_params(&mut self, par: &Params) {
         self.wr = 2.0 * PI * par.fr;
         self.jet = par.jet.clone();
+        self.lips = par.lips.clone();
         self.pm_close = par.pM;
         self.k_reed = par.k_reed;
         self.lay = par.lay;
@@ -903,7 +965,9 @@ impl Engine {
     /// Same arithmetic as alto.py listen_delays. Not for the audio thread's inner loop: it allocates.
     /// Output scale for the level balance of a flute (1 for other horns).
     pub fn balance(&self) -> f64 {
-        if self.emb.is_some() && self.jet.balance != 0.0 { (440.0 / self.jet_f).powf(self.jet.balance).clamp(0.25, 4.0) } else { 1.0 }
+        if self.emb.is_some() && self.jet.balance != 0.0 { (440.0 / self.jet_f).powf(self.jet.balance).clamp(0.25, 4.0) }
+        else if self.brass && self.lips.balance != 0.0 { (self.lips.mu_at / self.jet_f).powf(self.lips.balance).clamp(0.05, 4.0) }
+        else { 1.0 }
     }
 
     pub fn set_listen(&mut self, deg: f64) {
@@ -941,6 +1005,8 @@ impl Engine {
             z.iter_mut().for_each(|x| *x = 0.0);
         }
         self.y = 0.0;
+        self.ly = self.lips.h0;
+        self.lv = 0.0;
         self.v = 0.0;
         self.ul = 0.0;
         self.e_u = 0.0;

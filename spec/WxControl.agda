@@ -71,6 +71,19 @@
 --    the lip bending up 1 or 2 semitones (`lipUp`), as a ney player bends the top note. The second register is the
 --    first an octave up by the jet alone (`vent` flags it, as for the flute; no vent hole). Top note: kaval 85,
 --    ney 83. Beyond that the horn is scaled by octaves. Not decided: the registers at the twelfth and above.
+--
+-- The brass (owner, 2026-12-06: "let's start building the brass section: trumpet, trombone, french horn, tuba",
+-- then "build me a draft"). Ours, to confirm (2026-12-06):
+--  * No tone holes and no vent. The lips choose a resonance (a partial) of the tube; valves or the slide lengthen the
+--    tube by 0 to 6 semitones (`slide`). A note is played on the nearest usable partial at or above it, with the tube
+--    lengthened by the difference: the standard fingering and position charts. Usable partials: 2, 3, 4, 5, 6, 8, 9,
+--    10, 12, 15, 16 (0, 7, 12, 16, 19, 24, 26, 28, 31, 35, 36 semitones above the second); the flat 7th, 11th, 13th
+--    and 14th are not used, nor the pedal (first) partial.
+--  * Notes are sounding pitch. Second partial of the open tube: trumpet in B flat 58, tenor trombone 46, horn in F
+--    41 (the F side only; no B flat side), tuba in B flat 34. Lowest note: 6 semitones below that. Top note:
+--    trumpet 86, trombone 74, horn 77, tuba 58. Outside, the horn is scaled by octaves as for the other kinds.
+--  * Not decided: valve combinations as such (only their sum is used; no tuning error of combined valves), the
+--    horn's B flat side, a trombone's F attachment, a fourth valve.
 module WxControl where
 
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
@@ -79,7 +92,7 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _*_; _<ᵇ_; _≡�
 
 -- The kinds of instrument (a horn file names one; Oracle: "wx.kinds").
 data Kind : Set where
-  saxophone clarinet duduk flute kaval ney : Kind
+  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba : Kind
 
 lowNote firstTop register : Kind → ℕ
 lowNote  saxophone = 49
@@ -88,18 +101,30 @@ lowNote  duduk     = 54
 lowNote  flute     = 60
 lowNote  kaval     = 62
 lowNote  ney       = 60
+lowNote  trumpet   = 52
+lowNote  trombone  = 40
+lowNote  horn      = 35
+lowNote  tuba      = 28
 firstTop saxophone = 64      -- top of the first register
 firstTop clarinet  = 68
 firstTop duduk     = 66      -- its only register
 firstTop flute     = 73
 firstTop kaval     = 73
 firstTop ney       = 71
+firstTop trumpet   = 86      -- brass: no second register in this sense
+firstTop trombone  = 74
+firstTop horn      = 77
+firstTop tuba      = 58
 register saxophone = 12      -- semitones the second register sounds above the first with the same fingering
 register clarinet  = 19
 register duduk     = 12      -- never used: no note on the horn is above its first register
 register flute     = 12
 register kaval     = 12
 register ney       = 12
+register trumpet   = 12
+register trombone  = 12
+register horn      = 12
+register tuba      = 12
 
 -- The top note of a horn with this many tone holes. Saxophone: 15 without palm keys: 76; 20 with all five: 81.
 -- Clarinet: 82, the top of the second register.
@@ -110,6 +135,10 @@ topNote duduk     h = 66
 topNote flute     h = 85
 topNote kaval     h = 85
 topNote ney       h = 83
+topNote trumpet   h = 86
+topNote trombone  h = 74
+topNote horn      h = 77
+topNote tuba      h = 58
 
 -- Octaves a note must come down (fuel 11 covers 0 … 127), at most 2.
 downs : (highNote : ℕ) → ℕ → ℕ → ℕ
@@ -179,6 +208,10 @@ rung duduk     s = s
 rung flute     s = s
 rung kaval     s = if s <ᵇ 2 then 3 else (s + 2) ⊓ 11
 rung ney       s = neyRung s
+rung trumpet   s = 0
+rung trombone  s = 0
+rung horn      s = 0
+rung tuba      s = 0
 
 halfAt : Kind → ℕ → Bool
 halfAt saxophone s = false
@@ -187,6 +220,10 @@ halfAt duduk     s = false
 halfAt flute     s = false
 halfAt kaval     s = s ≡ᵇ 1
 halfAt ney       s = (s ≡ᵇ 1) ∨ (s ≡ᵇ 3) ∨ (s ≡ᵇ 8)
+halfAt trumpet   s = false
+halfAt trombone  s = false
+halfAt horn      s = false
+halfAt tuba      s = false
 
 lipAt : Kind → ℕ → ℕ
 lipAt saxophone s = 0
@@ -195,6 +232,10 @@ lipAt duduk     s = 0
 lipAt flute     s = 0
 lipAt kaval     s = s ∸ 9
 lipAt ney       s = s ∸ 9
+lipAt trumpet   s = 0
+lipAt trombone  s = 0
+lipAt horn      s = 0
+lipAt tuba      s = 0
 
 holes : Kind → ℕ → ℕ
 holes k m = rung k (step k m)
@@ -325,6 +366,50 @@ ney-notes : inRange ney (topNote ney 6) ∧ pitchKept ney (topNote ney 6) 24 84
           ∧ (holes ney 67 ≡ᵇ 5) ∧ half ney 68 ∧ (holes ney 69 ≡ᵇ 6) ∧ (lipUp ney 69 ≡ᵇ 0) ∧ (lipUp ney 70 ≡ᵇ 1) ∧ (lipUp ney 71 ≡ᵇ 2)
           ∧ (holes ney 72 ≡ᵇ 0) ∧ vent ney 72 ∧ (holes ney 83 ≡ᵇ 6) ∧ (lipUp ney 83 ≡ᵇ 2) ≡ true
 ney-notes = refl
+
+-- Brass: the second partial of the open tube (the others: 0, not used).
+secondPartial : Kind → ℕ
+secondPartial saxophone = 0
+secondPartial clarinet  = 0
+secondPartial duduk     = 0
+secondPartial flute     = 0
+secondPartial kaval     = 0
+secondPartial ney       = 0
+secondPartial trumpet   = 58
+secondPartial trombone  = 46
+secondPartial horn      = 41
+secondPartial tuba      = 34
+
+brass : Kind → Bool
+brass k = 0 <ᵇ secondPartial k
+
+-- Is a note this many semitones above the second partial a usable partial of the tube?
+usable : ℕ → Bool
+usable d = (d ≡ᵇ 0) ∨ (d ≡ᵇ 7) ∨ (d ≡ᵇ 12) ∨ (d ≡ᵇ 16) ∨ (d ≡ᵇ 19) ∨ (d ≡ᵇ 24) ∨ (d ≡ᵇ 26) ∨ (d ≡ᵇ 28) ∨ (d ≡ᵇ 31) ∨ (d ≡ᵇ 35) ∨ (d ≡ᵇ 36)
+
+-- Semitones the valves or the slide lengthen the tube for a note on the horn, 0 to 6 (Oracle: "wx.slide"): the
+-- least that brings the note onto a usable partial. 0 for the other kinds, and for a note no partial reaches.
+slide : Kind → ℕ → ℕ
+slide k m = if brass k then go 7 0 else 0
+  where
+    go : ℕ → ℕ → ℕ
+    go zero    p = 0
+    go (suc f) p = if not ((m + p) <ᵇ secondPartial k) ∧ usable ((m + p) ∸ secondPartial k) then p else go f (suc p)
+
+-- Every note of a brass instrument's range is on a usable partial after its slide, with the slide at most 6.
+reached : Kind → ℕ → Bool
+reached k m = usable ((m + slide k m) ∸ secondPartial k) ∧ not ((m + slide k m) <ᵇ secondPartial k) ∧ (slide k m <ᵇ 7)
+
+brass-chart : and (map (reached trumpet) (map (λ i → 52 + i) (upTo 35))) ∧ and (map (reached trombone) (map (λ i → 40 + i) (upTo 35)))
+            ∧ and (map (reached horn) (map (λ i → 35 + i) (upTo 43))) ∧ and (map (reached tuba) (map (λ i → 28 + i) (upTo 31)))
+            ∧ (slide trumpet 58 ≡ᵇ 0) ∧ (slide trumpet 52 ≡ᵇ 6) ∧ (slide trumpet 69 ≡ᵇ 1) ∧ (slide trumpet 72 ≡ᵇ 2) ∧ (slide trumpet 71 ≡ᵇ 3)
+            ∧ (slide trombone 45 ≡ᵇ 1) ∧ (slide trombone 40 ≡ᵇ 6) ∧ (slide flute 61 ≡ᵇ 0)
+            ∧ (holes trumpet 70 ≡ᵇ 0) ∧ not (vent trumpet 86) ∧ not (half tuba 40) ≡ true
+brass-chart = refl
+
+brass-range : inRange trumpet 86 ∧ pitchKept trumpet 86 16 94 ∧ inRange trombone 74 ∧ pitchKept trombone 74 4 94
+            ∧ inRange horn 77 ∧ pitchKept horn 77 0 101 ∧ inRange tuba 58 ∧ pitchKept tuba 58 0 82 ≡ true
+brass-range = refl
 
 -- The other kinds have neither half holes nor a bending lip.
 plain-kinds : not (half flute 61) ∧ (lipUp flute 73 ≡ᵇ 0) ∧ not (half saxophone 50) ∧ (lipUp clarinet 82 ≡ᵇ 0) ∧ (lipUp duduk 66 ≡ᵇ 0) ≡ true

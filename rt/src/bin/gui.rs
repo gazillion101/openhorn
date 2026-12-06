@@ -88,6 +88,10 @@ impl Panel {
             Kind::Flute => &[(Panel::Player, "Player"), (Panel::Horn, "Flute"), (Panel::Tuning, "Tuning")],
             Kind::Kaval => &[(Panel::Player, "Player"), (Panel::Horn, "Kaval"), (Panel::Tuning, "Tuning")],
             Kind::Ney => &[(Panel::Player, "Player"), (Panel::Horn, "Ney"), (Panel::Tuning, "Tuning")],
+            Kind::Trumpet => &[(Panel::Player, "Player"), (Panel::Horn, "Trumpet"), (Panel::Tuning, "Tuning")],
+            Kind::Trombone => &[(Panel::Player, "Player"), (Panel::Horn, "Trombone"), (Panel::Tuning, "Tuning")],
+            Kind::Horn => &[(Panel::Player, "Player"), (Panel::Horn, "French horn"), (Panel::Tuning, "Tuning")],
+            Kind::Tuba => &[(Panel::Player, "Player"), (Panel::Horn, "Tuba"), (Panel::Tuning, "Tuning")],
         }
     }
     /// The panels every instrument is followed by.
@@ -108,7 +112,7 @@ struct Words {
 
 fn words(kind: Kind) -> Words {
     match kind {
-        Kind::Saxophone => Words { upper: "Upper register (relative to the lower)", vents: "octave vents", neck: "neck", mouth: "mouthpiece", gap: "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.", straight: "grey: a straight cone",
+        Kind::Saxophone | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => Words { upper: "Upper register (relative to the lower)", vents: "octave vents", neck: "neck", mouth: "mouthpiece", gap: "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.", straight: "grey: a straight cone",
             about: "A saxophone as physics: the air column with its tone holes, the mouthpiece and the reed, solved sample by sample. No samples, no oscillators." },
         Kind::Clarinet => Words { upper: "Clarion register (relative to the chalumeau)", vents: "register vent", neck: "barrel", mouth: "mouthpiece", gap: "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.", straight: "grey: a straight tube",
             about: "A clarinet as physics: a cylinder with its tone holes and bell, the mouthpiece and the reed, solved sample by sample. It overblows a twelfth because the tube is closed at the reed. No samples, no oscillators." },
@@ -184,6 +188,12 @@ fn help(label: &str) -> &'static str {
         "lips wider for low notes" => "Flute players open the lips wider for low notes: more air in the jet, a louder low register. 0 keeps one width.",
         "lips farther for low notes" => "Flute players draw the lips back from the edge for low notes: a longer jet, a fuller low register. Too much and the lowest notes jump up an octave.",
         "level balance (low notes up)" => "Not physics: a volume correction by note that raises the low register and lowers the top. 0 is the model as it is, where the low register is much the quieter.",
+        "blowing pressure (Pa)" => "Mouth pressure at a medium breath on the reference note. Brass players use about 1 to 10 kPa.",
+        "lip tuning (part of the note)" => "The lips' own resonance as a part of the note's frequency. Lips that open outward sound a little above their resonance, so this is under 1. It decides which partial of the tube the lips lock to.",
+        "lip damping (quality factor)" => "How sharply the lips resonate. Higher holds a partial more firmly and speaks more slowly.",
+        "lip mass (kg per square metre)" => "Mass of the lips per area the pressure acts on, at the reference note; lighter for higher notes. Heavier lips need more pressure.",
+        "lips open at rest (mm)" => "The opening between the lips with no air. Wider is louder and needs more air.",
+        "pressure rises with the note" => "How much harder the player blows for high notes: 1 is in proportion to the note's frequency.",
         "breath noise in the jet" => "Turbulence of the jet: the breathy part of a flute's tone.",
         "blowing pressure at A4 (Pa)" => "Mouth pressure for A4 at a medium breath. The pressure for other notes follows their frequency (about 0.8 Pa per Hz on a real flute).",
         "reed opening x" => "Upper register: reed opening relative to the lower register. Players close up for high notes.",
@@ -752,6 +762,18 @@ impl eframe::App for App {
                     params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
                     params_changed |= slider(ui, "lip damping x", &mut p.vent_qr, 0.3..=12.0, true);
                 }
+                if kind.brass() {
+                    group(ui, "Lips");
+                    params_changed |= slider(ui, "blowing pressure (Pa)", &mut p.pM, 500.0..=12000.0, true);
+                    params_changed |= slider(ui, "lip tuning (part of the note)", &mut p.lips.ratio, 0.7..=1.05, false);
+                    params_changed |= slider(ui, "lip damping (quality factor)", &mut p.lips.q, 2.0..=25.0, false);
+                    params_changed |= slider(ui, "lip mass (kg per square metre)", &mut p.lips.mu, 1.0..=60.0, true);
+                    let (mut h_mm, mut w_mm) = (p.lips.h0 * 1000.0, p.lips.width * 1000.0);
+                    if slider(ui, "lips open at rest (mm)", &mut h_mm, 0.05..=1.5, false) { p.lips.h0 = h_mm / 1000.0; params_changed = true }
+                    if slider(ui, "lip opening width (mm)", &mut w_mm, 4.0..=30.0, false) { p.lips.width = w_mm / 1000.0; params_changed = true }
+                    params_changed |= slider(ui, "pressure rises with the note", &mut p.lips.rise, 0.0..=2.0, false);
+                    params_changed |= slider(ui, "level balance (low notes up)", &mut p.lips.balance, 0.0..=2.5, false);
+                }
                 if kind.jet() {
                     group(ui, "Jet");
                     params_changed |= slider(ui, "blowing pressure at A4 (Pa)", &mut p.pM, 100.0..=1500.0, true);
@@ -1013,6 +1035,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (Kind::Flute, _) => ("Flute", "flute", 12 + m.pitch),
             (Kind::Kaval, _) => ("Kaval", "kaval", 12 + m.pitch),
             (Kind::Ney, _) => ("Ney", "ney", 12 + m.pitch),
+            (Kind::Trumpet, _) => ("Trumpet", "trumpet", m.pitch),
+            (Kind::Trombone, _) => ("Trombone", "trombone", -12 + m.pitch),
+            (Kind::Horn, _) => ("French horn", "horn", -12 + m.pitch),
+            (Kind::Tuba, _) => ("Tuba", "tuba", -24 + m.pitch),
             (Kind::Saxophone, 7) => ("Soprano saxophone", "soprano", 10),
             (Kind::Saxophone, -5) => ("Tenor saxophone", "tenor", -2),
             (Kind::Saxophone, -12) => ("Baritone saxophone", "baritone", -9),
@@ -1028,7 +1054,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               built_in("Duduk in A", "duduk", include_str!("../../duduk_v1.json"), 9)?,
               built_in("Flute", "flute", include_str!("../../flute_v1.json"), 12)?,
               built_in("Kaval", "kaval", include_str!("../../kaval_v1.json"), 12)?,
-              built_in("Ney", "ney", include_str!("../../ney_v1.json"), 12)?], 1)
+              built_in("Ney", "ney", include_str!("../../ney_v1.json"), 12)?,
+              built_in("Trumpet", "trumpet", include_str!("../../trumpet_v1.json"), 0)?,
+              built_in("Trombone", "trombone", include_str!("../../trombone_v1.json"), -12)?,
+              built_in("French horn", "horn", include_str!("../../horn_v1.json"), -12)?,
+              built_in("Tuba", "tuba", include_str!("../../tuba_v1.json"), -24)?], 1)
     };
     let (model, model_path) = (instruments[start].model.clone(), instruments[start].path.clone());
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
@@ -1045,7 +1075,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), params: v["params"].clone(), inst }) }
         Ok(())
     };
-    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/17_flute_1.json"), include_str!("../../presets/18_flute_2.json"), include_str!("../../presets/19_kaval_1.json"), include_str!("../../presets/20_kaval_2.json"), include_str!("../../presets/21_ney_1.json"), include_str!("../../presets/22_ney_2.json")] { add(t, "preset")? }
+    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/17_flute_1.json"), include_str!("../../presets/18_flute_2.json"), include_str!("../../presets/19_kaval_1.json"), include_str!("../../presets/20_kaval_2.json"), include_str!("../../presets/21_ney_1.json"), include_str!("../../presets/22_ney_2.json"), include_str!("../../presets/23_trumpet_1.json"), include_str!("../../presets/24_trumpet_2.json"), include_str!("../../presets/25_trombone_1.json"), include_str!("../../presets/26_trombone_2.json"), include_str!("../../presets/27_horn_1.json"), include_str!("../../presets/28_horn_2.json"), include_str!("../../presets/29_tuba_1.json"), include_str!("../../presets/30_tuba_2.json")] { add(t, "preset")? }
     if let Some(dir) = arg(&args, "--presets") {
         let mut files: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "json")).collect();
         files.sort();
