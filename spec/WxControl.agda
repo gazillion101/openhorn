@@ -103,6 +103,18 @@
 --    chart, lowest note on the horn 65, thumb pinched from 81, top note 89. It is a soprano in C: its horn file
 --    gives the size (HornFile: pitch 7, so the lowest note sounds C5). Its gruff voice is a buzzing membrane over a
 --    side hole, which is the horn file's matter, not a fingering rule.
+-- Chindinkalu flute (owner, 2026-12-06: "let's make Chindinkalu flute an overtone instrument"; a fictitious
+-- instrument of the Star Wars films, of which only "a long straight pipe" is told). Owner's choices (2026-12-06):
+-- each fingered note sounds the nearest natural overtone; blown through a duct, like a fujara; a low G pipe with
+-- the melody from G4 to D6. Ours, to confirm (2026-12-06):
+--  * `chindinkalu`: a pipe with no finger holes whose far end a finger can stop. Its fundamental is G2 (43). Open,
+--    it sounds the multiples of the fundamental; stopped, the odd multiples of half the fundamental (an octave
+--    lower). `overtone` gives, for a note on the horn, which multiple of HALF the fundamental sounds: an even
+--    number is the open pipe, an odd one needs the end stopped (`stopped`). 0 for the other kinds.
+--  * The table is the nearest overtone to each note from 67 (G4, the 4th harmonic) to 86 (D6, the 12th), the open
+--    pipe where two are equally near. The notes are the pipe's own: untempered (the 7th harmonic at F5 is a third
+--    of a semitone flat), and two keys can share an overtone (G4 and G sharp 4). Outside 67 to 86 the horn is
+--    scaled by octaves as for the other kinds. No register vent, no holes.
 module WxControl where
 
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
@@ -111,7 +123,7 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _*_; _<ᵇ_; _≡�
 
 -- The kinds of instrument (a horn file names one; Oracle: "wx.kinds").
 data Kind : Set where
-  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula : Kind
+  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula chindinkalu : Kind
 
 lowNote firstTop register : Kind → ℕ
 lowNote  saxophone = 49
@@ -127,6 +139,7 @@ lowNote  tuba      = 28
 lowNote  recorder  = 65
 lowNote  ganassi   = 67
 lowNote  fistula   = 65
+lowNote  chindinkalu = 67
 firstTop saxophone = 64      -- top of the first register
 firstTop clarinet  = 68
 firstTop duduk     = 66      -- its only register
@@ -140,6 +153,7 @@ firstTop tuba      = 58
 firstTop recorder  = 80
 firstTop ganassi   = 81
 firstTop fistula   = 80
+firstTop chindinkalu = 86
 register saxophone = 12      -- semitones the second register sounds above the first with the same fingering
 register clarinet  = 19
 register duduk     = 12      -- never used: no note on the horn is above its first register
@@ -153,6 +167,7 @@ register tuba      = 12
 register recorder  = 12
 register ganassi   = 12
 register fistula   = 12
+register chindinkalu = 12
 
 -- The top note of a horn with this many tone holes. Saxophone: 15 without palm keys: 76; 20 with all five: 81.
 -- Clarinet: 82, the top of the second register.
@@ -170,6 +185,7 @@ topNote tuba      h = 58
 topNote recorder  h = 89
 topNote ganassi   h = 88
 topNote fistula   h = 89
+topNote chindinkalu h = 86
 
 -- Octaves a note must come down (fuel 11 covers 0 … 127), at most 2.
 downs : (highNote : ℕ) → ℕ → ℕ → ℕ
@@ -246,6 +262,7 @@ rung tuba      s = 0
 rung recorder  s = 0
 rung ganassi   s = 0
 rung fistula   s = 0
+rung chindinkalu s = 0
 
 halfAt : Kind → ℕ → Bool
 halfAt saxophone s = false
@@ -261,6 +278,7 @@ halfAt tuba      s = false
 halfAt recorder  s = false
 halfAt ganassi   s = false
 halfAt fistula   s = false
+halfAt chindinkalu s = false
 
 lipAt : Kind → ℕ → ℕ
 lipAt saxophone s = 0
@@ -276,6 +294,7 @@ lipAt tuba      s = 0
 lipAt recorder  s = 0
 lipAt ganassi   s = 0
 lipAt fistula   s = 0
+lipAt chindinkalu s = 0
 
 holes : Kind → ℕ → ℕ
 holes k m = rung k (step k m)
@@ -422,6 +441,7 @@ secondPartial tuba      = 34
 secondPartial recorder  = 0
 secondPartial ganassi   = 0
 secondPartial fistula   = 0
+secondPartial chindinkalu = 0
 
 brass : Kind → Bool
 brass k = 0 <ᵇ secondPartial k
@@ -474,6 +494,7 @@ closedChart tuba      = []
 closedChart recorder  = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 251 ∷ 246 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 62 ∷ 124 ∷ 122 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ 110 ∷ 108 ∷ 76 ∷ []
 closedChart ganassi   = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 250 ∷ 247 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 124 ∷ 124 ∷ 120 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ []
 closedChart fistula   = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 251 ∷ 246 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 62 ∷ 124 ∷ 122 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ 110 ∷ 108 ∷ 76 ∷ []
+closedChart chindinkalu = []
 halvedChart saxophone = []
 halvedChart clarinet  = []
 halvedChart duduk     = []
@@ -487,6 +508,7 @@ halvedChart tuba      = []
 halvedChart recorder  = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ []
 halvedChart ganassi   = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 130 ∷ 128 ∷ 130 ∷ 130 ∷ 128 ∷ 128 ∷ 128 ∷ []
 halvedChart fistula   = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ []
+halvedChart chindinkalu = []
 
 closed halved : Kind → ℕ → ℕ
 closed k m = nth (closedChart k) (m ∸ lowNote k)
@@ -501,6 +523,36 @@ recorder-chart : (closed recorder 65 ≡ᵇ 255) ∧ (halved recorder 65 ≡ᵇ 
                ∧ not (vent recorder 80) ∧ vent recorder 81 ∧ vent ganassi 82 ∧ (holes recorder 70 ≡ᵇ 0) ∧ (slide ganassi 70 ≡ᵇ 0)
                ∧ inRange recorder 89 ∧ pitchKept recorder 89 29 85 ∧ inRange ganassi 88 ∧ pitchKept ganassi 88 31 82 ≡ true
 recorder-chart = refl
+
+-- Overtone instruments: which multiple of half the fundamental a note on the horn sounds (0: not such a kind).
+overtoneChart : Kind → List ℕ
+overtoneChart saxophone   = []
+overtoneChart clarinet    = []
+overtoneChart duduk       = []
+overtoneChart flute       = []
+overtoneChart kaval       = []
+overtoneChart ney         = []
+overtoneChart trumpet     = []
+overtoneChart trombone    = []
+overtoneChart horn        = []
+overtoneChart tuba        = []
+overtoneChart recorder    = []
+overtoneChart ganassi     = []
+overtoneChart fistula     = []
+overtoneChart chindinkalu = 8 ∷ 8 ∷ 9 ∷ 10 ∷ 10 ∷ 11 ∷ 11 ∷ 12 ∷ 13 ∷ 13 ∷ 14 ∷ 15 ∷ 16 ∷ 17 ∷ 18 ∷ 19 ∷ 20 ∷ 21 ∷ 23 ∷ 24 ∷ []
+
+overtone : Kind → ℕ → ℕ
+overtone k m = nth (overtoneChart k) (m ∸ lowNote k)
+
+-- The far end stopped by a finger: the odd multiples.
+stopped : Kind → ℕ → Bool
+stopped k m = (overtone k m) % 2 ≡ᵇ 1
+
+-- G4 is the 4th harmonic of the open pipe, A4 the 9th multiple with the end stopped, G5 the 8th harmonic, D6 the 12th.
+chindinkalu-chart : (overtone chindinkalu 67 ≡ᵇ 8) ∧ not (stopped chindinkalu 67) ∧ (overtone chindinkalu 69 ≡ᵇ 9) ∧ stopped chindinkalu 69
+                  ∧ (overtone chindinkalu 79 ≡ᵇ 16) ∧ (overtone chindinkalu 86 ≡ᵇ 24) ∧ (Data.List.Base.length (overtoneChart chindinkalu) ≡ᵇ 20)
+                  ∧ (overtone flute 70 ≡ᵇ 0) ∧ not (stopped flute 70) ∧ not (vent chindinkalu 86) ∧ inRange chindinkalu 86 ∧ (holes chindinkalu 70 ≡ᵇ 0) ≡ true
+chindinkalu-chart = refl
 
 -- Gnus fistula: the baroque chart.
 fistula-chart : (closed fistula 65 ≡ᵇ 255) ∧ (closed fistula 67 ≡ᵇ 254) ∧ (closed fistula 81 ≡ᵇ 124) ∧ (halved fistula 81 ≡ᵇ 128)

@@ -1,6 +1,6 @@
 //! One playable voice at 48 kHz: controller values in, sound out. Used by `play` (live) and `replay` (offline).
 use crate::chain::{Chain, ChainParams};
-use crate::control::{chart, half, holes, lip_up, place, slide, vent, Kind};
+use crate::control::{chart, half, holes, lip_up, overtone, place, slide, stopped, vent, Kind};
 use crate::engine::{Engine, Model, Params, Player};
 
 pub const OUT_SCALE: f64 = 1.0 / 60.0;       // model units -> roughly ±0.3 at full breath
@@ -21,6 +21,7 @@ pub struct Voice {
     out_gain: f64,
     bal: f64,
     out_lp: f64,
+    fundamental: Option<f64>,
     lp2: f64,
     tune: Vec<f64>,
     tune_oct: f64,
@@ -48,7 +49,7 @@ pub struct Voice {
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
+                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -80,7 +81,12 @@ impl Voice {
                 }
                 self.oct = pl.oct as f64;
                 self.vented = vent(k, pl.on_horn);
-                self.eng.set_jet_note(440.0 * 2f64.powf((pl.on_horn as f64 + slide(k, pl.on_horn) as f64 - 69.0 + self.pitch as f64) / 12.0));    // a flute player aims the jet at the note
+                let ot = overtone(k, pl.on_horn);
+                if let (Some(f), true) = (self.fundamental, ot > 0) {
+                    self.eng.set_stop(stopped(k, pl.on_horn), self.cur_note.is_none());        // an overtone flute: the end, and the jet aimed at the overtone itself
+                    self.eng.set_jet_note(f * ot as f64 / 2.0);
+                } else
+                { self.eng.set_jet_note(440.0 * 2f64.powf((pl.on_horn as f64 + slide(k, pl.on_horn) as f64 - 69.0 + self.pitch as f64) / 12.0)) }    // a flute player aims the jet at the note
                 self.player.set_palm(k.palm(pl.on_horn));       // a saxophone above its second register: the palm keys
                 self.player.retrigger();
                 self.low = (pl.on_horn as f64) < self.player.low_below();
