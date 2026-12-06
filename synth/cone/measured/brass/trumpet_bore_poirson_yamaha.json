@@ -1,0 +1,139 @@
+{
+ "instrument": "B-flat trumpet, Yamaha '1335' (as printed: 'trompette Yamaha 1335'; presumably YTR-1335, model suffix not stated)",
+ "citation": "E. Poirson, 'Prise en compte des perceptions de l'utilisateur en conception de produit. Application aux instruments de musique de type cuivre', PhD thesis, Ecole Centrale de Nantes / Universite de Nantes, 2005, Tableau 1.1 (p. 30)",
+ "url": "https://theses.hal.science/tel-00090058",
+ "licence": "none stated in the PDF (HAL open archive deposit); factual measurement table, cite the thesis",
+ "units": {
+  "position": "mm",
+  "diameter": "mm (internal)"
+ },
+ "reference_point": "X = distance from the mouthpiece entry (cup rim plane); last point is the bell rim",
+ "method_as_stated": "calliper on the outside of the tube, wall thickness subtracted",
+ "valves": "no valve pressed (open fingering); valve-block kinks at 800-869 mm are in the table",
+ "points_mm_position_diameter": [
+  [
+   0,
+   16
+  ],
+  [
+   5,
+   3.65
+  ],
+  [
+   85,
+   9.28
+  ],
+  [
+   140,
+   10
+  ],
+  [
+   195,
+   11
+  ],
+  [
+   250,
+   11.4
+  ],
+  [
+   305,
+   11.65
+  ],
+  [
+   800,
+   11.65
+  ],
+  [
+   820,
+   12.25
+  ],
+  [
+   839,
+   12.2
+  ],
+  [
+   869,
+   11.97
+  ],
+  [
+   904,
+   12.41
+  ],
+  [
+   934,
+   12.65
+  ],
+  [
+   963,
+   13.3
+  ],
+  [
+   993,
+   13.94
+  ],
+  [
+   1024,
+   14.78
+  ],
+  [
+   1054,
+   15.58
+  ],
+  [
+   1084,
+   16.9
+  ],
+  [
+   1115,
+   17.36
+  ],
+  [
+   1145,
+   18.5
+  ],
+  [
+   1176,
+   19.69
+  ],
+  [
+   1208,
+   21.29
+  ],
+  [
+   1238,
+   23.1
+  ],
+  [
+   1263,
+   25.5
+  ],
+  [
+   1299,
+   28.75
+  ],
+  [
+   1329,
+   33.4
+  ],
+  [
+   1363,
+   45
+  ],
+  [
+   1392,
+   69.4
+  ],
+  [
+   1420,
+   122
+  ]
+ ],
+ "total_length_mm": 1420,
+ "bell_rim_diameter_mm": 122,
+ "cylindrical_section": "305-800 mm at D = 11.65 mm",
+ "caveats": [
+  "The mouthpiece is only two points (D=16 at X=0, D=3.65 at X=5, then 9.28 at X=85): a schematic cup, not a measured cup/throat/backbore. The X=5 position of the throat is as printed; the OpenWInD file 'Geom_trumpet_conical.txt' puts the same instrument's throat at 17.7 mm with a curved cup (see trumpet_bore_openwind.json).",
+  "Thesis appendix E uses L(open) = 141 cm for the valve calculation.",
+  "30 points only; bell flare is coarse (last three points 45, 69.4, 122 mm)."
+ ]
+}

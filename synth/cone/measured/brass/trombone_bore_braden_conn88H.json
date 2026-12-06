@@ -1,0 +1,428 @@
+{
+ "instrument": "Tenor trombone, large bore (slide bore 13.9 mm = 0.547 in). The thesis says of Table 5.1 only 'Detailed measurements were taken of the geometry of a real trombone' and later 'The template in table 5.1 was used to reconstruct the 88H' (Conn 88H = 8H with F attachment); chapter 8 results are 'based on a Conn 88H large-bore tenor'. So: almost certainly the Conn 88H/8H, stated indirectly.",
+ "citation": "A. C. P. Braden, 'Bore Optimisation and Impedance Modelling of Brass Musical Instruments', PhD thesis, University of Edinburgh, 2006, Table 5.1 (p. 72), Appendix B",
+ "url": "https://era.ed.ac.uk/handle/1842/12591",
+ "licence": "none stated; Edinburgh Research Archive deposit (ERA items are normally 'all rights reserved' unless marked) - factual table, cite the thesis",
+ "units_in_source": "cm, radius",
+ "slide": "closed (first position) - implied by total length; see caveats",
+ "table_5_1_verbatim": {
+  "columns": [
+   "No",
+   "Element",
+   "length_cm",
+   "radius_in_cm",
+   "radius_out_cm",
+   "flare",
+   "Description"
+  ],
+  "rows": [
+   [
+    1,
+    "LIST",
+    26.145,
+    1.286,
+    0.664,
+    null,
+    "Mouthpiece & lead-pipe"
+   ],
+   [
+    2,
+    "JUMP",
+    0,
+    0.664,
+    0.695,
+    null,
+    ""
+   ],
+   [
+    3,
+    "CYLR",
+    139.439,
+    0.695,
+    0.695,
+    null,
+    "Main slide"
+   ],
+   [
+    4,
+    "JUMP",
+    0,
+    0.695,
+    0.725,
+    null,
+    ""
+   ],
+   [
+    5,
+    "CYLR",
+    26.91,
+    0.725,
+    0.725,
+    null,
+    "Neck-pipe"
+   ],
+   [
+    6,
+    "JUMP",
+    0,
+    0.725,
+    0.755,
+    null,
+    ""
+   ],
+   [
+    7,
+    "CONE",
+    21.99,
+    0.755,
+    0.99,
+    null,
+    "Tuning-slide"
+   ],
+   [
+    8,
+    "CYLR",
+    6.732,
+    0.99,
+    0.99,
+    null,
+    "Sleeve"
+   ],
+   [
+    9,
+    "JUMP",
+    0,
+    0.99,
+    1.053,
+    null,
+    ""
+   ],
+   [
+    10,
+    "CONE",
+    5.336,
+    1.053,
+    1.105,
+    null,
+    "Bell"
+   ],
+   [
+    11,
+    "BESS",
+    15.042,
+    1.105,
+    1.507,
+    1.26,
+    ""
+   ],
+   [
+    12,
+    "BESS",
+    15.042,
+    1.507,
+    2.228,
+    0.894,
+    ""
+   ],
+   [
+    13,
+    "BESS",
+    9.685,
+    2.228,
+    4.118,
+    0.494,
+    ""
+   ],
+   [
+    14,
+    "BESS",
+    5.593,
+    4.118,
+    10.86,
+    1.11,
+    ""
+   ]
+  ]
+ },
+ "element_types": {
+  "LIST": "preset list element (here: mouthpiece + leadpipe, internal detail NOT printed in the thesis)",
+  "JUMP": "radius step",
+  "CYLR": "cylinder",
+  "CONE": "cone",
+  "BESS": "Bessel horn section with flare exponent gamma"
+ },
+ "bessel_definition": "Appendix B: R(x) = b * (-x)^(-gamma), horn to the left of the origin, mouth facing right; b and x0 chosen so the section goes from R0 to R1 over length d. (The formula glyphs are lost in the PDF text layer; this is the standard definition matching the appendix wording. Solving: a = d / (1 - (R1/R0)^(-1/gamma)), b = R0 * a^gamma, R(s) = b*(a - s)^(-gamma) for s in [0,d] - my algebra.)",
+ "total_length_cm": 271.914,
+ "key_dimensions_mm": {
+  "mouthpiece_entry_diameter": 25.72,
+  "slide_bore_diameter": 13.9,
+  "slide_cylinder_length": 1394.39,
+  "neckpipe_diameter": 14.5,
+  "tuning_slide": "15.1 -> 19.8 over 219.9",
+  "bell_rim_diameter": 217.2
+ },
+ "expanded_profile_mm_position_diameter": [
+  [
+   0.0,
+   25.72,
+   "element 1 start"
+  ],
+  [
+   261.45,
+   13.28,
+   "end of element 1 LIST (interior of LIST not published: straight line is NOT implied)"
+  ],
+  [
+   261.45,
+   13.9,
+   "step (element 2)"
+  ],
+  [
+   1655.84,
+   13.9,
+   "end of element 3 CYLR"
+  ],
+  [
+   1655.84,
+   14.5,
+   "step (element 4)"
+  ],
+  [
+   1924.94,
+   14.5,
+   "end of element 5 CYLR"
+  ],
+  [
+   1924.94,
+   15.1,
+   "step (element 6)"
+  ],
+  [
+   2144.84,
+   19.8,
+   "end of element 7 CONE"
+  ],
+  [
+   2212.16,
+   19.8,
+   "end of element 8 CYLR"
+  ],
+  [
+   2212.16,
+   21.06,
+   "step (element 9)"
+  ],
+  [
+   2265.52,
+   22.1,
+   "end of element 10 CONE"
+  ],
+  [
+   2280.562,
+   22.723,
+   "Bessel element 11 sample 1/10 (computed)"
+  ],
+  [
+   2295.604,
+   23.379,
+   "Bessel element 11 sample 2/10 (computed)"
+  ],
+  [
+   2310.646,
+   24.069,
+   "Bessel element 11 sample 3/10 (computed)"
+  ],
+  [
+   2325.688,
+   24.796,
+   "Bessel element 11 sample 4/10 (computed)"
+  ],
+  [
+   2340.73,
+   25.564,
+   "Bessel element 11 sample 5/10 (computed)"
+  ],
+  [
+   2355.772,
+   26.376,
+   "Bessel element 11 sample 6/10 (computed)"
+  ],
+  [
+   2370.814,
+   27.235,
+   "Bessel element 11 sample 7/10 (computed)"
+  ],
+  [
+   2385.856,
+   28.145,
+   "Bessel element 11 sample 8/10 (computed)"
+  ],
+  [
+   2400.898,
+   29.112,
+   "Bessel element 11 sample 9/10 (computed)"
+  ],
+  [
+   2415.94,
+   30.14,
+   "Bessel element 11 sample 10/10 (computed)"
+  ],
+  [
+   2430.982,
+   31.128,
+   "Bessel element 12 sample 1/10 (computed)"
+  ],
+  [
+   2446.024,
+   32.187,
+   "Bessel element 12 sample 2/10 (computed)"
+  ],
+  [
+   2461.066,
+   33.325,
+   "Bessel element 12 sample 3/10 (computed)"
+  ],
+  [
+   2476.108,
+   34.552,
+   "Bessel element 12 sample 4/10 (computed)"
+  ],
+  [
+   2491.15,
+   35.879,
+   "Bessel element 12 sample 5/10 (computed)"
+  ],
+  [
+   2506.192,
+   37.318,
+   "Bessel element 12 sample 6/10 (computed)"
+  ],
+  [
+   2521.234,
+   38.886,
+   "Bessel element 12 sample 7/10 (computed)"
+  ],
+  [
+   2536.276,
+   40.6,
+   "Bessel element 12 sample 8/10 (computed)"
+  ],
+  [
+   2551.318,
+   42.482,
+   "Bessel element 12 sample 9/10 (computed)"
+  ],
+  [
+   2566.36,
+   44.56,
+   "Bessel element 12 sample 10/10 (computed)"
+  ],
+  [
+   2576.045,
+   46.215,
+   "Bessel element 13 sample 1/10 (computed)"
+  ],
+  [
+   2585.73,
+   48.071,
+   "Bessel element 13 sample 2/10 (computed)"
+  ],
+  [
+   2595.415,
+   50.172,
+   "Bessel element 13 sample 3/10 (computed)"
+  ],
+  [
+   2605.1,
+   52.579,
+   "Bessel element 13 sample 4/10 (computed)"
+  ],
+  [
+   2614.785,
+   55.372,
+   "Bessel element 13 sample 5/10 (computed)"
+  ],
+  [
+   2624.47,
+   58.668,
+   "Bessel element 13 sample 6/10 (computed)"
+  ],
+  [
+   2634.155,
+   62.64,
+   "Bessel element 13 sample 7/10 (computed)"
+  ],
+  [
+   2643.84,
+   67.555,
+   "Bessel element 13 sample 8/10 (computed)"
+  ],
+  [
+   2653.525,
+   73.859,
+   "Bessel element 13 sample 9/10 (computed)"
+  ],
+  [
+   2663.21,
+   82.36,
+   "Bessel element 13 sample 10/10 (computed)"
+  ],
+  [
+   2668.803,
+   88.034,
+   "Bessel element 14 sample 1/10 (computed)"
+  ],
+  [
+   2674.396,
+   94.5,
+   "Bessel element 14 sample 2/10 (computed)"
+  ],
+  [
+   2679.989,
+   101.934,
+   "Bessel element 14 sample 3/10 (computed)"
+  ],
+  [
+   2685.582,
+   110.563,
+   "Bessel element 14 sample 4/10 (computed)"
+  ],
+  [
+   2691.175,
+   120.695,
+   "Bessel element 14 sample 5/10 (computed)"
+  ],
+  [
+   2696.768,
+   132.752,
+   "Bessel element 14 sample 6/10 (computed)"
+  ],
+  [
+   2702.361,
+   147.323,
+   "Bessel element 14 sample 7/10 (computed)"
+  ],
+  [
+   2707.954,
+   165.269,
+   "Bessel element 14 sample 8/10 (computed)"
+  ],
+  [
+   2713.547,
+   187.881,
+   "Bessel element 14 sample 9/10 (computed)"
+  ],
+  [
+   2719.14,
+   217.2,
+   "Bessel element 14 sample 10/10 (computed)"
+  ]
+ ],
+ "expanded_profile_note": "COMPUTED by me from the template (Bessel sections sampled at 10 points each). Not printed in the thesis.",
+ "caveats": [
+  "Template approximation (14 elements) of a measured instrument, not the raw measurement.",
+  "Mouthpiece and leadpipe are one 261.45 mm 'LIST' element from r=12.86 mm to r=6.64 mm with no interior detail; which mouthpiece is not stated at Table 5.1 (the thesis measures trombones with Rath/Denis Wick/Bach mouthpieces elsewhere).",
+  "The single 1394.39 mm 'main slide' cylinder lumps inner slide (out and back) and slide bow at one radius; real inner/outer slide steps are not represented.",
+  "Total 271.914 cm (sum of the element lengths); Bilbao & Chick 2013 give 'approximately 2.74 m' for a Conn 8H with Denis Wick 5AL in first position."
+ ]
+}

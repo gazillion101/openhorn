@@ -1,0 +1,32 @@
+{
+ "status": "NO measured bore table of a contrabass tuba (BB-flat or CC), nor of any tuba, was found in the open.",
+ "which_tuba_has_published_acoustics": "BB-flat contrabass: Besson BE994 with Perantucci PT-50 mouthpiece (Matteoli et al. 2022: measured input impedance as a figure, 13-mode fit, lip model parameters). CC: Hirsbrunner HBS 510 in the same paper.",
+ "best_partial_data": [
+  {
+   "what": "nominal lengths",
+   "detail": "18-ft B-flat (fundamental B-flat0, 29.14 Hz), 16-ft C; equivalent cone length L = c0/(2 F_nom): 5.92 m for B-flat0 at c = 345 m/s (computed)"
+  },
+  {
+   "what": "measured lengths of a bass tuba",
+   "detail": "Conn 4-valve E-flat tuba EUCHMI 3722: 4105 mm open, 5533 mm with 4th valve (Myers et al., hal-00542865)"
+  },
+  {
+   "what": "brassiness potential",
+   "detail": "tuba family B = 0.36-0.52; 16/18-ft tubas 0.31-0.46 (Myers et al. 2007): the bore is expanding over most of its length. With D0 the minimum bore, z(L) = B * L_ecl gives the equivalent cylinder length: e.g. 0.31-0.46 x 5.92 m = 1.8-2.7 m (computed) - one integral constraint on a guessed profile, not a profile."
+  },
+  {
+   "what": "valve bore and bell",
+   "detail": "about 19-21 mm valve bore, 450-500 mm bell for 4/4-5/4 CC/BB-flat tubas (maker and dealer pages, unverified)"
+  },
+  {
+   "what": "mouthpiece throat",
+   "detail": "Bach 18: 8.84 mm; Bach standard tuba throat 8.33 mm"
+  }
+ ],
+ "leads_not_read": [
+  "A. Myers, 'The Typology and Timbre of the Tuba', in Vom Serpent zur Tuba (Wissner, 2019): bore profile and input impedance measurements of representative tubas incl. the 18-ft B-flat type - book chapter, no open copy found",
+  "Campbell, Gilbert, Myers, The Science of Brass Instruments (Springer 2021) - book, not open",
+  "Kausel's ART (Acoustic Research Tool, artool.sourceforge.net) and BIAS sample instruments - the ART repository page did not list files to a plain client; not checked",
+  "A. Myers, PhD thesis 1998 (ERA, open): appendices list minimum bore, bell and horn-function parameters for many museum instruments including tubas, as single parameters, not profiles"
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "status": "NO complete measured bore table of a modern double horn (or any valved horn) was found in the open.",
+ "best_partial_data": [
+  {
+   "what": "sounding lengths of an Alexander double horn (EUCHMI 1804)",
+   "values_mm": {
+    "B_flat_open": 2760,
+    "B_flat_valve_1": 3100,
+    "F_open": 3658,
+    "F_valve_1": 4143
+   },
+   "source": "Myers et al., CFA 2010, hal-00542865"
+  },
+  {
+   "what": "natural horn in D, measured bore, FIGURE ONLY",
+   "detail": "Bilbao & Chick 2013 Fig. 7: radius vs axial coordinate, total 4.51 m; plus 7 impedance maxima/minima in Table I",
+   "url": "https://www.ness.music.ed.ac.uk/wp-content/uploads/2013/08/bilbao_jasa_13_r2_double.pdf"
+  },
+  {
+   "what": "synthetic horn-like bore (NESS tutorial 'horn3.m')",
+   "detail": "length 4520 mm; section lengths 35 (mouthpiece), 800, 1650, 1300, 400 mm with diameters 5->8, 8->11, 11->11, 11->15, 15->30 mm, then a flare to 190 mm with exponent 2 (parameter meanings per BrassUserDocv1.pdf: x0eg = middle section lengths mm, r0eg = [start diameter, end diameter, profile type], rbeg = end diameter, fbeg = flare power). Not a measurement.",
+   "url": "https://www.ness.music.ed.ac.uk/wp-content/uploads/2016/12/BrassTutorialFiles.zip"
+  },
+  {
+   "what": "bore of the cylindrical section",
+   "detail": "about 11.9-12.1 mm on modern double horns per dealer guides (unverified); Wikipedia gives 10.8-11.0 mm for the Vienna horn"
+  },
+  {
+   "what": "brassiness potential",
+   "detail": "B = 0.515-0.55 for the Alexander double horn: about half of the windway length is effectively 'cylinder-like'"
+  }
+ ],
+ "leads_not_read": [
+  "A. Benoit, J. P. Chick, 'Computer Simulation of the Acoustic Impedance of Modern Orchestral Horns' (NIC series, Juelich): measured bore of the open B-flat tubing of a Paxman model 40 B-flat/F-alto horn, shown as their Figure 1 - core.ac.uk copy returned 403",
+  "'Integrated approach to the analysis of eighteenth-century horns' (Edinburgh thesis, ERA; author not noted): downloaded, but the PDF is a scan with no text layer - not read",
+  "D. Hendrie, 'Development of bore reconstruction techniques applied to the study of brass wind instruments' (Edinburgh thesis, ERA): downloaded, not mined (no tables detected in the text layer)",
+  "Kemp, Chick, Campbell, Myers on terminal horn crooks (bore profiles of crooks up to 3.5 m)",
+  "Plitnik & Lawson 1999 (horn mouthpieces), R. W. Pyle's horn papers - paywalled"
+ ]
+}

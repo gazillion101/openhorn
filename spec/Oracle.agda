@@ -1,7 +1,7 @@
 {-# OPTIONS --safe #-}
 -- Wire adapter only: one request line in, one JSON line out.
 --   "ops"                       → {"ops":["checksum",...]}
---   KIND in a request is the instrument kind's place in "wx.kinds": 0 saxophone, 1 clarinet, 2 duduk, 3 flute, 4 kaval, 5 ney
+--   KIND in a request is the instrument kind's place in "wx.kinds": 0 saxophone, 1 clarinet, 2 duduk, 3 flute, 4 kaval, 5 ney, 6 trumpet, 7 trombone, 8 horn, 9 tuba
 --   "<op> <int> <int> ..."      → {"v":N} | {"v":true|false} | {"bytes":[...]} | {"data":[...]|null}
 --   anything that does not read → {"error":"Bad"}
 module Oracle where
@@ -30,7 +30,7 @@ import HornFile
 
 data Op : Set where
   checksumOp requestOp paramOp bulkOp dumpOp s7decOp s7encOp clampOp : Op
-  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp wxListenOp wxPitchOp wxVentOfOp wxReedOp wxKindsOp wxHalfOp wxLipOp : Op
+  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp wxListenOp wxPitchOp wxVentOfOp wxReedOp wxKindsOp wxHalfOp wxLipOp wxSlideOp : Op
 
 opText : Op → String
 opText checksumOp = "checksum"
@@ -45,6 +45,7 @@ opText wxPlaceOp     = "wx.place"
 opText wxHolesOp    = "wx.holes"
 opText wxHalfOp     = "wx.half"
 opText wxLipOp      = "wx.lip"
+opText wxSlideOp    = "wx.slide"
 opText wxVentOp     = "wx.vent"
 opText wxMidiOp     = "wx.midi"
 opText wxFingeredOp = "wx.fingered"
@@ -70,6 +71,7 @@ opP "wx.place"     = just wxPlaceOp
 opP "wx.holes"    = just wxHolesOp
 opP "wx.half"     = just wxHalfOp
 opP "wx.lip"      = just wxLipOp
+opP "wx.slide"    = just wxSlideOp
 opP "wx.vent"     = just wxVentOp
 opP "wx.midi"     = just wxMidiOp
 opP "wx.fingered" = just wxFingeredOp
@@ -85,7 +87,7 @@ opP _          = nothing
 
 allOps : List Op
 allOps = checksumOp ∷ requestOp ∷ paramOp ∷ bulkOp ∷ dumpOp ∷ s7decOp ∷ s7encOp ∷ clampOp
-       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ wxListenOp ∷ wxPitchOp ∷ wxVentOfOp ∷ wxReedOp ∷ wxKindsOp ∷ wxHalfOp ∷ wxLipOp ∷ []
+       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ wxListenOp ∷ wxPitchOp ∷ wxVentOfOp ∷ wxReedOp ∷ wxKindsOp ∷ wxHalfOp ∷ wxLipOp ∷ wxSlideOp ∷ []
 
 allOps-complete : ∀ o → o ∈ allOps
 allOps-complete checksumOp = here refl
@@ -111,6 +113,7 @@ allOps-complete wxReedOp     = there (there (there (there (there (there (there (
 allOps-complete wxKindsOp    = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))))))))
 allOps-complete wxHalfOp     = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))))))
 allOps-complete wxLipOp      = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))))))))))
+allOps-complete wxSlideOp    = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))))))))
 
 opP-opText : ∀ o → opP (opText o) ≡ just o
 opP-opText checksumOp = refl
@@ -136,6 +139,7 @@ opP-opText wxReedOp     = refl
 opP-opText wxKindsOp    = refl
 opP-opText wxHalfOp     = refl
 opP-opText wxLipOp      = refl
+opP-opText wxSlideOp    = refl
 
 ------------------------------------------------------------------------
 -- Reading numbers
@@ -188,7 +192,7 @@ bytesOut bs = "{\"bytes\":" ++ jsonList bs ++ "}"
 -- Instrument kinds on the wire: by name in a horn file, by place in this list in a request
 
 allKinds : List Kind
-allKinds = saxophone ∷ clarinet ∷ duduk ∷ flute ∷ kaval ∷ ney ∷ []
+allKinds = saxophone ∷ clarinet ∷ duduk ∷ flute ∷ kaval ∷ ney ∷ trumpet ∷ trombone ∷ horn ∷ tuba ∷ []
 
 kindText : Kind → String
 kindText saxophone = "saxophone"
@@ -197,6 +201,10 @@ kindText duduk     = "duduk"
 kindText flute     = "flute"
 kindText kaval     = "kaval"
 kindText ney       = "ney"
+kindText trumpet   = "trumpet"
+kindText trombone  = "trombone"
+kindText horn      = "horn"
+kindText tuba      = "tuba"
 
 kindP : ℕ → Maybe Kind
 kindP 0 = just saxophone
@@ -205,6 +213,10 @@ kindP 2 = just duduk
 kindP 3 = just flute
 kindP 4 = just kaval
 kindP 5 = just ney
+kindP 6 = just trumpet
+kindP 7 = just trombone
+kindP 8 = just horn
+kindP 9 = just tuba
 kindP _ = nothing
 
 ------------------------------------------------------------------------
@@ -271,6 +283,12 @@ run wxHalfOp ws with natsP ws
 ...   | just kind = if half kind n then "{\"v\":true}" else "{\"v\":false}"
 ...   | nothing   = bad
 run wxHalfOp ws | _ = bad
+-- wx.slide KIND NOTE
+run wxSlideOp ws with natsP ws
+... | just (k ∷ n ∷ []) with kindP k
+...   | just kind = vNat (slide kind n)
+...   | nothing   = bad
+run wxSlideOp ws | _ = bad
 -- wx.lip KIND NOTE
 run wxLipOp ws with natsP ws
 ... | just (k ∷ n ∷ []) with kindP k
