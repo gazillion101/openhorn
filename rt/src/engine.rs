@@ -268,6 +268,13 @@ pub struct Model {
     /// Output level of this model relative to the v4 alto (1.0), so that models are equally loud at full breath.
     #[serde(default = "one")]
     pub out_gain: f64,
+    /// Milliseconds a flute player takes to move the jet (lips, pressure, aim) to a new note. 0: at once.
+    #[serde(default)]
+    pub jet_ms: f64,
+    /// Milliseconds a hole takes to open or close, when the horn sets it: a bare finger on a hole is slower and
+    /// softer than a sprung pad. None: the caller's (3 ms).
+    #[serde(default)]
+    pub finger_ms: Option<f64>,
     /// How far open a half-open hole is (kaval, ney): the part of its area left by the finger.
     #[serde(default = "half")]
     pub half_open: f64,
@@ -456,6 +463,9 @@ pub struct Engine {
     pub resets: u32,
     /// Flute: the embouchure hole (node, area, inertance, loss) and the jet's state.
     emb: Option<Embouchure>,
+    jet_goal: f64,
+    jet_glide: f64,
+    jet_first: bool,
     jet: Jet,
     e_area: f64,
     e_l: f64,
@@ -567,9 +577,12 @@ impl Engine {
             a_lo: m.params.a_lo,
             a_phys: m.params.a_phys,
             wid: m.params.wid,
-            pad_step: if pad_time > 0.0 { DT / pad_time } else { 2.0 },
+            pad_step: { let t = m.finger_ms.map_or(pad_time, |ms| ms / 1000.0); if t > 0.0 { DT / t } else { 2.0 } },
             resets: 0,
             emb: m.embouchure.clone(),
+            jet_goal: 440.0,
+            jet_glide: if m.jet_ms > 0.0 { DT / (m.jet_ms / 1000.0) } else { 0.0 },
+            jet_first: true,
             jet: m.params.jet.clone(),
             e_area: m.embouchure.as_ref().map_or(0.0, |x| PI * x.radius * x.radius),
             e_l: m.embouchure.as_ref().map_or(1.0, |x| rho * x.length / (PI * x.radius * x.radius)),
@@ -640,6 +653,13 @@ impl Engine {
     /// Flute: the note the player aims the jet at, Hz (on this horn at its own size). The lip over the embouchure hole
     /// follows the note (Embouchure::lip_length).
     pub fn set_jet_note(&mut self, f: f64) {
+        self.jet_goal = f;
+        if self.jet_glide <= 0.0 || self.jet_first { self.jet_first = false; self.aim(f) }
+    }
+
+    /// The jet is aimed at `f` now. The player moves there over `Model::jet_ms` (step): lips, pressure and aim do not
+    /// jump from one note to the next, which was heard as a knock on every change of fingering.
+    fn aim(&mut self, f: f64) {
         self.jet_f = f;
         if let Some(e) = &self.emb {
             let corr = (2.9370 * (69.0 + 12.0 * (f / 440.0).log2()).max(1.0).ln() - 11.6284).clamp(0.3, 1.8);
@@ -750,6 +770,10 @@ impl Engine {
             }
         }
         // flute: the embouchure hole with the jet across it
+        if self.emb.is_some() && self.jet_f != self.jet_goal {
+            let f = self.jet_f + self.jet_glide * (self.jet_goal - self.jet_f);
+            self.aim(if (f - self.jet_goal).abs() < 0.01 { self.jet_goal } else { f });
+        }
         if let Some(e) = &self.emb {
             let j = &self.jet;
             let v_ac = self.e_u / self.e_area;                         // air moving out of the hole

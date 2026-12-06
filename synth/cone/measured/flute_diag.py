@@ -38,3 +38,14 @@ def levels(m, notes=range(60, 86), ccs=(50, 90, 127), tag='lv'):
             ev.append([t,0x90,n,100]); ev+=[[t+0.002*i,0xB0,2,int(cc*i/10)] for i in range(11)]; ev+=[[t+0.6,0xB0,2,0],[t+0.62,0x80,n,0]]; marks.append((t,n,cc)); t+=0.9
     ev.sort(key=lambda e:e[0]); x,fs=render(m,ev,tag)
     return {(n,cc): float(20*np.log10(np.sqrt((x[int((t0+0.3)*fs):int((t0+0.58)*fs)]**2).mean())+1e-9)) for t0,n,cc in marks}
+def knock(m, a, b, cc=90, tag='kn'):
+    """Slurs a-b-a-b...: dB of the loudest 5 ms above 3 kHz within 40 ms after a change of fingering, against the
+    loudest 5 ms above 3 kHz in the held notes; and whether both notes sound in tune."""
+    import scipy.signal as sg
+    ev=[[0.1,0x90,a,100]]+[[0.1+0.002*i,0xB0,2,int(cc*i/10)] for i in range(11)]; t=0.7; T=[]
+    for i in range(8):
+        n,o=(b,a) if i%2==0 else (a,b); ev+=[[t,0x90,n,100],[t+0.001,0x80,o,0]]; T.append(t); t+=0.3
+    ev+=[[t,0xB0,2,0],[t+0.02,0x80,a,0]]; x,fs=render(m,ev,tag)
+    bb,aa=sg.butter(4,3000/(fs/2),'high'); h=sg.lfilter(bb,aa,x); w=int(0.005*fs); e=np.sqrt(np.convolve(h**2,np.ones(w)/w,'same'))
+    tr=max(e[int(t0*fs):int((t0+0.04)*fs)].max() for t0 in T); st=max(e[int((t0+0.15)*fs):int((t0+0.28)*fs)].max() for t0 in T)
+    return round(20*np.log10(tr/st+1e-9),1)
