@@ -162,6 +162,65 @@ pub struct Vent {
     pub radius: f64,
 }
 
+/// A flute's embouchure hole: a side hole near the stopped end that is always open, with the player's air jet across it.
+/// The horn then has no reed: the tip of the bore (the cork) is closed.
+#[derive(Deserialize, Clone)]
+pub struct Embouchure {
+    /// Node of the bore the hole stands on.
+    pub node: usize,
+    /// Radius of a round hole of the same area, m.
+    pub radius: f64,
+    /// Acoustic length of the hole: its chimney and the end corrections, with the lip covering part of it, m.
+    pub length: f64,
+    /// The part of the hole's acoustic length that the player's face adds outside it, m, at a factor of 1. Measured on a
+    /// flautist it grows with the note played (P. Dickens, thesis, UNSW 2007: the radiation load of the hole, times
+    /// 2.937 ln(MIDI note) - 11.628, from 0.4 at C4 to 1.8 at C sharp 7), as the lip covers more of the hole going up.
+    /// The hole's whole length is `length` plus this times that factor for the note aimed at.
+    #[serde(default)]
+    pub lip_length: f64,
+    #[serde(default)]
+    pub jet: Jet,
+}
+
+/// The air jet of a flute player, after the jet-drive models of Verge, Fabre and others: the jet leaves the lips,
+/// is carried sideways by the air moving in the hole, grows as it travels, and feeds the hole alternately inside and
+/// outside as it crosses the edge. The player holds the lip-to-edge distance so that the jet takes the same part of a
+/// period to cross for every note.
+#[derive(Deserialize, Clone)]
+#[serde(default)]
+pub struct Jet {
+    /// Height and width of the lip opening, m.
+    pub h: f64,
+    pub b: f64,
+    /// Lip-to-edge distance the player may use, m, and the part of the note's period the jet takes to cross it.
+    /// The player's settings scale that part: the "reed opening" of a breath or register (Params::H_*, vent_h), read
+    /// as 1 at 1 mm, and the lip (a flute player rolls and reaches to bend a note and to change register).
+    pub w_min: f64,
+    pub w_max: f64,
+    pub phase: f64,
+    /// Speed at which a disturbance travels along the jet, as a fraction of the jet's speed.
+    pub conv: f64,
+    /// Growth of the jet's displacement per metre travelled, times the jet height (dimensionless, about 0.4).
+    pub growth: f64,
+    /// A jet only amplifies slow disturbances: those faster than `cut` x (jet speed / jet height) / 2 pi die out along
+    /// it (two first-order sections). This is what keeps a flute on its low resonances. 0: every frequency grows alike.
+    pub cut: f64,
+    /// Offset of the jet's centre from the edge, in jet heights (0: aimed at the edge).
+    pub offset: f64,
+    /// Effective distance between the two sources at the edge, as a factor on (4 / pi) sqrt(2 h W).
+    pub delta: f64,
+    /// Vena contracta of the flow separating at the edge (vortex shedding loss).
+    pub vena: f64,
+    /// Turbulence of the jet: its flow fluctuates by this fraction (rms).
+    pub noise: f64,
+}
+
+impl Default for Jet {
+    fn default() -> Jet {
+        Jet { h: 1.0e-3, b: 10.0e-3, w_min: 3.0e-3, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, offset: 0.1, delta: 1.0, vena: 0.6, noise: 0.02 }
+    }
+}
+
 #[derive(Deserialize, Clone)]
 pub struct Model {
     pub n_cells: usize,
@@ -215,6 +274,9 @@ pub struct Model {
     /// the horn are those of the clarinet in B flat, and `pitch` is counted against that instrument.
     #[serde(default)]
     pub kind: crate::control::Kind,
+    /// A flute's embouchure hole and jet (none: a reed instrument).
+    #[serde(default)]
+    pub embouchure: Option<Embouchure>,
     /// Bore. Default: the v1-v10 cone (alto.py BORE).
     #[serde(default = "bore0")]
     pub bore: Bore,
@@ -283,7 +345,12 @@ impl Model {
         };
         let holes: Vec<usize> = self.holes.iter().map(|h| h.node).collect();
         let vents: Vec<usize> = self.vents.iter().map(|v| v.node).collect();
-        crate::control::horn_valid(self.kind, self.n_cells, rp, rh, &holes, &vents) && crate::control::air_valid((self.air_c * 10.0).round() as i64)
+        ({
+            // the embouchure hole is judged as a vent is: inside the bore (spec/HornFile.agda)
+            let mut vents = vents;
+            if let Some(e) = &self.embouchure { vents.push(e.node) }
+            crate::control::horn_valid(self.kind, self.n_cells, rp, rh, &holes, &vents)
+        }) && crate::control::air_valid((self.air_c * 10.0).round() as i64)
             && crate::control::end_valid((self.end_corr * 1000.0).round() as i64)
             && crate::control::listen_valid(self.listen_deg.round() as i64)
             && crate::control::pitch_valid(self.pitch as i64)
@@ -361,6 +428,17 @@ pub struct Engine {
     wid: f64,
     pad_step: f64,
     pub resets: u32,
+    /// Flute: the embouchure hole (node, area, inertance, loss) and the jet's state.
+    emb: Option<Embouchure>,
+    e_area: f64,
+    e_l: f64,
+    e_u: f64,
+    e_q: f64,
+    e_lp: [f64; 2],
+    e_hist: Vec<f64>,
+    e_pos: usize,
+    /// Frequency of the note the player aims the jet at, Hz (on this horn at its own size).
+    pub jet_f: f64,
 }
 
 impl Engine {
@@ -462,6 +540,15 @@ impl Engine {
             wid: m.params.wid,
             pad_step: if pad_time > 0.0 { DT / pad_time } else { 2.0 },
             resets: 0,
+            emb: m.embouchure.clone(),
+            e_area: m.embouchure.as_ref().map_or(0.0, |x| PI * x.radius * x.radius),
+            e_l: m.embouchure.as_ref().map_or(1.0, |x| rho * x.length / (PI * x.radius * x.radius)),
+            e_u: 0.0,
+            e_q: 0.0,
+            e_lp: [0.0; 2],
+            e_hist: vec![0.0; if m.embouchure.is_some() { 4096 } else { 0 }],
+            e_pos: 0,
+            jet_f: 440.0,
         };
         e.inv_rh = e.rh.iter().map(|r| (1.0 / r) as Fl).collect();
         e.s1 = e.sig.iter().map(|s| ((1.0 - 0.5 * DT * s) / (1.0 + 0.5 * DT * s)) as Fl).collect();
@@ -508,6 +595,16 @@ impl Engine {
 
     pub fn set_open_holes(&mut self, n_open: usize, instant: bool) {
         self.set_fingering(n_open, None, instant)
+    }
+
+    /// Flute: the note the player aims the jet at, Hz (on this horn at its own size). The lip over the embouchure hole
+    /// follows the note (Embouchure::lip_length).
+    pub fn set_jet_note(&mut self, f: f64) {
+        self.jet_f = f;
+        if let Some(e) = &self.emb {
+            let corr = (2.9370 * (69.0 + 12.0 * (f / 440.0).log2()).max(1.0).ln() - 11.6284).clamp(0.3, 1.8);
+            self.e_l = self.rho * (e.length + e.lip_length * corr) / self.e_area;
+        }
     }
 
     /// One 96 kHz sample. Returns the radiated sound (d/dt of all flows leaving the bell and open holes).
@@ -572,7 +669,7 @@ impl Engine {
         self.v += DT * f;
         self.y += DT * self.v;
         let h = d.h - self.y;
-        let mut ur = if h > 0.0 { self.wid * h * (2.0 * dp.abs() / self.rho).sqrt() * dp.signum() } else { 0.0 };
+        let mut ur = if self.emb.is_some() { 0.0 } else if h > 0.0 { self.wid * h * (2.0 * dp.abs() / self.rho).sqrt() * dp.signum() } else { 0.0 };
         if self.reed_noise > 0.0 {
             self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
             ur *= 1.0 + self.reed_noise * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
@@ -612,6 +709,50 @@ impl Engine {
                 }
             }
         }
+        // flute: the embouchure hole with the jet across it
+        if let Some(e) = &self.emb {
+            let j = &e.jet;
+            let v_ac = self.e_u / self.e_area;                         // air moving out of the hole
+            let len = self.e_hist.len();
+            self.e_hist[self.e_pos] = v_ac;
+            // a flute player blows harder the higher the note, about in proportion to its frequency (Fletcher); the
+            // pressure asked for (Params::pM times the breath's g) is that of A4
+            let uj = (2.0 * (d.pm * self.jet_f / 440.0).max(0.0) / self.rho).sqrt();
+            let mut drive = 0.0;
+            if uj > 1.0 {
+                // the player's lip-to-edge distance: the jet crosses in `phase` of the note's period (the lip moves it a little)
+                let w = (j.phase * (d.h / 1.0e-3) * d.lip_pos * j.conv * uj / self.jet_f).clamp(j.w_min, j.w_max);
+                let delay = (w / (j.conv * uj) / DT).min((len - 2) as f64);
+                let (di, df) = (delay.floor() as usize, delay - delay.floor());
+                let a = self.e_hist[(self.e_pos + len - di) % len];
+                let b = self.e_hist[(self.e_pos + len - di - 1) % len];
+                let mut vd = a + (b - a) * df;
+                if j.cut > 0.0 {
+                    let k = 1.0 - (-DT * j.cut * uj / j.h).exp();
+                    self.e_lp[0] += k * (vd - self.e_lp[0]);
+                    self.e_lp[1] += k * (self.e_lp[0] - self.e_lp[1]);
+                    vd = self.e_lp[1];
+                }
+                let eta = (j.growth * w / j.h).exp() * (j.h / uj) * vd;                       // the jet's displacement at the edge
+                let mut q = j.b * j.h * uj * ((eta - j.offset * j.h) / j.h).tanh();          // flow fed inside less outside
+                if j.noise > 0.0 {
+                    self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
+                    q += j.b * j.h * uj * j.noise * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
+                }
+                let dd = j.delta * (4.0 / PI) * (2.0 * j.h * w).sqrt();
+                drive = self.rho * dd / self.e_area * (q - self.e_q) / DT;
+                self.e_q = q;
+            } else {
+                self.e_q = 0.0;
+            }
+            let loss = 0.5 * self.rho * (v_ac / j.vena) * (v_ac / j.vena).abs();
+            let pn = self.p[e.node] as f64;
+            self.e_u += DT * ((pn + drive - loss) / self.e_l - self.a_lo / e.radius * self.e_u);
+            self.e_pos = (self.e_pos + 1) % len;
+            if self.ring.is_empty() {
+                rad += self.e_u;
+            }
+        }
         // pressures
         let mut qa = 0.0;
         for k in 0..self.aq.len() {
@@ -639,6 +780,9 @@ impl Engine {
                 self.p[nd] -= self.kcap[nd] * self.uh[j] as Fl;
             }
         }
+        if let Some(e) = &self.emb {
+            self.p[e.node] -= self.kcap[e.node] * self.e_u as Fl;
+        }
         let kk = self.kcap[n] as f64;
         self.p[n] = ((self.p[n] as f64 + kk * (self.u[n - 1] as f64 - self.ul)) / (1.0 + kk / self.rr)) as Fl;
         self.ul += DT * self.p[n] as f64 / self.lr;
@@ -646,7 +790,7 @@ impl Engine {
             rad += self.ul + self.p[n] as f64 / self.rr;
         } else {
             self.send(nh, self.ul + self.p[n] as f64 / self.rr);
-            rad = self.ring[self.rpos];
+            rad = self.ring[self.rpos] + if self.emb.is_some() { self.e_u } else { 0.0 };   // the embouchure hole is heard without delay
             self.ring[self.rpos] = 0.0;
             self.rpos = (self.rpos + 1) % self.ring.len();
         }
@@ -718,6 +862,10 @@ impl Engine {
         self.y = 0.0;
         self.v = 0.0;
         self.ul = 0.0;
+        self.e_u = 0.0;
+        self.e_q = 0.0;
+        self.e_lp = [0.0; 2];
+        self.e_hist.iter_mut().for_each(|x| *x = 0.0);
         self.last = 0.0;
         self.resets += 1;
     }

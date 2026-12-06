@@ -85,6 +85,7 @@ impl Panel {
             Kind::Saxophone => &[(Panel::Player, "Player"), (Panel::Horn, "Horn"), (Panel::Tuning, "Tuning")],
             Kind::Clarinet => &[(Panel::Player, "Player"), (Panel::Horn, "Clarinet"), (Panel::Tuning, "Tuning")],
             Kind::Duduk => &[(Panel::Player, "Player"), (Panel::Horn, "Duduk"), (Panel::Tuning, "Tuning")],
+            Kind::Flute => &[(Panel::Player, "Player"), (Panel::Horn, "Flute"), (Panel::Tuning, "Tuning")],
         }
     }
     /// The panels every instrument is followed by.
@@ -111,6 +112,8 @@ fn words(kind: Kind) -> Words {
             about: "A clarinet as physics: a cylinder with its tone holes and bell, the mouthpiece and the reed, solved sample by sample. It overblows a twelfth because the tube is closed at the reed. No samples, no oscillators." },
         Kind::Duduk => Words { upper: "", vents: "register vents", neck: "body", mouth: "reed", gap: "Height of the slit at the flattened end of the cane, as the lips and the bridle hold it. A wet reed stands about 2 mm open by itself; the lips press it nearly shut. A looser lip opens it: louder and flatter.", straight: "grey: a straight tube",
             about: "A duduk as physics: a short cylinder with its tone holes and its reed, one wide tube of cane pressed flat at the end the player blows, with no mouthpiece, solved sample by sample. The reed is so slow that the pipe never jumps to a higher register: one octave on the horn, the rest by size. No samples, no oscillators." },
+        Kind::Flute => Words { upper: "Second register (relative to the first)", vents: "register vents (a flute has none)", neck: "cork", mouth: "embouchure hole", gap: "", straight: "grey: a straight tube",
+            about: "A flute as physics: a tube open at both ends with its tone holes, and the player's air jet crossing the embouchure hole and splitting on its edge, solved sample by sample. No reed; the jet's speed and length choose the register. No samples, no oscillators." },
     }
 }
 
@@ -333,11 +336,19 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     let (mx0, mx1) = (x0 - mp_len * sc, x0);
     let d = Player::drive_for(par, breath, lip, vented);
     let duct = m.reed_span > 1;                                    // the mouthpiece's interior is part of the bore: it is drawn with the tube
-    if !duct {
+    if !duct && m.embouchure.is_none() {
         let beak = vec![egui::pos2(mx0 as f32, (cy + r0 * sc * 0.7) as f32), egui::pos2(mx1 as f32, (cy - r0 * sc) as f32), egui::pos2(mx1 as f32, (cy + r0 * sc) as f32)];
         p.add(egui::Shape::convex_polygon(beak, egui::Color32::from_gray(46), egui::Stroke::new(1.2, dim)));
         let gap = (d.h * 1000.0 * 6.0) as f32;                      // reed opening, exaggerated 6 px per mm
         p.line_segment([egui::pos2(mx0 as f32 - 2.0, (cy + r0 * sc * 0.7) as f32 + 2.0 + gap), egui::pos2(mx1 as f32 - 6.0, (cy + r0 * sc) as f32 + 2.0)], egui::Stroke::new(2.5, egui::Color32::from_rgb(222, 196, 140)));
+    }
+    // a flute: the embouchure hole near the stopped end, with the jet across it while the breath is on
+    if let Some(e) = &m.embouchure {
+        let c = egui::pos2((x0 + e.node as f64 * DX * sc) as f32, (cy - rp[e.node.min(n)] * sc * wide) as f32);
+        p.rect_filled(egui::Rect::from_center_size(c, egui::vec2((2.0 * e.radius * sc).max(4.0) as f32, 5.0)), 1.0, egui::Color32::from_gray(240));
+        if d.pm > 0.0 {
+            p.line_segment([c + egui::vec2(-16.0, -9.0), c + egui::vec2(3.0, -3.0)], egui::Stroke::new(2.0, egui::Color32::from_rgb(120, 200, 255)));
+        }
     }
     // tone holes (bell upward in the file) and vents, on the top wall
     for (j, h) in m.holes.iter().enumerate() {
@@ -358,7 +369,7 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
             p.circle_filled(c, if pass { 3.5 } else { 1.8 }, if pass { egui::Color32::from_rgb(120, 200, 255) } else { egui::Color32::from_gray(90) });
         }
     }
-    p.text(rect.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, if duct { wd.mouth } else { "mouthpiece and reed" }, egui::FontId::proportional(11.0), dim);
+    p.text(rect.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, if duct || m.embouchure.is_some() { wd.mouth } else { "mouthpiece and reed" }, egui::FontId::proportional(11.0), dim);
     p.text(rect.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, "bell", egui::FontId::proportional(11.0), dim);
     p.text(egui::pos2(rect.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, format!("{:.0} cm from the {} to the end, bell {:.0} mm across", len * 100.0, if duct && m.kind == Kind::Duduk { "tip of the reed" } else if duct { "tip of the mouthpiece" } else { wd.neck }, rp[n] * 2000.0), egui::FontId::proportional(11.0), dim);
     // ---- diameter along the tube, stretched, against a straight cone through its ends
@@ -460,8 +471,19 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     group(ui, "Horn");
     ui.label(format!("{} cells of {:.2} mm; {} tone holes, {} {}", n, DX * 1000.0, m.holes.len(), m.vents.len(), wd.vents));
     ui.label(format!("{}", match &m.bore { Bore::Cone([r0, tan, _]) => format!("straight cone: {:.1} mm at the neck, widening {:.1} mm per 10 cm", r0 * 2000.0, tan * 200.0), Bore::Profile { .. } => "free profile (a radius at every cell)".to_string() }));
-    ui.label(format!("{} {:.1} cc; open-hole length {:.0} mm; bell end correction {:.2}", if m.kind == Kind::Duduk { "reed compliance as a volume" } else { "mouthpiece volume" }, vmp * 1e6, t_hole * 1000.0, m.end_corr));
+    if m.embouchure.is_none() { ui.label(format!("{} {:.1} cc; open-hole length {:.0} mm; bell end correction {:.2}", if m.kind == Kind::Duduk { "reed compliance as a volume" } else { "mouthpiece volume" }, vmp * 1e6, t_hole * 1000.0, m.end_corr)); } else { ui.label(format!("no reed: the end at the cork is stopped; open-hole length {:.0} mm; end correction {:.2}", t_hole * 1000.0, m.end_corr)); }
     ui.label(format!("air at {:.0} °C: sound travels at {:.0} m/s", m.air_c, c));
+    if let Some(e) = &m.embouchure {
+        // the jet as the engine sets it for the note fingered (rt/src/engine.rs)
+        let f = on_horn.map_or(440.0, |k| 440.0 * 2f64.powf((k as f64 - 69.0 + m.pitch as f64) / 12.0));
+        let (pj, j) = (d.pm * f / 440.0, &e.jet);
+        let uj = (2.0 * pj.max(0.0) / 1.2).sqrt();
+        let w = (j.phase * (d.h / 1.0e-3) * d.lip_pos * j.conv * uj / f).clamp(j.w_min, j.w_max);
+        group(ui, "Jet, at this breath");
+        ui.label(format!("you blow {:.0} Pa: the jet leaves the lips at {:.0} m/s through a slit {:.1} mm high and {:.0} mm wide", pj, uj, j.h * 1000.0, j.b * 1000.0));
+        ui.label(format!("lips to the edge {:.1} mm, crossed in {:.2} of the note's period; the hole is {:.1} mm across, a quarter under the lip", w * 1000.0, if uj > 1.0 { w / (j.conv * uj) * f } else { 0.0 }, e.radius * 2000.0));
+        return;
+    }
     group(ui, "Reed, at this breath");
     let close = if par.k_reed > 0.0 { par.k_reed * d.h } else { par.pM };
     ui.label(format!("opening {:.2} mm; shuts at {:.1} kPa; you blow {:.1} kPa", d.h * 1000.0, close / 1000.0 * if par.lay_c > 1.0 { par.lay_c } else { 1.0 }, d.pm / 1000.0));
@@ -696,7 +718,7 @@ impl eframe::App for App {
                     ui.label("blowing pressure").on_hover_text(help("blowing pressure"));
                     for v in [&mut p.g_pp, &mut p.g_mf, &mut p.g_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.1..=2.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
-                    ui.label(if kind == Kind::Duduk { "reed slit height (mm)" } else { "reed opening (mm)" }).on_hover_text(wd.gap);
+                    ui.label(if kind == Kind::Duduk { "reed slit height (mm)" } else if kind == Kind::Flute { "jet travel (1 = as set)" } else { "reed opening (mm)" }).on_hover_text(if kind == Kind::Flute { "How long the jet takes from the lips to the edge, against the model's own setting. Longer (lips further back) is flatter and leans to the lower register; shorter is sharper and leans to the upper." } else { wd.gap });
                     for v in [&mut p.H_pp, &mut p.H_mf, &mut p.H_ff] {
                         let mut mm = *v * 1000.0;
                         if ui.add(egui::DragValue::new(&mut mm).range(0.05..=3.5).speed(0.005).max_decimals(3)).changed() { *v = mm / 1000.0; params_changed = true }
@@ -706,7 +728,7 @@ impl eframe::App for App {
                     for v in [&mut p.qr_pp, &mut p.qr_mf, &mut p.qr_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.02..=3.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
                 });
-                params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false);
+                if kind != Kind::Flute { params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false); }
                 if kind == Kind::Duduk { ui.label(egui::RichText::new("The lips cushion the flat end of the cane; there is no mouthpiece and nothing to bite against.").small().color(egui::Color32::from_gray(140))); }
                 if kind == Kind::Saxophone { params_changed |= slider(ui, "lip position on the palm keys x", &mut p.lip_palm, 0.5..=1.2, false); }
                 if kind != Kind::Duduk {                        // a duduk has one register
@@ -715,6 +737,11 @@ impl eframe::App for App {
                     params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
                     params_changed |= slider(ui, "lip damping x", &mut p.vent_qr, 0.3..=12.0, true);
                 }
+                if kind == Kind::Flute {
+                    group(ui, "Jet");
+                    params_changed |= slider(ui, "blowing pressure at A4 (Pa)", &mut p.pM, 100.0..=1500.0, true);
+                    ui.label(egui::RichText::new("A flute has no reed. The pressure rises with the note, in proportion to its frequency; the player keeps the jet's travel time a fixed part of the note's period.").small().color(egui::Color32::from_gray(140)));
+                } else {
                 group(ui, "Reed (can stop the note!)");
                 params_changed |= slider(ui, "reed resonance (Hz)", &mut p.fr, 400.0..=8000.0, true);
                 if p.k_reed > 0.0 {
@@ -727,6 +754,7 @@ impl eframe::App for App {
                 params_changed |= slider(ui, "breath noise at the reed", &mut p.reed_noise, 0.0..=0.15, false);
                 let mut wid_mm = p.wid * 1000.0;
                 if slider(ui, "reed slit width (mm)", &mut wid_mm, 4.0..=26.0, false) { p.wid = wid_mm / 1000.0; params_changed = true }
+                }
                 group(ui, "Bore");
                 params_changed |= slider(ui, "wall loss (physical = 1)", &mut p.a_phys, 0.2..=4.0, true);
                 params_changed |= slider(ui, "extra flat loss", &mut p.a_lo, 0.005..=1.0, true);
@@ -955,6 +983,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let (name, id, transpose) = match (m.kind, m.pitch) {
             (Kind::Clarinet, _) => ("Clarinet", "clarinet", 10 + m.pitch),
             (Kind::Duduk, _) => ("Duduk", "duduk", 9 + m.pitch),
+            (Kind::Flute, _) => ("Flute", "flute", 12 + m.pitch),
             (Kind::Saxophone, 7) => ("Soprano saxophone", "soprano", 10),
             (Kind::Saxophone, -5) => ("Tenor saxophone", "tenor", -2),
             (Kind::Saxophone, -12) => ("Baritone saxophone", "baritone", -9),
@@ -967,7 +996,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v6.json"), 10)?, alto,
               built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v5.json"), -2)?, built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v2.json"), -9)?,
               built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?,
-              built_in("Duduk in A", "duduk", include_str!("../../duduk_v1.json"), 9)?], 1)
+              built_in("Duduk in A", "duduk", include_str!("../../duduk_v1.json"), 9)?,
+              built_in("Flute", "flute", include_str!("../../flute_v1.json"), 12)?], 1)
     };
     let (model, model_path) = (instruments[start].model.clone(), instruments[start].path.clone());
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
@@ -984,7 +1014,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), params: v["params"].clone(), inst }) }
         Ok(())
     };
-    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json")] { add(t, "preset")? }
+    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/17_flute_1.json"), include_str!("../../presets/18_flute_2.json")] { add(t, "preset")? }
     if let Some(dir) = arg(&args, "--presets") {
         let mut files: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "json")).collect();
         files.sort();
