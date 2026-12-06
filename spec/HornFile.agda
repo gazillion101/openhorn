@@ -61,6 +61,8 @@
 --    flute's is. Pitch is counted against the kaval in D and the ney in C.
 --  * The brass (WxControl: trumpet, trombone, horn, tuba) have no tone holes and no vents to open; vents a file
 --    lists are judged as for the other kinds. Pitch is counted against the instrument in its own key.
+--  * A recorder (WxControl: recorder, ganassi) has exactly 8 tone holes, the thumb hole the last (nearest the head).
+--    Its window is in the file as an embouchure hole and judged as the flute's is.
 -- Not decided here: limits on radii, hole sizes, the mouthpiece; the engine takes what the file says.
 -- Physics, not a rule (rt/src/engine.rs, synth/cone/alto.py): c = 343 m/s * sqrt((273.15 + T) / 293.15),
 -- density = 1.2 kg/m^3 * 293.15 / (273.15 + T); the length of a cell does not change with temperature.
@@ -70,7 +72,7 @@ open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _<ᵇ_; _≡ᵇ_)
-open import WxControl using (Kind; saxophone; clarinet; duduk; flute; kaval; ney; trumpet; trombone; horn; tuba; lowNote; firstTop)
+open import WxControl using (Kind; saxophone; clarinet; duduk; flute; kaval; ney; trumpet; trombone; horn; tuba; recorder; ganassi; lowNote; firstTop)
 
 toneHoles palmHoles : Kind → ℕ
 toneHoles saxophone = firstTop saxophone ∸ lowNote saxophone     -- one for each step of the first register
@@ -83,6 +85,8 @@ toneHoles trumpet   = 0
 toneHoles trombone  = 0
 toneHoles horn      = 0
 toneHoles tuba      = 0
+toneHoles recorder  = 8
+toneHoles ganassi   = 8
 palmHoles saxophone = 5                  -- at most this many more above them (WxControl: palm keys)
 palmHoles clarinet  = 0
 palmHoles duduk     = 0
@@ -93,6 +97,8 @@ palmHoles trumpet   = 0
 palmHoles trombone  = 0
 palmHoles horn      = 0
 palmHoles tuba      = 0
+palmHoles recorder  = 0
+palmHoles ganassi   = 0
 
 inBore : (cells position : ℕ) → Bool
 inBore cells p = (0 <ᵇ p) ∧ (p <ᵇ cells)

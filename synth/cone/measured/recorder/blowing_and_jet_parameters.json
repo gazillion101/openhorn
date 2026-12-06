@@ -1,0 +1,370 @@
+{
+ "title": "Recorder blowing pressures, jet parameters and published jet-drive model parameters",
+ "units": "Pa unless stated; 1 mm H2O = 9.80665 Pa. Derived values are marked _derived; Bernoulli velocity U = sqrt(2 P / rho) with rho = 1.2 kg/m3.",
+ "per_note_pressures": {
+  "poerschmann_alto_CL417_a415": {
+   "source": "Bergstroem 1997 drawing, table 'Tuning' (wind pressure in 'mm', water assumed; mouth-blown, the pressure at which the cents were read)",
+   "url": "https://en.natmus.dk/fileadmin/user_upload/Editor/natmus/musikmuseet/Dokumenter/Alt_blokfloejte_Johann_Poerschmann.pdf",
+   "rows": [
+    {
+     "note": "f'",
+     "pressure_mm_H2O": 12,
+     "pressure_Pa_derived": 118,
+     "bernoulli_jet_velocity_m_s_derived": 14.0
+    },
+    {
+     "note": "g'",
+     "pressure_mm_H2O": 16,
+     "pressure_Pa_derived": 157,
+     "bernoulli_jet_velocity_m_s_derived": 16.2
+    },
+    {
+     "note": "a'",
+     "pressure_mm_H2O": 20,
+     "pressure_Pa_derived": 196,
+     "bernoulli_jet_velocity_m_s_derived": 18.1
+    },
+    {
+     "note": "bb'",
+     "pressure_mm_H2O": 22,
+     "pressure_Pa_derived": 216,
+     "bernoulli_jet_velocity_m_s_derived": 19.0
+    },
+    {
+     "note": "b'",
+     "pressure_mm_H2O": 22,
+     "pressure_Pa_derived": 216,
+     "bernoulli_jet_velocity_m_s_derived": 19.0
+    },
+    {
+     "note": "c\"",
+     "pressure_mm_H2O": 24,
+     "pressure_Pa_derived": 235,
+     "bernoulli_jet_velocity_m_s_derived": 19.8
+    },
+    {
+     "note": "c#\"",
+     "pressure_mm_H2O": 25,
+     "pressure_Pa_derived": 245,
+     "bernoulli_jet_velocity_m_s_derived": 20.2
+    },
+    {
+     "note": "d\"",
+     "pressure_mm_H2O": 25,
+     "pressure_Pa_derived": 245,
+     "bernoulli_jet_velocity_m_s_derived": 20.2
+    },
+    {
+     "note": "eb\"",
+     "pressure_mm_H2O": 26,
+     "pressure_Pa_derived": 255,
+     "bernoulli_jet_velocity_m_s_derived": 20.6
+    },
+    {
+     "note": "e\"",
+     "pressure_mm_H2O": 27,
+     "pressure_Pa_derived": 265,
+     "bernoulli_jet_velocity_m_s_derived": 21.0
+    },
+    {
+     "note": "f\"",
+     "pressure_mm_H2O": 28,
+     "pressure_Pa_derived": 275,
+     "bernoulli_jet_velocity_m_s_derived": 21.4
+    },
+    {
+     "note": "f#\"",
+     "pressure_mm_H2O": 28,
+     "pressure_Pa_derived": 275,
+     "bernoulli_jet_velocity_m_s_derived": 21.4
+    },
+    {
+     "note": "g\"",
+     "pressure_mm_H2O": 29,
+     "pressure_Pa_derived": 284,
+     "bernoulli_jet_velocity_m_s_derived": 21.8
+    },
+    {
+     "note": "g#\"",
+     "pressure_mm_H2O": 30,
+     "pressure_Pa_derived": 294,
+     "bernoulli_jet_velocity_m_s_derived": 22.1
+    },
+    {
+     "note": "a\"",
+     "pressure_mm_H2O": 30,
+     "pressure_Pa_derived": 294,
+     "bernoulli_jet_velocity_m_s_derived": 22.1
+    },
+    {
+     "note": "bb\"",
+     "pressure_mm_H2O": 32,
+     "pressure_Pa_derived": 314,
+     "bernoulli_jet_velocity_m_s_derived": 22.9
+    },
+    {
+     "note": "b\"",
+     "pressure_mm_H2O": 32,
+     "pressure_Pa_derived": 314,
+     "bernoulli_jet_velocity_m_s_derived": 22.9
+    },
+    {
+     "note": "c\"'",
+     "pressure_mm_H2O": 34,
+     "pressure_Pa_derived": 333,
+     "bernoulli_jet_velocity_m_s_derived": 23.6
+    },
+    {
+     "note": "c#\"'",
+     "pressure_mm_H2O": 36,
+     "pressure_Pa_derived": 353,
+     "bernoulli_jet_velocity_m_s_derived": 24.3
+    },
+    {
+     "note": "d\"'",
+     "pressure_mm_H2O": 38,
+     "pressure_Pa_derived": 373,
+     "bernoulli_jet_velocity_m_s_derived": 24.9
+    },
+    {
+     "note": "eb\"'",
+     "pressure_mm_H2O": 40,
+     "pressure_Pa_derived": 392,
+     "bernoulli_jet_velocity_m_s_derived": 25.6
+    },
+    {
+     "note": "e\"'",
+     "pressure_mm_H2O": 42,
+     "pressure_Pa_derived": 412,
+     "bernoulli_jet_velocity_m_s_derived": 26.2
+    },
+    {
+     "note": "f\"'",
+     "pressure_mm_H2O": 48,
+     "pressure_Pa_derived": 471,
+     "bernoulli_jet_velocity_m_s_derived": 28.0
+    },
+    {
+     "note": "g\"'",
+     "pressure_mm_H2O": 54,
+     "pressure_Pa_derived": 530,
+     "bernoulli_jet_velocity_m_s_derived": 29.7
+    }
+   ]
+  },
+  "vienna_renaissance_originals": {
+   "source": "Adrian Brown tuning sheets (mouth blown, mm H2O, Appleby and Ireland gauge 0-100 mm H2O); see the tuning arrays in renaissance_*_brown*.json",
+   "summary_mm_H2O": {
+    "SAM 135 alto g# (wide flared bore)": "I 23 ... X 36, XII 45, XIII 50",
+    "SAM 140 alto f (choke bore)": "I 15 ... VIII 22, X 28, XII 38, XIII 45, XIV 60, XV 60",
+    "SAM 138 alto f (!!)": "I 23 ... VIII 34, X 43, XV 50",
+    "SAM 148 tenor c (choke bore)": "I 13 ... VIII 19, X 22, XII 27, XIII 35, XIV 50, XV 55"
+   }
+  },
+  "soprano_copenhagen_2009-3": {
+   "source": "Bergstroem 1999 drawing",
+   "summary_mm": "c\" 30 ... g\"' 60, above that 80-120 (damaged windway)"
+  },
+  "bak_1976_F_alto_mechanical_blowing": {
+   "citation": "Niels Bak, 'A physical and physiological study of blowing technique in recorder playing', Annual Report of the Institute of Phonetics, University of Copenhagen (ARIPUC) 10, 1976, pp. 223-271; Figure 20: 'Mechanical blowing pressure adequate for the equal-tempered A 440 scale with the test recorder used in the majority of experiments.'",
+   "url": "https://tidsskrift.dk/ARIPUC/article/view/131138",
+   "doi": "10.7146/aripuc.v10i.131138",
+   "instrument": "an F-alto recorder, make not found in the text",
+   "extraction": "READ OFF THE FIGURE by me (log pressure axis, pixel positions against the axis ticks; about +/-0.3 mm H2O). Note labels on the x axis are partly illegible in the scan; 15 points assigned to F4 G4 A4 Bb4 C5 D5 E5 F5 G5 A5 Bb5 C6 D6 E6 F6 from the semitone-proportional spacing.",
+   "check": "the text says the test instrument 'requires only 12.5 mm H2O for the intonation of F5' (my reading of the point: 12.3)",
+   "rows_mm_H2O": [
+    {
+     "note": "F4",
+     "pressure_mm_H2O_read_off": 5.7,
+     "pressure_Pa_derived": 56
+    },
+    {
+     "note": "G4",
+     "pressure_mm_H2O_read_off": 5.6,
+     "pressure_Pa_derived": 55
+    },
+    {
+     "note": "A4",
+     "pressure_mm_H2O_read_off": 8.4,
+     "pressure_Pa_derived": 82
+    },
+    {
+     "note": "Bb4",
+     "pressure_mm_H2O_read_off": 8.8,
+     "pressure_Pa_derived": 86
+    },
+    {
+     "note": "C5",
+     "pressure_mm_H2O_read_off": 12.7,
+     "pressure_Pa_derived": 125
+    },
+    {
+     "note": "D5",
+     "pressure_mm_H2O_read_off": 12.8,
+     "pressure_Pa_derived": 126
+    },
+    {
+     "note": "E5",
+     "pressure_mm_H2O_read_off": 12.1,
+     "pressure_Pa_derived": 119
+    },
+    {
+     "note": "F5",
+     "pressure_mm_H2O_read_off": 12.3,
+     "pressure_Pa_derived": 121
+    },
+    {
+     "note": "G5",
+     "pressure_mm_H2O_read_off": 13.8,
+     "pressure_Pa_derived": 135
+    },
+    {
+     "note": "A5",
+     "pressure_mm_H2O_read_off": 13.3,
+     "pressure_Pa_derived": 130
+    },
+    {
+     "note": "Bb5",
+     "pressure_mm_H2O_read_off": 13.6,
+     "pressure_Pa_derived": 133
+    },
+    {
+     "note": "C6",
+     "pressure_mm_H2O_read_off": 18.2,
+     "pressure_Pa_derived": 178
+    },
+    {
+     "note": "D6",
+     "pressure_mm_H2O_read_off": 21.5,
+     "pressure_Pa_derived": 211
+    },
+    {
+     "note": "E6",
+     "pressure_mm_H2O_read_off": 25.4,
+     "pressure_Pa_derived": 249
+    },
+    {
+     "note": "F6",
+     "pressure_mm_H2O_read_off": 33.5,
+     "pressure_Pa_derived": 329
+    }
+   ],
+   "other_printed_values": [
+    "jet velocity from blowing pressure: v = K * sqrt(p), K about 3.78, v in m/s, p in mm water (after Coltman 1966, 1968); '4 mm H2O (being about the lowest blowing pressure encountered in recorder playing)' gives > 7.5 m/s, 9 mm H2O > 11 m/s",
+    "a subject held F5 at about 25 mm H2O on average; 'above 35 mm H2O' during some articulated attacks",
+    "lip constriction experiment (D5 at 587 Hz): lip opening h = 0.8 mm needs about 29 mm H2O in the mouth, h = 1.6 mm just below 18 mm H2O (the mouth pressure exceeds the windway pressure when the lips throttle the flow)"
+   ]
+  },
+  "mckinnon_2009_yamaha_tenor": {
+   "citation": "Daniel McKinnon, 'The Acoustics of a Tenor Recorder', honors thesis, University of Colorado Boulder, 2009",
+   "url": "https://spot.colorado.edu/~pricej/downloads/DanielMcKinnonHonorsThesis.pdf",
+   "printed": [
+    "'a blowing pressure of approximately 56 Pa was needed to properly sound a 523 Hz C5, 50 Pa a 392 Hz G4, and 25 Pa a 261 Hz C4'",
+    "W = 4.80 mm (flue exit to labium, feeler gauge), h = 0.80 mm, W/h = 6 (Yamaha tenor)",
+    "St_W = f W / Uj; reflection (gain) maximum of the jet at St_W about 0.2; in normal operation St_W stays between 0.12 and 0.25",
+    "Table 7.1 (from Verge's Schlieren images of a recorder-like pipe): St_W 0.186 at 59 Pa, 458 Hz, Uj 10.0 m/s; 0.140 at 108 Pa, 466 Hz, 13.1 m/s; 0.091 at 265 Pa, 477 Hz, 21.0 m/s; 0.073 at 412 Pa, 476 Hz, 26.6 m/s; 0.092 at 1058 Pa, 960 Hz (second regime), 42.3 m/s"
+   ]
+  }
+ },
+ "jet_geometry_of_the_measured_instruments_derived": {
+  "poerschmann_CL417": {
+   "W_cutup_mm": 4.1,
+   "h_windway_exit_mm": 0.6,
+   "W_over_h_derived": 6.8,
+   "window_width_H_mm": 10.9,
+   "note": "h = 0.6 at the block line is the printed windway height at x = 57; the windway tapers from 2.3 at the entrance"
+  },
+  "denner_E33": {
+   "W_cutup_mm": 4.5,
+   "h": "exit height not measured (block not removed); entrance 1.3",
+   "window_width_H_mm": 12.4
+  },
+  "SAM135": {
+   "W_cutup_mm": 5.4,
+   "h": "exit height not given; entrance 1.4-2.8",
+   "window_width_H_mm": 13.6
+  },
+  "SAM140": {
+   "W_cutup_mm": 6.0,
+   "h": "exit height not given; entrance 2.0",
+   "window_width_H_mm": 11.2
+  }
+ },
+ "jet_drive_models": {
+  "auvray_et_al_2016": {
+   "citation": "R. Auvray, A. Ernoult, S. Terrien, P.-Y. Lagree, B. Fabre, C. Vergez, 'Effect of changing the vocal tract shape on the sound production of the recorder: an experimental and theoretical study', arXiv:1601.05545 (Acta Acustica united with Acustica 101, 2015)",
+   "url": "https://arxiv.org/abs/1601.05545",
+   "instrument": "head (upper, nearly cylindrical part) of a Zen-On Bressan alto recorder on a cylinder of equal diameter, total length 26.5 cm, resonance about 565 Hz; 'window length W = 4 mm, channel height h = 1 mm, inner diameter 19 mm'",
+   "table_1_parameters": {
+    "W_mm": 4,
+    "H_window_width_mm": 12,
+    "h_mm": 1,
+    "jet_half_width_b": "2h/5",
+    "y0_mm": 0.1,
+    "alpha_vc": 0.6,
+    "c0_m_s": 340,
+    "rho0_kg_m3": 1.2,
+    "antisymmetric_mode": {
+     "phase_velocity": "0.4 <u>",
+     "growth_alpha_i": "0.3/h"
+    },
+    "symmetric_mode": {
+     "phase_velocity": "0.8 <u>",
+     "growth_alpha_i": "0.2/h"
+    },
+    "mean_jet_velocity_m_s": "20 or 30, or swept 1 <-> 56",
+    "modal_resonator": {
+     "omega1_rad_s": 3547,
+     "omega2": "2.023 omega1",
+     "omega3": "3.066 omega1",
+     "eps": [
+      0.0397,
+      0.0318,
+      0.0285
+     ],
+     "Y": [
+      0.00138,
+      0.00121,
+      0.000981
+     ]
+    },
+    "sample_rate": "0.1 GHz (as printed)"
+   },
+   "equations_as_printed": [
+    "eta(x,t) = exp(-alpha_i x) * eta0(t - x/c_p)   [alpha_i negative growth: -alpha_i ~ 0.3/h; c_p ~ 0.4 <u>]   (10)",
+    "eta0(t)/h = v_ac(t)/<u>   (11, de la Cuadra)",
+    "delta_d = (4/pi) sqrt(2 h W)   (distance between the two flow injection points)",
+    "Delta p_src = -(rho delta_d / (W H)) d/dt [(Q_in - Q_out)/2]   (15)",
+    "Delta p_src(t) = (rho delta_d <u> / W) d/dt [ b tanh((eta(W,t) - y0)/b) ]   (form with fixed b; the paper adds a fluctuating b')",
+    "vortex-shedding loss at the labium with vena contracta alpha_vc = 0.6: Delta p_los = -(rho/2) (v_ac/alpha_vc)^2 sgn(v_ac)"
+   ],
+   "measured_thresholds": "artificial mouth: first regime at 140 Pa and 400 Pa; threshold to the second regime 695 Pa (rising), back to the first 534 Pa (falling); range explored 50-1200 Pa",
+   "strouhal": "linear stability: most unstable antisymmetric mode at omega b/<u> ~ 0.25; growth alpha_i h 'in the range [0.1 0.5]' in visualisation experiments"
+  },
+  "terrien_et_al_2014": {
+   "citation": "S. Terrien, R. Blandin, C. Vergez, B. Fabre, 'Regime change thresholds in flute-like instruments: influence of the mouth pressure dynamics', arXiv:1403.7487 (Acta Acustica united with Acustica 101, 2015)",
+   "url": "https://arxiv.org/abs/1403.7487",
+   "instrument": "'an alto Bressan Zen-On recorder ... whose geometry is described in [16]' = D. H. Lyons, 'Resonance frequencies of the recorder (English flute)', JASA 70(5), 1239-1247, 1981 (paywalled, not read)",
+   "model_as_printed": [
+    "eta(t) = (h/Uj) exp(alpha_i W) v_ac(t - tau),  tau = W/c_v,  c_v ~ 0.4 Uj",
+    "Delta p(t) = rho delta_d b Uj / W * d/dt[ tanh((eta(t) - y0)/b) ] - (rho/2) (v_ac(t)/alpha_vc)^2 sgn(v_ac(t)),  alpha_vc = 0.6",
+    "V_ac(omega) = Y(omega) P(omega),  Y = a0/(b0 j omega + c0) + sum_k a_k j omega / (omega_k^2 - omega^2 + j omega omega_k/Q_k)"
+   ],
+   "numerics": "Runge-Kutta order 3 in Simulink at fs = 23 x 44100 Hz; admittances from the measured bore with the software WIAT, window length corrections from Chaigne & Kergomard ch. 7",
+   "thresholds": "static regime-change thresholds (1st -> 2nd register) from the bifurcation diagram: 294.3 Pa for the F4 fingering and 311.5 Pa for G4 (the fit of dynamic thresholds against ramp slope extrapolates to 294 and 314 Pa; I did not check whether that fit uses simulated or artificial-mouth ramps); with pressure ramps of 20-400 Pa/s the dynamic threshold rises (e.g. between 300 and 400 Pa)"
+  },
+  "not_read": [
+   "M.-P. Verge, B. Fabre, A. Hirschberg, A. P. J. Wijnands, 'Sound production in recorderlike instruments. I. Dimensionless amplitude of the internal acoustic field', JASA 101, 2914 (1997); M.-P. Verge, A. Hirschberg, R. Causse, 'II. A simulation model', JASA 101, 2925 (1997) - paywalled",
+   "M.-P. Verge, 'Aeroacoustics of confined jets, with applications to the physical modeling of recorder-like instruments', PhD thesis, TU Eindhoven 1995 - no open copy found",
+   "R. Auvray, A. Ernoult, B. Fabre, P.-Y. Lagree, 'Time-domain simulation of flute-like instruments: comparison of jet-drive and discrete-vortex models', JASA 136, 389 (2014), HAL hal-01426971 - HAL answered with a bot wall",
+   "R. Auvray, B. Fabre, P.-Y. Lagree, 'Regime change and oscillation thresholds in recorder-like instruments', JASA 131, 1574 (2012), HAL hal-01444566 - bot wall",
+   "A. Ernoult, B. Fabre, 'Window impedance of recorder-like instruments', Acta Acustica 103 (2017), HAL hal-01430654, and Ernoult's thesis (HAL tel-01430674) - bot wall. This is the source for a measured window end correction.",
+   "J. Martin, 'The acoustics of the recorder', Moeck 1994 (book); F. Blanc et al., 'Scaling of flute-like instruments', Acta Acustica 96 (2010) (per-note pressures and flows on a five-recorder consort) - not open",
+   "P. de la Cuadra, 'The sound of oscillating air jets', PhD thesis, Stanford 2005 - not fetched"
+  ]
+ },
+ "rules_of_thumb_quoted": [
+  "McKinnon (citing Verge): W/h = 4 'idealized for a recorder', 10 for an organ pipe",
+  "jet perturbation convection velocity about 0.4 Uj (Terrien et al., Auvray et al.), about 0.5 Uj (McKinnon after Fletcher & Rossing)"
+ ]
+}

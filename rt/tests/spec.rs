@@ -137,6 +137,14 @@ proptest! {
     }
 
     #[test]
+    fn chart_matches(k in 0usize..KINDS.len(), n in 0u8..128) {
+        if let Some(v) = ask(&format!("wx.chart {k} {n}")) {
+            let (c, h) = chart(KINDS[k].0, n).unwrap_or((0, 0));
+            prop_assert_eq!((v["closed"].as_u64().unwrap(), v["half"].as_u64().unwrap()), (c as u64, h as u64));
+        }
+    }
+
+    #[test]
     fn vent_matches(k in 0usize..KINDS.len(), n in 0u8..128) {
         if let Some(v) = ask(&format!("wx.vent {k} {n}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), vent(KINDS[k].0, n)); }
     }

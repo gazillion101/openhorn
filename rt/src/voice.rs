@@ -1,6 +1,6 @@
 //! One playable voice at 48 kHz: controller values in, sound out. Used by `play` (live) and `replay` (offline).
 use crate::chain::{Chain, ChainParams};
-use crate::control::{half, holes, lip_up, place, slide, vent, Kind};
+use crate::control::{chart, half, holes, lip_up, place, slide, vent, Kind};
 use crate::engine::{Engine, Model, Params, Player};
 
 pub const OUT_SCALE: f64 = 1.0 / 60.0;       // model units -> roughly ±0.3 at full breath
@@ -69,8 +69,12 @@ impl Voice {
                 self.last_size = self.size;
                 let k = self.kind;
                 let pl = place(k, (n as i32 - self.size).clamp(0, 127) as u8, self.top);
-                self.eng.set_half(if half(k, pl.on_horn) { Some(holes(k, pl.on_horn)) } else { None });
-                self.eng.set_fingering(holes(k, pl.on_horn), if vent(k, pl.on_horn) { Some(pl.on_horn) } else { None }, self.cur_note.is_none());
+                if let Some((c, h)) = chart(k, pl.on_horn) {
+                    self.eng.set_chart(c, h, self.cur_note.is_none());       // a recorder: any pattern of holes
+                } else {
+                    self.eng.set_half(if half(k, pl.on_horn) { Some(holes(k, pl.on_horn)) } else { None });
+                    self.eng.set_fingering(holes(k, pl.on_horn), if vent(k, pl.on_horn) { Some(pl.on_horn) } else { None }, self.cur_note.is_none());
+                }
                 self.oct = pl.oct as f64;
                 self.vented = vent(k, pl.on_horn);
                 self.eng.set_jet_note(440.0 * 2f64.powf((pl.on_horn as f64 + slide(k, pl.on_horn) as f64 - 69.0 + self.pitch as f64) / 12.0));    // a flute player aims the jet at the note

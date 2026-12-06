@@ -393,3 +393,16 @@ fn brass_models_load() {
     }
     assert_eq!((slide(Kind::Trumpet, 69), slide(Kind::Trumpet, 72), slide(Kind::Trombone, 45)), (1, 2, 1));
 }
+
+/// The built-in recorders: 8 holes, a window as the embouchure hole, fingerings from the chart (forks, a pinched thumb).
+#[test]
+fn recorder_models_load() {
+    use openhorn_rt::control::chart;
+    for (text, kind, top) in [(include_str!("../recorder_v1.json"), Kind::Recorder, 89), (include_str!("../ganassi_v1.json"), Kind::Ganassi, 88)] {
+        let m = Model::parse(text, "recorder").unwrap();
+        assert_eq!((m.kind, m.holes.len(), m.vents.len(), m.top()), (kind, 8, 0, top));
+        assert!(m.embouchure.is_some());
+        assert_eq!(chart(kind, kind.low_note()), Some((255, 0)));
+    }
+    assert_eq!((chart(Kind::Recorder, 70), chart(Kind::Recorder, 81), chart(Kind::Flute, 70)), (Some((251, 0)), Some((124, 128)), None));
+}

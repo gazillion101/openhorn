@@ -1,0 +1,901 @@
+{
+ "title": "Renaissance recorder fingerings: Ganassi 1535 (normal range), modern \"Ganassi\" alto in G, Jambe de Fer 1556 (upper range), and the fingerings Adrian Brown tested on the Vienna originals",
+ "encoding": "lists are [thumb, 1, 2, 3, 4, 5, 6, 7]; 1 closed, 0 open, 0.5 partially closed/leaking (Bolton's \"ø\")",
+ "extraction": "READ BY ME FROM SMALL CHART IMAGES (about 760 px wide) on Philippe Bolton's site; dots are clear in most columns but multi-alternative columns of the third octave are easy to misread. Verify against the images before relying on a single cell.",
+ "licence": "Philippe Bolton's pages carry no licence statement (all rights reserved by default); the fingerings themselves are from 16th-century prints (public domain). Cite, do not copy the images.",
+ "ganassi_1535_normal_range_recorder_in_C": {
+  "citation": "S. Ganassi, Opera intitulata Fontegara, Venice 1535, as combined by Philippe Bolton, 'Ganassi's normal recorder fingerings, recorder in C (tenor)' (a combination of the six charts for the normal range of an octave and a sixth)",
+  "url": "https://flute-a-bec.com/tablhistocomparatifgb.html#ganassi",
+  "images": [
+   "https://flute-a-bec.com/tableau-ganassi-octave1gb.jpg",
+   "https://flute-a-bec.com/tableau-ganassi-octave2gb.jpg"
+  ],
+  "note_names": "as printed in the chart for a recorder in C (octave numbers added by me for a tenor in C4); transpose a fifth up for an alto in G",
+  "chart": {
+   "C4": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "D4": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0
+   ],
+   "Eb4": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0.5,
+    0
+   ],
+   "E4": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0
+   ],
+   "F4": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    0
+   ],
+   "F#4": [
+    1,
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1
+   ],
+   "G4": [
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Ab4": [
+    1,
+    1,
+    1,
+    0,
+    1,
+    1,
+    0,
+    0
+   ],
+   "A4": [
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Bb4": [
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "B4": [
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "C5": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "C#5": [
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "D5": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Eb5": [
+    0.5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0.5,
+    0
+   ],
+   "E5": [
+    0.5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0
+   ],
+   "F5": [
+    0.5,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0.5,
+    0
+   ],
+   "F#5": [
+    0.5,
+    1,
+    1,
+    1,
+    0,
+    1,
+    0.5,
+    0
+   ],
+   "G5": [
+    0.5,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Ab5": [
+    0.5,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "A5": [
+    0.5,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "registers_my_annotation": "thumb closed or open with holes below = 1st register (C4..D5); thumb partially closed (Eb5..A5) = 2nd register"
+ },
+ "modern_ganassi_alto_in_G": {
+  "citation": "Philippe Bolton, 'Fingerings for modern Ganassi recorders (in G & in C)', 1. recorder in G (alto); high-note fingerings after La Fontegara. 'Where several fingerings are indicated, the most appropriate for a given instrument should be used.' '* [high G] is usually too high on modern \"Ganassi\" recorders. The alternative fingering with the thumb hole closed, which is not in La Fontegara, gives better intonation.'",
+  "url": "https://flute-a-bec.com/tablganassgb.html",
+  "images": [
+   "https://flute-a-bec.com/tableau-gansol-octave1gb.jpg",
+   "https://flute-a-bec.com/tableau-gansol-octave2gb.jpg",
+   "https://flute-a-bec.com/tableau-gansol-octave3gb.jpg"
+  ],
+  "chart_alternatives_in_printed_order": {
+   "G4": [
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ]
+   ],
+   "G#4": [
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0.5
+    ]
+   ],
+   "A4": [
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0
+    ]
+   ],
+   "Bb4": [
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0.5,
+     0
+    ]
+   ],
+   "B4": [
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0
+    ]
+   ],
+   "C5": [
+    [
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     0
+    ]
+   ],
+   "C#5": [
+    [
+     1,
+     1,
+     1,
+     1,
+     0,
+     1,
+     1,
+     1
+    ]
+   ],
+   "D5": [
+    [
+     1,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "Eb5": [
+    [
+     1,
+     1,
+     1,
+     0,
+     1,
+     1,
+     0,
+     0
+    ]
+   ],
+   "E5": [
+    [
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "F5": [
+    [
+     1,
+     1,
+     0,
+     1,
+     1,
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0
+    ]
+   ],
+   "F#5": [
+    [
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "G5": [
+    [
+     1,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "G#5": [
+    [
+     0,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "A5": [
+    [
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "Bb5": [
+    [
+     0.5,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0.5,
+     0
+    ]
+   ],
+   "B5": [
+    [
+     0.5,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0
+    ]
+   ],
+   "C6": [
+    [
+     0.5,
+     1,
+     1,
+     1,
+     1,
+     0,
+     0.5,
+     0
+    ]
+   ],
+   "C#6": [
+    [
+     0.5,
+     1,
+     1,
+     1,
+     0,
+     1,
+     0.5,
+     0
+    ]
+   ],
+   "D6": [
+    [
+     0.5,
+     1,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "Eb6": [
+    [
+     0.5,
+     1,
+     1,
+     0,
+     1,
+     0,
+     0,
+     0
+    ]
+   ],
+   "E6": [
+    [
+     0.5,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "F6": [
+    [
+     0.5,
+     1,
+     0,
+     1,
+     0,
+     1,
+     1,
+     0
+    ],
+    [
+     0.5,
+     1,
+     1,
+     0,
+     1,
+     1,
+     0.5,
+     0
+    ]
+   ],
+   "F#6": [
+    [
+     0.5,
+     1,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     0.5,
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   ],
+   "G6": [
+    [
+     0.5,
+     1,
+     0.5,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     0.5,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0.5,
+     1
+    ],
+    [
+     0.5,
+     1,
+     0.5,
+     1,
+     1,
+     1,
+     0.5,
+     1
+    ],
+    [
+     1,
+     1,
+     0.5,
+     1,
+     1,
+     1,
+     0.5,
+     1
+    ]
+   ],
+   "G#6": [
+    [
+     0.5,
+     1,
+     0.5,
+     1,
+     1,
+     1,
+     0,
+     1
+    ],
+    [
+     0.5,
+     1,
+     0,
+     0,
+     1,
+     1,
+     0,
+     1
+    ]
+   ],
+   "A6": [
+    [
+     0.5,
+     1,
+     0,
+     1,
+     0,
+     0,
+     1,
+     0
+    ],
+    [
+     0.5,
+     0,
+     0,
+     1,
+     0,
+     0,
+     1,
+     1
+    ],
+    [
+     0.5,
+     0.5,
+     0.5,
+     1,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "Bb6": [
+    [
+     0.5,
+     0,
+     1,
+     1,
+     0,
+     1,
+     1,
+     1
+    ],
+    [
+     0.5,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0.5
+    ]
+   ],
+   "B6": [
+    [
+     0.5,
+     0,
+     1,
+     1,
+     0,
+     1,
+     1,
+     0
+    ],
+    [
+     0.5,
+     0.5,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ],
+   "C7": [
+    [
+     0.5,
+     1,
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ]
+   ]
+  },
+  "registers_from_bolton": "Bolton: Ganassi's high-note fingerings 'use the second register to the top of the second octave, followed directly by the 4th register for higher notes'; two of them 'seem to belong to the 3rd register'. The standard-range notes with partially closed thumb are 2nd register."
+ },
+ "jambe_de_fer_1556_recorder_in_C": {
+  "citation": "Ph. Jambe de Fer, Epitome musical, Lyon 1556, as transcribed by Philippe Bolton ('recorder in C (tenor)', second and third octave); the first chart to use the third register for the highest notes, range two octaves",
+  "url": "https://flute-a-bec.com/tablhistocomparatifgb.html#jambedefer",
+  "images": [
+   "https://flute-a-bec.com/tableau-jambedefer-octave2gb.jpg",
+   "https://flute-a-bec.com/tableau-jambedefer-octave3gb.jpg"
+  ],
+  "chart": {
+   "C5": [
+    1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0
+   ],
+   "C#5": [
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    1,
+    0
+   ],
+   "D5": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0
+   ],
+   "Eb5": [
+    0.5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0.5,
+    1
+   ],
+   "E5": [
+    0.5,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0
+   ],
+   "F5": [
+    0.5,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0
+   ],
+   "F#5": [
+    0.5,
+    1,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0
+   ],
+   "G5": [
+    0.5,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0
+   ],
+   "G#5": [
+    0.5,
+    1,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "A5": [
+    0.5,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "Bb5": [
+    0.5,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1,
+    0
+   ],
+   "B5": [
+    0.5,
+    1,
+    0.5,
+    0,
+    1,
+    1,
+    1,
+    0
+   ],
+   "C6": [
+    0.5,
+    1,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0
+   ]
+  },
+  "note": "first octave image not read. Hole 6 closed on C5, C#5, D5 is a supporting finger (Bolton notes the same habit in Mersenne and Hotteterre)."
+ },
+ "brown_tested_fingerings": {
+  "citation": "Adrian Brown, key to the skeleton measurement sheets (adrianbrown.org), and the tuning sheets of Vienna SAM 140 / SAM 148 / SAM 138",
+  "url": "https://www.adrianbrown.org/measurements/Vienna/Vienna_SAM135_alto_!!.pdf",
+  "as_printed": {
+   "I": "1234567",
+   "II": "0123456-",
+   "III": "012345--",
+   "IV": "01234-5-",
+   "V": "0123----",
+   "VI": "012-----",
+   "VII": "01------",
+   "VIII": "0-2-----",
+   "IX": "--------",
+   "X": "0/12345--",
+   "XI": "Not recorded",
+   "XII": "0/123----",
+   "XIII": "0/12-----",
+   "XIV": "Various",
+   "XV": "Various"
+  },
+  "high_notes_jambe_de_fer_type_as_printed": {
+   "XIII (SAM 148)": "0/12------",
+   "XIV (SAM 140, SAM 148)": "0/12-45--",
+   "XV (SAM 140, SAM 148)": "0/1--45--"
+  },
+  "high_note_ganassi_type_as_printed": {
+   "XV (SAM 138)": "0/123456/7"
+  },
+  "note": "'0/' = thumb half open; '6/' = hole 6 half open. Note numbers I..XV count scale degrees from the lowest note (my reading). 'It was not deemed necessary to take readings for note XI due to different half holing of hole 6. All recorders were tried for Jambe de Fer and Ganassi fingerings.'"
+ }
+}

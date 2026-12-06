@@ -20,18 +20,32 @@ SPEC = dict(
     ney=dict(length=560.0, bore=[(0.0, 19.0), (560.0, 14.0)], low=60, top=83, pitch=0,
              holes=[(478.0, 9.0), (437.0, 9.0), (395.0, 9.0), (373.0, 9.0), (347.0, 9.0), (300.0, 9.0)],
              note="Persian ney in C. Length, end diameters, hole places and sizes: the C ney of K. van den Doel's table (persianney.com); the taper between the ends is ours, the cane's nodes are left out. "))
+# Recorders (the window in place of the rim; sources and what is ours: recorder/README.md). Places in mm from the block line.
+_PB = [(60, 19.3), (70, 19.2), (80, 19.0), (90, 18.7), (100, 18.5), (110, 18.4), (120, 18.2), (130, 18.0), (140, 17.8), (150, 17.6), (160, 17.3), (170, 18.0), (180, 17.8), (190, 17.8), (200, 17.7), (210, 17.6), (220, 17.5), (230, 17.2),
+       (240, 16.9), (250, 16.7), (260, 16.6), (270, 16.5), (280, 16.4), (290, 16.1), (300, 15.8), (310, 15.7), (320, 15.5), (330, 15.3), (340, 15.0), (350, 14.8), (360, 14.6), (370, 14.4), (380, 14.0), (390, 13.7), (400, 13.2), (410, 13.3),
+       (420, 13.0), (430, 12.4), (440, 12.1), (450, 11.7), (460, 11.4), (470, 11.3), (480, 11.2), (490, 10.6), (492, 10.6)]
+_GB = [(49, 18.9), (59, 18.9), (69, 19.3), (79, 19.4), (89, 19.5), (99, 19.7), (109, 19.9), (119, 20.0), (129, 20.0), (139, 20.0), (149, 19.9), (159, 19.9), (169, 19.9), (179, 19.9), (189, 19.7), (199, 19.6), (209, 19.4), (219, 19.3),
+       (229, 19.3), (239, 19.3), (249, 19.3), (259, 19.2), (269, 19.2), (279, 19.1), (289, 19.1), (299, 19.1), (309, 18.9), (319, 18.8), (329, 18.7), (339, 18.7), (349, 19.0), (359, 19.2), (369, 19.6), (379, 20.3), (389, 20.5), (399, 20.7),
+       (409, 20.7), (419, 20.8), (427, 21.7), (427.4, 21.7)]
+SPEC.update(
+    recorder=dict(length=435.0, bore=[(0.0, 19.3)] + [(x - 57.0, d) for x, d in _PB], low=65, top=89, pitch=0, window_mm2=11.0 * 4.1, jet=dict(w_min=4.1e-3, w_max=4.1e-3, b=11.0e-3, h=0.8e-3, widen=0.0, reach=0.0),
+                  holes=[(409.5 - 57, 4.95), (383.0 - 57, 4.95), (357.0 - 57, 5.75), (325.0 - 57, 5.75), (287.0 - 57, 5.75), (255.0 - 57, 5.8), (225.5 - 57, 5.8), (207.0 - 57, 5.8)],
+                  note="Baroque alto recorder in F after the J. Poerschmann alto in the Danish Music Museum (CL 417), as measured and drawn by T. Bergstroem in 1997: bore, holes, window. "),
+    ganassi=dict(length=380.3, bore=[(0.0, 18.9)] + [(x - 47.1, d) for x, d in _GB if x > 47.1], low=67, top=88, pitch=0, window_mm2=13.6 * 5.4, jet=dict(w_min=5.4e-3, w_max=5.4e-3, b=13.6e-3, h=1.0e-3, widen=0.0, reach=0.0),
+                 holes=[(307.7, 8.3), (278.0, 10.15), (252.0, 9.9), (225.5, 10.15), (192.4, 8.95), (166.3, 8.3), (139.6, 7.5), (125.6, 6.3)],
+                 note="Renaissance alto recorder in G after the alto SAM 135 in the Kunsthistorisches Museum, Vienna, as measured by A. Brown in 2000: bore, holes, window. "))
 def rim(kind, base, wall=4.0e-3, open_part=0.3, emb_len=3.0e-3, lip_len=1.0e-3, air=27.0, half_open=0.5, pM=None, tune=(), **jet):
     """base: the flute model (its jet and player are the start)."""
     sp = SPEC[kind]; L = sp["length"] / 1000; N = int(round(L / DX)); m = json.loads(json.dumps(base)); p = m["params"]
     xs = np.array([x for x, _ in sp["bore"]]) / 1000; rs = np.array([d / 2000 for _, d in sp["bore"]])
     rp = np.interp(np.arange(N + 1) * DX, xs, rs); rh = np.interp((np.arange(N) + 0.5) * DX, xs, rs)
     holes = [dict(node=int(round(x / 1000 / DX)), radius=float(d / 2000)) for x, d in sp["holes"]]
-    p["jet"].update(jet)
+    p["jet"].update(sp.get("jet", {})); p["jet"].update(jet)
     if pM is not None: p["pM"] = pM
     m.update(kind=kind, n_cells=N, holes=holes, vents=[], tune=[float(t) for t in tune], air_c=air, pitch=0, half_open=half_open, finger_ms=10.0, jet_ms=30.0,
-             embouchure=dict(node=1, radius=float(rs[0] * open_part ** 0.5), length=emb_len, lip_length=lip_len),
+             embouchure=dict(node=1, radius=float((sp["window_mm2"] * 1e-6 / np.pi * open_part / 0.3) ** 0.5 if "window_mm2" in sp else rs[0] * open_part ** 0.5), length=emb_len, lip_length=lip_len),
              bore=dict(m["bore"], rp=[float(v) for v in rp], rh=[float(v) for v in rh], t_hole=wall + 0.7 * holes[-1]["radius"] * 2, t_closed=wall))
-    m["note"] = sp["note"] + "Blown across the rim: an air jet (jet-drive model). The opening at the rim, the wall, the jet and the player are ours. synth/cone/measured/mkrim.py."
+    m["note"] = sp["note"] + ("A windway and a window: an air jet onto the edge (jet-drive model). The wall, the window's acoustic length, the jet and the player are ours. synth/cone/measured/mkrim.py." if "window_mm2" in sp else "Blown across the rim: an air jet (jet-drive model). The opening at the rim, the wall, the jet and the player are ours. synth/cone/measured/mkrim.py.")
     return m
 def play(kind, m, ccs=(40, 70, 100, 127), tag="rm"):
     return F.play(m, ccs=ccs, tag=tag, notes=range(SPEC[kind]["low"], SPEC[kind]["top"] + 1))

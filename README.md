@@ -15,7 +15,7 @@ MIDI wind controller in Chrome or Edge).
 Linux: build from source, below.
 Both are signed; the macOS one is notarized by Apple. Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays.
-Instrument and preset are chosen from one menu: first the instrument (four saxophones, a clarinet, a duduk, a flute, a kaval, a ney, and drafts of a trumpet, a trombone, a French horn and a tuba), then one of its
+Instrument and preset are chosen from one menu: first the instrument (four saxophones, a clarinet, a duduk, a flute, a kaval, a ney, a baroque and a renaissance recorder, and drafts of a trumpet, a trombone, a French horn and a tuba), then one of its
 preset tones (`rt/presets/`). Each preset is a starting position for the same controls, and every control keeps working
 from it. Each instrument brings its own pages of controls (player, horn, tuning); effects, EQ, room and audio follow.
 
@@ -108,6 +108,9 @@ The horns have no tuning table and no per-register corrections: what you hear is
 - Kaval in D (`kaval_v1`) and Persian ney in C (`ney_v1`): rim-blown flutes from makers' tables, with the flute's jet.
   They have fewer holes than semitones: the notes between are played with a half-open hole, and the two notes above
   all holes open with the lip, as the players do. Both are tuned by a table and have not been compared with recordings.
+- Recorders (`recorder_v1`, a baroque alto in F; `ganassi_v1`, a renaissance alto in G): measured originals, with the
+  flute's jet across the window at a fixed distance. Fingerings are a chart with forks and a pinched thumb. The baroque
+  alto plays F4 to F6; the renaissance alto's top three notes and its lowest do not speak yet.
 - Brass drafts (`trumpet_v1`, `trombone_v1`, `horn_v1`, `tuba_v1`): a tube with a mouthpiece and a player's lips (one mass
   opened by the mouth pressure). The trumpet and the trombone are on published bores; the horn and the tuba are on
   provisional tubes, since no measured bore of either is published. Valves and slide are not extra tubing yet: the open
@@ -149,7 +152,8 @@ J. Kergomard (2011); see `synth/cone/measured/clarinet/README.md` for what is th
 The duduk's sources are in `synth/cone/measured/duduk/README.md`. The flute's tube and holes are from P. Dickens' thesis
 (UNSW 2007); see `synth/cone/measured/flute/README.md`. The kaval's hole places are W. Slama's and M. Papuga's makers' tables, the
 ney's dimensions K. van den Doel's table (persianney.com); see `synth/cone/measured/rim/README.md`. The trumpet's bore is from E. Poirson's thesis (Nantes 2005), the trombone's
-from A. Braden's (Edinburgh 2006); see `synth/cone/measured/brass/README.md`.
+from A. Braden's (Edinburgh 2006); see `synth/cone/measured/brass/README.md`. The recorders are after a Poerschmann alto measured by T. Bergstroem (Danish
+Music Museum) and the Vienna alto SAM 135 measured by A. Brown; see `synth/cone/measured/recorder/README.md`.
 
 ## Spec
 
