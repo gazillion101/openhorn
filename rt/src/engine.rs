@@ -299,11 +299,18 @@ pub struct Jet {
     pub vena: f64,
     /// Turbulence of the jet: its flow fluctuates by this fraction (rms).
     pub noise: f64,
+    /// A fixed delay, s, in the loop besides the jet's crossing (found by playing: about 0.14 ms on the chindinkalu's
+    /// window). The player's crossing time is `phase` of the period less this. 0: none (the flutes).
+    #[serde(default)]
+    pub lag: f64,
+    /// How the jet's gain falls for slow waves: two high-pass poles at this times (jet speed / `h`), rad/s. 0: off.
+    #[serde(default)]
+    pub hp: f64,
 }
 
 impl Default for Jet {
     fn default() -> Jet {
-        Jet { h: 1.0e-3, b: 10.0e-3, widen: 0.0, rise: 1.0, balance: 0.0, w_min: 3.0e-3, reach: 0.0, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02 }
+        Jet { h: 1.0e-3, b: 10.0e-3, widen: 0.0, rise: 1.0, balance: 0.0, w_min: 3.0e-3, reach: 0.0, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02, lag: 0.0, hp: 0.0 }
     }
 }
 
@@ -381,6 +388,10 @@ pub struct Model {
     /// draw too coarsely (the gnus fistula is the alto recorder's tube with 7 here).
     #[serde(default)]
     pub oversize: i32,
+    /// An overtone flute (kind chindinkalu): the open pipe's fundamental, Hz, as the tube sounds it. The player
+    /// aims the jet at multiples of half of it (spec/WxControl.agda `overtone`). None: not such a horn.
+    #[serde(default)]
+    pub fundamental_hz: Option<f64>,
     /// Bore. Default: the v1-v10 cone (alto.py BORE).
     #[serde(default = "bore0")]
     pub bore: Bore,
@@ -444,6 +455,7 @@ impl Model {
                 return Err(format!("{path}: a membrane must stand inside the bore, with positive radius, resonance, quality factor, mass and slack and an amount from 0 to 1"));
             }
         }
+        if m.fundamental_hz.map_or(false, |f| !(f > 10.0 && f < 2000.0)) { return Err(format!("{path}: the fundamental must be between 10 and 2000 Hz")) }
         if !(0..=24).contains(&m.oversize) { return Err(format!("{path}: oversize must be 0 to 24 semitones")) }
         Ok(m)
     }
@@ -549,6 +561,9 @@ pub struct Engine {
     brass: bool,
     ly: f64,
     lv: f64,
+    /// How far open the far end is, 1 open to 0 stopped by a finger, and where it is going.
+    end_open: f64,
+    end_goal: f64,
     /// The membrane, its displacement and velocity (m, m/s) and the flow it takes from the bore.
     pub mem: Option<Membrane>,
     mx: f64,
@@ -565,6 +580,7 @@ pub struct Engine {
     e_u: f64,
     e_q: f64,
     e_lp: [f64; 2],
+    e_hp: [f64; 2],
     e_hist: Vec<f64>,
     e_pos: usize,
     /// Frequency of the note the player aims the jet at, Hz (on this horn at its own size).
@@ -678,6 +694,8 @@ impl Engine {
             brass: m.kind.brass(),
             ly: m.params.lips.h0,
             lv: 0.0,
+            end_open: 1.0,
+            end_goal: 1.0,
             mem: m.membrane.clone(),
             mx: 0.0,
             mv: 0.0,
@@ -692,6 +710,7 @@ impl Engine {
             e_u: 0.0,
             e_q: 0.0,
             e_lp: [0.0; 2],
+            e_hp: [0.0; 2],
             e_hist: vec![0.0; if m.embouchure.is_some() { 4096 } else { 0 }],
             e_pos: 0,
             jet_f: 440.0,
@@ -737,6 +756,12 @@ impl Engine {
             }
         }
         self.refresh_caps();
+    }
+
+    /// Stop the far end with a finger, or open it (an overtone flute).
+    pub fn set_stop(&mut self, stopped: bool, instant: bool) {
+        self.end_goal = if stopped { 0.0 } else { 1.0 };
+        if instant { self.end_open = self.end_goal }
     }
 
     /// Hold this tone hole (counted from the bell) half open from the next `set_fingering` on; None: no half hole.
@@ -921,7 +946,12 @@ impl Engine {
             let mut drive = 0.0;
             if uj > 1.0 {
                 // the player's lip-to-edge distance: the jet crosses in `phase` of the note's period (the lip moves it a little)
-                let w = (j.phase * (d.h / 1.0e-3) * d.lip_pos * j.conv * uj / self.jet_f).clamp((j.w_min * (440.0 / self.jet_f).powf(j.reach).max(1.0)).min(j.w_max), j.w_max);
+                // with a lag given, the delay of the jet's own filters at the note aimed at is taken off as well
+                let own = if j.lag > 0.0 {
+                    let x = 2.0 * PI * self.jet_f * j.h / uj;       // the note's angular frequency over uj / h
+                    (if j.cut > 0.0 { 2.0 * (x / j.cut).atan() } else { 0.0 } - if j.hp > 0.0 { 2.0 * (j.hp / x).atan() } else { 0.0 }) / (2.0 * PI * self.jet_f)
+                } else { 0.0 };
+                let w = ((j.phase * (d.h / 1.0e-3) * d.lip_pos / self.jet_f - j.lag - own).max(0.0) * j.conv * uj).clamp((j.w_min * (440.0 / self.jet_f).powf(j.reach).max(1.0)).min(j.w_max), j.w_max);
                 let delay = (w / (j.conv * uj) / DT).min((len - 2) as f64);
                 let (di, df) = (delay.floor() as usize, delay - delay.floor());
                 let a = self.e_hist[(self.e_pos + len - di) % len];
@@ -932,6 +962,14 @@ impl Engine {
                     self.e_lp[0] += k * (vd - self.e_lp[0]);
                     self.e_lp[1] += k * (self.e_lp[0] - self.e_lp[1]);
                     vd = self.e_lp[1];
+                }
+                if j.hp > 0.0 {
+                    // a jet amplifies slow waves less (its growth falls with the Strouhal number): two high-pass poles
+                    let k = 1.0 - (-DT * j.hp * uj / j.h).exp();
+                    self.e_hp[0] += k * (vd - self.e_hp[0]);
+                    let v1 = vd - self.e_hp[0];
+                    self.e_hp[1] += k * (v1 - self.e_hp[1]);
+                    vd = v1 - self.e_hp[1];
                 }
                 let eta = (j.growth * w / j.h).exp() * (j.h / uj) * vd;                       // the jet's displacement at the edge
                 // flow fed inside less outside: a jet with a Bickley velocity profile of half-width 2 h / 5 (as in the
@@ -1015,12 +1053,18 @@ impl Engine {
             self.p[mb.node] -= self.kcap[mb.node] * self.mu_flow as Fl;
         }
         let kk = self.kcap[n] as f64;
-        self.p[n] = ((self.p[n] as f64 + kk * (self.u[n - 1] as f64 - self.ul)) / (1.0 + kk / self.rr)) as Fl;
+        // the far end: open, or stopped by a finger (an overtone flute), which takes the radiation away
+        if self.end_open != self.end_goal {
+            self.end_open += (self.end_goal - self.end_open).clamp(-self.pad_step, self.pad_step);
+        }
+        let eo = self.end_open;
+        self.p[n] = ((self.p[n] as f64 + kk * (self.u[n - 1] as f64 - eo * self.ul)) / (1.0 + eo * kk / self.rr)) as Fl;
         self.ul += DT * self.p[n] as f64 / self.lr;
+        if eo < 1.0 { self.ul *= 1.0 - (1.0 - eo) * 0.002 }       // no air stands moving behind a stopped end
         if self.ring.is_empty() {
-            rad += self.ul + self.p[n] as f64 / self.rr;
+            rad += eo * (self.ul + self.p[n] as f64 / self.rr);
         } else {
-            self.send(nh, self.ul + self.p[n] as f64 / self.rr);
+            self.send(nh, eo * (self.ul + self.p[n] as f64 / self.rr));
             rad = self.ring[self.rpos];
             self.ring[self.rpos] = 0.0;
             self.rpos = (self.rpos + 1) % self.ring.len();
@@ -1111,6 +1155,7 @@ impl Engine {
         self.e_u = 0.0;
         self.e_q = 0.0;
         self.e_lp = [0.0; 2];
+        self.e_hp = [0.0; 2];
         self.e_hist.iter_mut().for_each(|x| *x = 0.0);
         self.last = 0.0;
         self.resets += 1;

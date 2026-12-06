@@ -421,6 +421,33 @@ fn fistula_buzzes() {
     assert!(with > 2.0 * without, "the membrane should add upper harmonics: {with} against {without}");
 }
 
+/// The chindinkalu (a fictitious overtone flute): no holes; a note sounds the overtone of its chart, the open pipe's
+/// for an even multiple of half the fundamental and the stopped pipe's for an odd one.
+#[test]
+fn chindinkalu_sounds_its_overtones() {
+    use openhorn_rt::chain::ChainParams;
+    use openhorn_rt::control::{overtone, stopped};
+    use openhorn_rt::voice::Voice;
+    let m = Model::parse(include_str!("../chindinkalu_v1.json"), "chindinkalu").unwrap();
+    assert_eq!((m.kind, m.holes.len(), m.vents.len(), m.top()), (Kind::Chindinkalu, 0, 0, 86));
+    let half = m.fundamental_hz.unwrap() / 2.0;
+    assert!((half - 49.0).abs() < 1.5, "a low G pipe");
+    assert_eq!((overtone(Kind::Chindinkalu, 67), stopped(Kind::Chindinkalu, 67), overtone(Kind::Chindinkalu, 69), stopped(Kind::Chindinkalu, 69)), (8, false, 9, true));
+    // the period by autocorrelation: G4 (open, 8), A4 (stopped, 9), G5 (open, 16)
+    for (note, k) in [(67u8, 8.0), (69, 9.0), (79, 16.0)] {
+        let mut v = Voice::new(&m, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
+        v.set_note(Some(note));
+        let x: Vec<f64> = (0..48000).map(|_| v.sample(0.7, 0.0)).collect();
+        let s = &x[28000..];
+        assert!(s.iter().map(|a: &f64| a * a).sum::<f64>() > 1e-4, "note {note} is silent");
+        let want = 48000.0 / (half * k);
+        let corr = |lag: f64| { let l = lag.round() as usize; (0..s.len() - 400).map(|i| s[i] * s[i + l]).sum::<f64>() };
+        // the wanted period fits the wave better than its neighbours in the same series (two multiples away)
+        let (here, below, above) = (corr(want), corr(48000.0 / (half * (k - 2.0))), corr(48000.0 / (half * (k + 2.0))));
+        assert!(here > 0.0 && here > below && here > above, "note {note} sounds another overtone: {here} against {below} and {above}");
+    }
+}
+
 /// The built-in recorders: 8 holes, a window as the embouchure hole, fingerings from the chart (forks, a pinched thumb).
 #[test]
 fn recorder_models_load() {

@@ -145,6 +145,13 @@ proptest! {
     }
 
     #[test]
+    fn overtone_matches(k in 0usize..KINDS.len(), n in 0u8..128) {
+        if let Some(v) = ask(&format!("wx.overtone {k} {n}")) {
+            prop_assert_eq!((v["k"].as_u64().unwrap(), v["stopped"].as_bool().unwrap()), (overtone(KINDS[k].0, n) as u64, stopped(KINDS[k].0, n)));
+        }
+    }
+
+    #[test]
     fn vent_matches(k in 0usize..KINDS.len(), n in 0u8..128) {
         if let Some(v) = ask(&format!("wx.vent {k} {n}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), vent(KINDS[k].0, n)); }
     }

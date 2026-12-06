@@ -94,7 +94,7 @@ impl Panel {
             Kind::Trombone => &[(Panel::Player, "Player"), (Panel::Horn, "Trombone"), (Panel::Tuning, "Tuning")],
             Kind::Horn => &[(Panel::Player, "Player"), (Panel::Horn, "French horn"), (Panel::Tuning, "Tuning")],
             Kind::Tuba => &[(Panel::Player, "Player"), (Panel::Horn, "Tuba"), (Panel::Tuning, "Tuning")],
-            Kind::Recorder | Kind::Ganassi | Kind::Fistula => &[(Panel::Player, "Player"), (Panel::Horn, "Recorder"), (Panel::Tuning, "Tuning")],
+            Kind::Recorder | Kind::Ganassi | Kind::Fistula | Kind::Chindinkalu => &[(Panel::Player, "Player"), (Panel::Horn, "Recorder"), (Panel::Tuning, "Tuning")],
         }
     }
     /// The panels every instrument is followed by.
@@ -121,7 +121,7 @@ fn words(kind: Kind) -> Words {
             about: "A clarinet as physics: a cylinder with its tone holes and bell, the mouthpiece and the reed, solved sample by sample. It overblows a twelfth because the tube is closed at the reed. No samples, no oscillators." },
         Kind::Duduk => Words { upper: "", vents: "register vents", neck: "body", mouth: "reed", gap: "Height of the slit at the flattened end of the cane, as the lips and the bridle hold it. A wet reed stands about 2 mm open by itself; the lips press it nearly shut. A looser lip opens it: louder and flatter.", straight: "grey: a straight tube",
             about: "A duduk as physics: a short cylinder with its tone holes and its reed, one wide tube of cane pressed flat at the end the player blows, with no mouthpiece, solved sample by sample. The reed is so slow that the pipe never jumps to a higher register: one octave on the horn, the rest by size. No samples, no oscillators." },
-        Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi | Kind::Fistula => Words { upper: "Second register (relative to the first)", vents: "register vents (a flute has none)", neck: "cork", mouth: "embouchure hole", gap: "", straight: "grey: a straight tube",
+        Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi | Kind::Fistula | Kind::Chindinkalu => Words { upper: "Second register (relative to the first)", vents: "register vents (a flute has none)", neck: "cork", mouth: "embouchure hole", gap: "", straight: "grey: a straight tube",
             about: "A flute as physics: a tube open at both ends with its tone holes, and the player's air jet crossing the embouchure hole and splitting on its edge, solved sample by sample. No reed; the jet's speed and length choose the register. No samples, no oscillators." },
     }
 }
@@ -330,7 +330,7 @@ fn eq_graph(ui: &mut egui::Ui, eq: &mut [[f64; 3]; 5]) -> bool {
 /// fingered note), the octave vents, the mouthpiece as its volume, and the reed at the opening the breath sets now.
 /// Instruments that exist only in books: they get a menu of their own.
 fn fictitious(kind: Kind) -> bool {
-    matches!(kind, Kind::Fistula)
+    matches!(kind, Kind::Fistula | Kind::Chindinkalu)
 }
 
 fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64, lip: f64) {
@@ -1069,6 +1069,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (Kind::Recorder, _) => ("Baroque recorder", "recorder", 12 + m.pitch),
             (Kind::Ganassi, _) => ("Renaissance recorder", "ganassi", 12 + m.pitch),
             (Kind::Fistula, _) => ("Flûtiau bourru", "fistula", 12 + m.pitch),
+            (Kind::Chindinkalu, _) => ("Chindinkalu flute", "chindinkalu", 12 + m.pitch),
             (Kind::Trumpet, _) => ("Trumpet", "trumpet", m.pitch),
             (Kind::Trombone, _) => ("Trombone", "trombone", -12 + m.pitch),
             (Kind::Horn, _) => ("French horn", "horn", -12 + m.pitch),
@@ -1092,6 +1093,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               built_in("Baroque recorder", "recorder", include_str!("../../recorder_v1.json"), 12)?,
               built_in("Renaissance recorder", "ganassi", include_str!("../../ganassi_v1.json"), 12)?,
               built_in("Flûtiau bourru", "fistula", include_str!("../../fistula_v1.json"), 19)?,
+              built_in("Chindinkalu flute", "chindinkalu", include_str!("../../chindinkalu_v1.json"), 12)?,
               built_in("Trumpet", "trumpet", include_str!("../../trumpet_v1.json"), 0)?,
               built_in("Trombone", "trombone", include_str!("../../trombone_v1.json"), -12)?,
               built_in("French horn", "horn", include_str!("../../horn_v1.json"), -12)?,
