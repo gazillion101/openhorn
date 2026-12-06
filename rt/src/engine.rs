@@ -211,6 +211,27 @@ pub struct Vent {
     pub radius: f64,
 }
 
+/// A buzzing membrane over a side hole (a dizi's dimo, a kazoo's skin; here the gnus fistula's): a thin skin that the
+/// bore's pressure moves. It is a mass on a spring that stiffens as it stretches, which is where the buzz comes from.
+#[derive(Deserialize, Clone, Copy)]
+pub struct Membrane {
+    /// Node of the bore the hole stands on.
+    pub node: usize,
+    /// Radius of the hole, m.
+    pub radius: f64,
+    /// The skin's own resonance when it moves little, Hz.
+    pub hz: f64,
+    /// Quality factor of that resonance.
+    pub q: f64,
+    /// Mass of the skin per area, kg/m^2 (a 10 micrometre skin: about 0.01).
+    pub mass: f64,
+    /// How slack the skin is: the displacement, m, at which stretching has doubled its stiffness. Smaller: more buzz.
+    pub slack: f64,
+    /// How much of the skin's motion the tube feels and the listener hears, 0 to 1 (0: no membrane).
+    #[serde(default = "one")]
+    pub amount: f64,
+}
+
 /// A flute's embouchure hole: a side hole near the stopped end that is always open, with the player's air jet across it.
 /// The horn then has no reed: the tip of the bore (the cork) is closed.
 #[derive(Deserialize, Clone)]
@@ -352,6 +373,14 @@ pub struct Model {
     /// A flute's embouchure hole and jet (none: a reed instrument).
     #[serde(default)]
     pub embouchure: Option<Embouchure>,
+    /// A buzzing membrane over a side hole (none: no membrane).
+    #[serde(default)]
+    pub membrane: Option<Membrane>,
+    /// Semitones the file's tube is larger than the horn it describes (0: its true size). The engine plays it that
+    /// much faster, which is the same horn with every dimension smaller: a way to a small horn that the grid would
+    /// draw too coarsely (the gnus fistula is the alto recorder's tube with 7 here).
+    #[serde(default)]
+    pub oversize: i32,
     /// Bore. Default: the v1-v10 cone (alto.py BORE).
     #[serde(default = "bore0")]
     pub bore: Bore,
@@ -409,6 +438,13 @@ impl Model {
         if !m.valid() {
             return Err(format!("{path}: not a valid horn (spec/HornFile.agda: a saxophone's 15 to 20 or a clarinet's 18 tone holes from the bell upward, holes and vents inside the bore, radius tables of n_cells + 1 and n_cells entries, air between 0 and 45 degrees, bell end correction between 0.05 and 1)"));
         }
+        // not yet a rule of the spec (HornFile.agda, "to confirm"): a membrane stands inside the bore and can move
+        if let Some(mb) = &m.membrane {
+            if mb.node > m.n_cells || !(mb.radius > 0.0 && mb.hz > 0.0 && mb.q > 0.0 && mb.mass > 0.0 && mb.slack > 0.0) || !(0.0..=1.0).contains(&mb.amount) || !(0..=24).contains(&m.oversize) {
+                return Err(format!("{path}: a membrane must stand inside the bore, with positive radius, resonance, quality factor, mass and slack and an amount from 0 to 1"));
+            }
+        }
+        if !(0..=24).contains(&m.oversize) { return Err(format!("{path}: oversize must be 0 to 24 semitones")) }
         Ok(m)
     }
 
@@ -513,6 +549,11 @@ pub struct Engine {
     brass: bool,
     ly: f64,
     lv: f64,
+    /// The membrane, its displacement and velocity (m, m/s) and the flow it takes from the bore.
+    pub mem: Option<Membrane>,
+    mx: f64,
+    mv: f64,
+    mu_flow: f64,
     /// The tongue is holding the lips shut.
     held: bool,
     jet_goal: f64,
@@ -637,6 +678,10 @@ impl Engine {
             brass: m.kind.brass(),
             ly: m.params.lips.h0,
             lv: 0.0,
+            mem: m.membrane.clone(),
+            mx: 0.0,
+            mv: 0.0,
+            mu_flow: 0.0,
             held: false,
             jet_goal: 440.0,
             jet_glide: if m.jet_ms > 0.0 { DT / (m.jet_ms / 1000.0) } else { 0.0 },
@@ -918,6 +963,24 @@ impl Engine {
                 self.send(k, eu);
             }
         }
+        // a buzzing membrane
+        if let Some(mb) = self.mem {
+            if mb.amount > 0.0 {
+                let w = 2.0 * PI * mb.hz;
+                let k = 1.0 + (self.mx / mb.slack) * (self.mx / mb.slack);
+                self.mv += DT * (self.p[mb.node] as f64 / mb.mass - w / mb.q * self.mv - w * w * k * self.mx);
+                self.mx = (self.mx + DT * self.mv).clamp(-20.0 * mb.slack, 20.0 * mb.slack);
+                self.mu_flow = mb.amount * PI * mb.radius * mb.radius * self.mv;
+                if self.ring.is_empty() {
+                    rad += self.mu_flow;
+                } else {
+                    let (q, k) = (self.mu_flow, self.hnode.len() + 1 + self.emb.is_some() as usize);
+                    self.send(k, q);
+                }
+            } else {
+                self.mu_flow = 0.0;
+            }
+        }
         // pressures
         let mut qa = 0.0;
         for k in 0..self.aq.len() {
@@ -947,6 +1010,9 @@ impl Engine {
         }
         if let Some(e) = &self.emb {
             self.p[e.node] -= self.kcap[e.node] * self.e_u as Fl;
+        }
+        if let Some(mb) = self.mem {
+            self.p[mb.node] -= self.kcap[mb.node] * self.mu_flow as Fl;
         }
         let kk = self.kcap[n] as f64;
         self.p[n] = ((self.p[n] as f64 + kk * (self.u[n - 1] as f64 - self.ul)) / (1.0 + kk / self.rr)) as Fl;
@@ -1009,8 +1075,8 @@ impl Engine {
         }
         let cs = (deg * PI / 180.0).cos();
         let far = (self.n as f64 * DX * cs).max(0.0);      // the end of the bore nearest the listener arrives first
-        // holes, the bell, and last a flute's embouchure hole
-        self.ldel = self.hnode.iter().copied().chain(std::iter::once(self.n)).chain(self.emb.iter().map(|e| e.node)).map(|k| { let d = (far - k as f64 * DX * cs) / self.c / DT; (d.floor() as usize, d - d.floor()) }).collect();
+        // holes, the bell, a flute's embouchure hole, and last a membrane
+        self.ldel = self.hnode.iter().copied().chain(std::iter::once(self.n)).chain(self.emb.iter().map(|e| e.node)).chain(self.mem.iter().map(|m| m.node)).map(|k| { let d = (far - k as f64 * DX * cs) / self.c / DT; (d.floor() as usize, d - d.floor()) }).collect();
         self.ring = vec![0.0; self.ldel.iter().map(|d| d.0).max().map_or(0, |d| d + 3)];
     }
 
@@ -1037,6 +1103,9 @@ impl Engine {
         self.y = 0.0;
         self.ly = self.lips.h0;
         self.lv = 0.0;
+        self.mx = 0.0;
+        self.mv = 0.0;
+        self.mu_flow = 0.0;
         self.v = 0.0;
         self.ul = 0.0;
         self.e_u = 0.0;

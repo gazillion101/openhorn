@@ -20,10 +20,11 @@ pub enum Kind {
     Tuba,
     Recorder,
     Ganassi,
+    Fistula,
 }
 
 /// Every kind, in the order the oracle numbers them ("wx.kinds"), with its name in a horn file.
-pub const KINDS: [(Kind, &str); 12] = [(Kind::Saxophone, "saxophone"), (Kind::Clarinet, "clarinet"), (Kind::Duduk, "duduk"), (Kind::Flute, "flute"), (Kind::Kaval, "kaval"), (Kind::Ney, "ney"), (Kind::Trumpet, "trumpet"), (Kind::Trombone, "trombone"), (Kind::Horn, "horn"), (Kind::Tuba, "tuba"), (Kind::Recorder, "recorder"), (Kind::Ganassi, "ganassi")];
+pub const KINDS: [(Kind, &str); 13] = [(Kind::Saxophone, "saxophone"), (Kind::Clarinet, "clarinet"), (Kind::Duduk, "duduk"), (Kind::Flute, "flute"), (Kind::Kaval, "kaval"), (Kind::Ney, "ney"), (Kind::Trumpet, "trumpet"), (Kind::Trombone, "trombone"), (Kind::Horn, "horn"), (Kind::Tuba, "tuba"), (Kind::Recorder, "recorder"), (Kind::Ganassi, "ganassi"), (Kind::Fistula, "fistula")];
 
 impl Kind {
     /// Lowest note on the horn, all holes closed.
@@ -41,6 +42,7 @@ impl Kind {
             Kind::Tuba => 28,
             Kind::Recorder => 65,
             Kind::Ganassi => 67,
+            Kind::Fistula => 65,
         }
     }
     /// Top note of the first register.
@@ -58,6 +60,7 @@ impl Kind {
             Kind::Tuba => 58,
             Kind::Recorder => 80,
             Kind::Ganassi => 81,
+            Kind::Fistula => 80,
         }
     }
     /// Semitones the second register sounds above the first with the same fingering: an octave, or a twelfth.
@@ -65,7 +68,7 @@ impl Kind {
         match self {
             Kind::Saxophone => 12,
             Kind::Clarinet => 19,
-            Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => 12,
+            Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi | Kind::Fistula => 12,
         }
     }
     /// Tone holes of the first register: one per semitone above the lowest note, but a kaval has 11 (its bottom holes
@@ -76,7 +79,7 @@ impl Kind {
             Kind::Kaval => 11,
             Kind::Ney => 6,
             Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => 0,
-            Kind::Recorder | Kind::Ganassi => 8,
+            Kind::Recorder | Kind::Ganassi | Kind::Fistula => 8,
         }
     }
     /// Blown with a jet of air across a hole or a rim, not with a reed. Not a rule of the spec: it chooses the
@@ -87,7 +90,7 @@ impl Kind {
     /// Brass: the second partial of the open tube, sounding (spec `secondPartial`); 0 for the other kinds.
     pub fn second_partial(self) -> u8 {
         match self {
-            Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi => 0,
+            Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi | Kind::Fistula => 0,
             Kind::Trumpet => 58,
             Kind::Trombone => 46,
             Kind::Horn => 41,
@@ -95,13 +98,13 @@ impl Kind {
         }
     }
     pub fn jet(self) -> bool {
-        matches!(self, Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi)
+        matches!(self, Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi | Kind::Fistula)
     }
     /// How many more holes a horn may have above those (a saxophone's palm keys).
     pub fn palm_holes(self) -> usize {
         match self {
             Kind::Saxophone => 5,
-            Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => 0,
+            Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi | Kind::Fistula => 0,
         }
     }
     /// Its place in `KINDS`, as the oracle numbers kinds.
@@ -119,6 +122,7 @@ impl Kind {
             Kind::Tuba => 9,
             Kind::Recorder => 10,
             Kind::Ganassi => 11,
+            Kind::Fistula => 12,
         }
     }
     /// Is this note on the horn a palm-key note (a saxophone's notes above its second register)? Not a rule of the
@@ -126,7 +130,7 @@ impl Kind {
     pub fn palm(self, on_horn: u8) -> bool {
         match self {
             Kind::Saxophone => on_horn > 76,
-            Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => false,
+            Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi | Kind::Fistula => false,
         }
     }
 }
@@ -147,6 +151,7 @@ pub fn top_note(kind: Kind, tone_holes: usize) -> u8 {
         Kind::Tuba => 58,
         Kind::Recorder => 89,
         Kind::Ganassi => 88,
+        Kind::Fistula => 89,
     }
 }
 pub const MAX_DOWN: i32 = 2;
@@ -191,7 +196,7 @@ pub fn holes(kind: Kind, on_horn: u8) -> usize {
         Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute => s,
         Kind::Kaval => if s < 2 { 3 } else { (s + 2).min(11) },
         Kind::Ney => [0, 0, 1, 1, 2, 3, 4, 5, 5].get(s).copied().unwrap_or(6),
-        Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => 0,
+        Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi | Kind::Fistula => 0,
     }
 }
 
@@ -207,14 +212,14 @@ pub fn half(kind: Kind, on_horn: u8) -> bool {
         Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute => false,
         Kind::Kaval => s == 1,
         Kind::Ney => s == 1 || s == 3 || s == 8,
-        Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => false,
+        Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi | Kind::Fistula => false,
     }
 }
 
 /// Semitones the lip bends the note up from its fingering (spec `lipUp`): a kaval's and a ney's notes above all holes open.
 pub fn lip_up(kind: Kind, on_horn: u8) -> u8 {
     match kind {
-        Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi => 0,
+        Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Recorder | Kind::Ganassi | Kind::Fistula => 0,
         Kind::Kaval | Kind::Ney => step(kind, on_horn).saturating_sub(9) as u8,
     }
 }
@@ -343,6 +348,7 @@ pub fn chart(kind: Kind, on_horn: u8) -> Option<(u8, u8)> {
     let t: &[(u8, u8)] = match kind {
         Kind::Recorder => &RECORDER,
         Kind::Ganassi => &GANASSI,
+        Kind::Fistula => &RECORDER,
         Kind::Saxophone | Kind::Clarinet | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => return None,
     };
     Some(t.get(on_horn.saturating_sub(kind.low_note()) as usize).copied().unwrap_or((0, 0)))
