@@ -470,5 +470,7 @@
   "length": 0.011524799999999997,
   "lip_length": 0.0
  },
- "half_open": 0.35
+ "half_open": 0.35,
+ "finger_ms": 10.0,
+ "jet_ms": 30.0
 }

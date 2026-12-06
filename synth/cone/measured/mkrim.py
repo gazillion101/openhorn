@@ -28,7 +28,7 @@ def rim(kind, base, wall=4.0e-3, open_part=0.3, emb_len=3.0e-3, lip_len=1.0e-3, 
     holes = [dict(node=int(round(x / 1000 / DX)), radius=float(d / 2000)) for x, d in sp["holes"]]
     p["jet"].update(jet)
     if pM is not None: p["pM"] = pM
-    m.update(kind=kind, n_cells=N, holes=holes, vents=[], tune=[float(t) for t in tune], air_c=air, pitch=0, half_open=half_open,
+    m.update(kind=kind, n_cells=N, holes=holes, vents=[], tune=[float(t) for t in tune], air_c=air, pitch=0, half_open=half_open, finger_ms=10.0, jet_ms=30.0,
              embouchure=dict(node=1, radius=float(rs[0] * open_part ** 0.5), length=emb_len, lip_length=lip_len),
              bore=dict(m["bore"], rp=[float(v) for v in rp], rh=[float(v) for v in rh], t_hole=wall + 0.7 * holes[-1]["radius"] * 2, t_closed=wall))
     m["note"] = sp["note"] + "Blown across the rim: an air jet (jet-drive model). The opening at the rim, the wall, the jet and the player are ours. synth/cone/measured/mkrim.py."
