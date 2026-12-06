@@ -1,0 +1,121 @@
+{
+ "instrument": "Bulgarian kaval in D (Re)",
+ "citation": "Bob Snider, \"Kavals\" and \"A Beginner's Guide to Playing the Kaval\" with fingering charts fchart.gif / fchart2.gif",
+ "urls": [
+  "http://www.robertsnider.com/Kavals/",
+  "http://www.robertsnider.com/Kavals/KavalBeginning.html",
+  "http://www.robertsnider.com/Kavals/fchart.gif",
+  "http://www.robertsnider.com/Kavals/fchart2.gif"
+ ],
+ "accessed": "2026-12-06",
+ "licence": "None stated.",
+ "hole_numbering": "1 = left thumb (back); 2,3,4 = left fingers; 5,6,7,8 = right fingers (8 = right little finger, lowest finger hole). x = closed, o = open. Chart read from the image by me.",
+ "pitch_notation": "Helmholtz as printed on the chart: d1 = D4. The chart marks a1 of the first register as \"440 Hz\".",
+ "registers_1_to_3_same_fingerings": [
+  {
+   "fingering_1to8": "xxxxxxxx",
+   "first": "d1",
+   "second": "d2",
+   "third": "a2"
+  },
+  {
+   "fingering_1to8": "xxxxxxxo",
+   "first": "e1",
+   "second": "e2",
+   "third": "b2"
+  },
+  {
+   "fingering_1to8": "xxxxxxoo",
+   "first": "f1",
+   "second": "f2",
+   "third": "c3"
+  },
+  {
+   "fingering_1to8": "xxxxxooo",
+   "first": "f#1",
+   "second": "f#2",
+   "third": "c#3"
+  },
+  {
+   "fingering_1to8": "xxxxoooo",
+   "first": "g1",
+   "second": "g2",
+   "third": "d3"
+  },
+  {
+   "fingering_1to8": "xxxooooo",
+   "first": "g#1",
+   "second": "g#2",
+   "third": "d#3"
+  },
+  {
+   "fingering_1to8": "xxoooooo",
+   "first": "a1",
+   "second": "a2",
+   "third": "e3"
+  },
+  {
+   "fingering_1to8": "xooooooo (hole 4 may be closed to hold the kaval)",
+   "first": "bb1",
+   "second": "bb2",
+   "third": "f3"
+  },
+  {
+   "fingering_1to8": "oooooooo (hole 4 may be closed to hold the kaval)",
+   "first": "b1",
+   "second": "b2",
+   "third": "f#3"
+  }
+ ],
+ "fourth_register": [
+  {
+   "note": "f#3",
+   "fingering_1to8": "xxxxxoox"
+  },
+  {
+   "note": "g3",
+   "fingering_1to8": "xxxxooox"
+  },
+  {
+   "note": "g#3",
+   "fingering_1to8": "xxxoooox"
+  },
+  {
+   "note": "a3",
+   "fingering_1to8": "xxooooox",
+   "alt": "xxooxxxx"
+  },
+  {
+   "note": "a#3",
+   "fingering_1to8": "xooxooox",
+   "alt": "xooxxxox"
+  },
+  {
+   "note": "b3",
+   "fingering_1to8": "xoxxooox"
+  },
+  {
+   "note": "c4",
+   "fingering_1to8": "ooxxooox",
+   "alt": "oxxxxxxo"
+  },
+  {
+   "note": "c#4",
+   "fingering_1to8": "ooxxxxoo"
+  }
+ ],
+ "fourth_register_caveat": "Read from a small image; treat individual fourth-register fingerings as uncertain. Chart note: \"Notes above g3 are very difficult\"; \"individual kavals may vary\".",
+ "registers_interpretation": "First register = fundamental (d1-b1), second = octave (d2-b2), third = twelfth (a2-f#3), fourth = chart starts at f#3 (5th harmonic of the low D fingerings; 4th-harmonic d3.. duplicates the third register). The interpretation in harmonics is mine; the chart only names the registers.",
+ "text_printed": [
+  "Range \"about two and one half octaves, with only a couple of notes missing from the full chromatic scale\".",
+  "No D# in the low registers (half-hole right little finger). There is a gap between B (top of a register) and the next D: Papuga: \"no C or C# in the lowest octave\".",
+  "The lowest register (an octave below the \"normal\" one) is weak when blown softly; \"Kaba involves sounding the low note and the one an octave above it at the same time. The result doesn't sound like two notes, but rather like the low note with a bright reedy timbre like a clarinet.\"",
+  "Tips for kaba printed: \"Open your mouth wide inside without making your lips open up. Blow across the pipe at more of an angle than usual. Blow softer...\"",
+  "Closing a hole below two open holes does not noticeably change the pitch; A is slightly flat with the left ring-finger hole closed.",
+  "Thracian style: no tonguing, articulation by finger flips."
+ ],
+ "sizes_keys": {
+  "wikipedia_pointer": "Kaval keys: high (C, C#), middle (D, H), low (A, B) [Wikipedia \"Kaval\", marked dubious there]; D is the most common in Bulgaria, C also common",
+  "maker_page": "kaba-gaida.com/kaval: \"the most popular Kaval is 640 mm long and produces the tone D when all the holes are closed\"; keys offered A, C, D"
+ }
+}

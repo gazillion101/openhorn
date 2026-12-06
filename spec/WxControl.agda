@@ -58,6 +58,19 @@
 --    tells the player which register is meant, and no vent hole is opened (a flute file lists none).
 --  * The top note is 85. Above it (the third octave, which a real flute plays with other fingerings) and below 60 the
 --    note is played on the horn scaled by whole octaves, as on the other kinds. Not decided: third-octave fingerings.
+--
+-- Two rim-blown flutes, the kaval and the ney (owner, 2026-12-06: "research kaval and ney", then "го"; asked how
+-- the notes between the holes are played: "Half-open hole"; which registers: "Octave registers, like the flute").
+-- Ours, to confirm (2026-12-06):
+--  * Kaval in D. Lowest note 62 (D4), its 8 finger holes closed. The file's holes, from the bottom: the unfingered
+--    bottom holes as 3 (the lowest pair counts as one), always open, then the 8 finger holes: 11 in all. D sharp (63)
+--    has no hole of its own: the lowest finger hole is half open. B (71) is all holes open.
+--  * Ney in C (Persian). Lowest note 60, its 6 holes closed. D 1 hole open, E 2, F 3, F sharp 4, G 5, A (69) all 6.
+--    C sharp, E flat and A flat have the next hole half open. The second hole is taken as E natural, not E koron.
+--  * Both: the notes of the first register above all holes open (kaval 72, 73; ney 70, 71) are that fingering with
+--    the lip bending up 1 or 2 semitones (`lipUp`), as a ney player bends the top note. The second register is the
+--    first an octave up by the jet alone (`vent` flags it, as for the flute; no vent hole). Top note: kaval 85,
+--    ney 83. Beyond that the horn is scaled by octaves. Not decided: the registers at the twelfth and above.
 module WxControl where
 
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
@@ -66,21 +79,27 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _*_; _<ᵇ_; _≡�
 
 -- The kinds of instrument (a horn file names one; Oracle: "wx.kinds").
 data Kind : Set where
-  saxophone clarinet duduk flute : Kind
+  saxophone clarinet duduk flute kaval ney : Kind
 
 lowNote firstTop register : Kind → ℕ
 lowNote  saxophone = 49
 lowNote  clarinet  = 50
 lowNote  duduk     = 54
 lowNote  flute     = 60
+lowNote  kaval     = 62
+lowNote  ney       = 60
 firstTop saxophone = 64      -- top of the first register
 firstTop clarinet  = 68
 firstTop duduk     = 66      -- its only register
 firstTop flute     = 73
+firstTop kaval     = 73
+firstTop ney       = 71
 register saxophone = 12      -- semitones the second register sounds above the first with the same fingering
 register clarinet  = 19
 register duduk     = 12      -- never used: no note on the horn is above its first register
 register flute     = 12
+register kaval     = 12
+register ney       = 12
 
 -- The top note of a horn with this many tone holes. Saxophone: 15 without palm keys: 76; 20 with all five: 81.
 -- Clarinet: 82, the top of the second register.
@@ -89,6 +108,8 @@ topNote saxophone h = 61 + h
 topNote clarinet  h = 82
 topNote duduk     h = 66
 topNote flute     h = 85
+topNote kaval     h = 85
+topNote ney       h = 83
 
 -- Octaves a note must come down (fuel 11 covers 0 … 127), at most 2.
 downs : (highNote : ℕ) → ℕ → ℕ → ℕ
@@ -132,8 +153,59 @@ place kind highNote n =
 
 -- On the horn: open tone holes (from the bell) and whether a register vent is open.
 -- Second register: the fingering of the note one register interval below (saxophone: m − 61; clarinet: m − 69).
+-- A kaval and a ney have fewer holes than semitones: `rung` gives the open holes for each step of the first
+-- register, `halfAt` whether the next hole is half open, `lipAt` the semitones the lip bends up.
+open import Data.Bool.Base using (_∨_)
+
+step : Kind → ℕ → ℕ      -- semitones above the lowest note, in the first register
+step k m = if firstTop k <ᵇ m then m ∸ (lowNote k + register k) else m ∸ lowNote k
+
+neyRung : ℕ → ℕ
+neyRung 0 = 0
+neyRung 1 = 0
+neyRung 2 = 1
+neyRung 3 = 1
+neyRung 4 = 2
+neyRung 5 = 3
+neyRung 6 = 4
+neyRung 7 = 5
+neyRung 8 = 5
+neyRung n = 6
+
+rung : Kind → ℕ → ℕ
+rung saxophone s = s
+rung clarinet  s = s
+rung duduk     s = s
+rung flute     s = s
+rung kaval     s = if s <ᵇ 2 then 3 else (s + 2) ⊓ 11
+rung ney       s = neyRung s
+
+halfAt : Kind → ℕ → Bool
+halfAt saxophone s = false
+halfAt clarinet  s = false
+halfAt duduk     s = false
+halfAt flute     s = false
+halfAt kaval     s = s ≡ᵇ 1
+halfAt ney       s = (s ≡ᵇ 1) ∨ (s ≡ᵇ 3) ∨ (s ≡ᵇ 8)
+
+lipAt : Kind → ℕ → ℕ
+lipAt saxophone s = 0
+lipAt clarinet  s = 0
+lipAt duduk     s = 0
+lipAt flute     s = 0
+lipAt kaval     s = s ∸ 9
+lipAt ney       s = s ∸ 9
+
 holes : Kind → ℕ → ℕ
-holes k m = if firstTop k <ᵇ m then m ∸ (lowNote k + register k) else m ∸ lowNote k
+holes k m = rung k (step k m)
+
+-- The next hole above the open ones is half open (Oracle: "wx.half").
+half : Kind → ℕ → Bool
+half k m = halfAt k (step k m)
+
+-- Semitones the lip bends the note up from its fingering (Oracle: "wx.lip").
+lipUp : Kind → ℕ → ℕ
+lipUp k m = lipAt k (step k m)
 
 vent : Kind → ℕ → Bool
 vent k m = firstTop k <ᵇ m
@@ -239,6 +311,24 @@ flute-registers = refl
 
 flute-no-vent-hole : ventOf flute [] 80 ≡ nothing
 flute-no-vent-hole = refl
+
+-- A kaval: D4 with only the bottom holes open, D sharp by a half hole, B all open, C and C sharp by the lip.
+kaval-notes : inRange kaval (topNote kaval 11) ∧ pitchKept kaval (topNote kaval 11) 26 84
+            ∧ (holes kaval 62 ≡ᵇ 3) ∧ not (half kaval 62) ∧ (holes kaval 63 ≡ᵇ 3) ∧ half kaval 63 ∧ (holes kaval 64 ≡ᵇ 4)
+            ∧ (holes kaval 71 ≡ᵇ 11) ∧ (lipUp kaval 71 ≡ᵇ 0) ∧ (holes kaval 73 ≡ᵇ 11) ∧ (lipUp kaval 73 ≡ᵇ 2)
+            ∧ (holes kaval 74 ≡ᵇ 3) ∧ vent kaval 74 ∧ not (vent kaval 73) ∧ (holes kaval 85 ≡ᵇ 11) ≡ true
+kaval-notes = refl
+
+-- A ney: C4 all closed, A4 all six open, the notes between the holes by a half hole, B flat and B by the lip.
+ney-notes : inRange ney (topNote ney 6) ∧ pitchKept ney (topNote ney 6) 24 84
+          ∧ (holes ney 60 ≡ᵇ 0) ∧ half ney 61 ∧ (holes ney 62 ≡ᵇ 1) ∧ half ney 63 ∧ (holes ney 64 ≡ᵇ 2) ∧ not (half ney 64)
+          ∧ (holes ney 67 ≡ᵇ 5) ∧ half ney 68 ∧ (holes ney 69 ≡ᵇ 6) ∧ (lipUp ney 69 ≡ᵇ 0) ∧ (lipUp ney 70 ≡ᵇ 1) ∧ (lipUp ney 71 ≡ᵇ 2)
+          ∧ (holes ney 72 ≡ᵇ 0) ∧ vent ney 72 ∧ (holes ney 83 ≡ᵇ 6) ∧ (lipUp ney 83 ≡ᵇ 2) ≡ true
+ney-notes = refl
+
+-- The other kinds have neither half holes nor a bending lip.
+plain-kinds : not (half flute 61) ∧ (lipUp flute 73 ≡ᵇ 0) ∧ not (half saxophone 50) ∧ (lipUp clarinet 82 ≡ᵇ 0) ∧ (lipUp duduk 66 ≡ᵇ 0) ≡ true
+plain-kinds = refl
 
 -- Two vents as on a real saxophone (from 65 and from 71): the body vent up to 70, the neck vent from 71; none below 65.
 two-vents : ventOf saxophone (65 ∷ 71 ∷ []) 64 ≡ nothing

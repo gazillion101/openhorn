@@ -133,6 +133,7 @@ pub struct Params {
     pub jet: Jet,
 }
 
+fn half() -> f64 { 0.5 }
 fn hundred() -> f64 {
     100.0
 }
@@ -267,6 +268,9 @@ pub struct Model {
     /// Output level of this model relative to the v4 alto (1.0), so that models are equally loud at full breath.
     #[serde(default = "one")]
     pub out_gain: f64,
+    /// How far open a half-open hole is (kaval, ney): the part of its area left by the finger.
+    #[serde(default = "half")]
+    pub half_open: f64,
     /// Fixed output low-pass (Hz), from the fit: the bell beams its highs and the listener is off its axis. 0 = off.
     #[serde(default)]
     pub out_lp_hz: f64,
@@ -411,6 +415,9 @@ pub struct Engine {
     lh: Vec<f64>,
     hvol: Vec<f64>,
     target: Vec<bool>,
+    /// A tone hole held half open (a kaval's or a ney's note between two holes), and how far open that is.
+    half: Option<usize>,
+    half_open: f64,
     open: Vec<f64>,
     uh: Vec<f64>,
     p: Vec<Fl>,
@@ -522,6 +529,8 @@ impl Engine {
             lh,
             hvol,
             target: vec![false; nh],
+            half: None,
+            half_open: m.half_open,
             open: vec![0.0; nh],
             uh: vec![0.0; nh],
             p: vec![0.0; n + 1],
@@ -600,13 +609,23 @@ impl Engine {
     /// Fingering: the `n_open` tone holes nearest the bell are open; `vent_for` is the note on the horn, which opens
     /// the register vent that serves it (spec/WxControl.agda `ventOf`).
     /// `instant` skips the pad travel (start-up).
+    /// Hold this tone hole (counted from the bell) half open from the next `set_fingering` on; None: no half hole.
+    pub fn set_half(&mut self, hole: Option<usize>) {
+        self.half = hole.filter(|&j| j < self.n_tone);
+    }
+
+    #[inline]
+    fn goal(&self, j: usize) -> f64 {
+        if self.half == Some(j) { self.half_open } else if self.target[j] { 1.0 } else { 0.0 }
+    }
+
     pub fn set_fingering(&mut self, n_open: usize, vent_for: Option<u8>, instant: bool) {
         let open_vent = vent_for.and_then(|n| crate::control::vent_of(self.kind, &self.vent_notes, n));
         for j in 0..self.target.len() {
             self.target[j] = if j < self.n_tone { j < n_open } else { open_vent == Some(j - self.n_tone) };
             if instant {
-                self.open[j] = if self.target[j] { 1.0 } else { 0.0 };
-                if !self.target[j] {
+                self.open[j] = self.goal(j);
+                if self.open[j] == 0.0 {
                     self.uh[j] = 0.0;
                 }
             }
@@ -636,7 +655,7 @@ impl Engine {
         // pads
         let mut moved = false;
         for j in 0..nh {
-            let t = if self.target[j] { 1.0 } else { 0.0 };
+            let t = self.goal(j);
             if self.open[j] != t {
                 let o = self.open[j] + (t - self.open[j]).clamp(-self.pad_step, self.pad_step);
                 self.open[j] = o;
@@ -721,7 +740,7 @@ impl Engine {
         for j in 0..nh {
             let o = self.open[j];
             if o > 0.0 {
-                let closing = (1.0 - o) * 3000.0;
+                let closing = if self.half == Some(j) { 0.0 } else { (1.0 - o) * 3000.0 };      // a pad on its way; a finger half over a hole stays
                 self.uh[j] += DT * (o * self.p[self.hnode[j]] as f64 / self.lh[j] - (self.a_lo / self.hb[j] + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs());
                 if self.ring.is_empty() {
                     rad += self.uh[j];

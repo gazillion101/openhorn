@@ -1,0 +1,41 @@
+{
+ "summary": "No published measurement of the kaval rim geometry, lip coverage, jet length or playing end correction was found. What follows are makers'/players' statements.",
+ "rim": [
+  {
+   "source": "Papuga (see kaval_body_papuga.json)",
+   "statement": "outer edge at the top sanded to about 45 (degrees) all the way round, giving a sharp edge"
+  },
+  {
+   "source": "Slama",
+   "statement": "\"the shape of the mouthpiece has almost no effect. Cuts of 30, 45, and 60 degrees will all sound similar, as will straight or curved blowing edge bevels ... don't make it too sharp or you will hurt your lips\""
+  },
+  {
+   "source": "Slama",
+   "statement": "better kavals have the bore increased by \"a millimeter or so at most\" near the mouthpiece"
+  },
+  {
+   "source": "Tammer, EOL 4 (Macedonian Ferati kavals, NOT Bulgarian)",
+   "url": "https://www2.umbc.edu/eol/4/tammer/tammer2.html",
+   "statement": "the drill stops about 17 mm short of the blown end; that length is carved as an inside taper towards the blowing edge; \"the very end of the bore is kept smaller\"; gauge (a Martini-Henry cartridge case) gives \"a mouthpiece diameter close to 14.5 mm\" on a bore drilled with roughly 15, 16 or 17 mm augers. \"This taper gives the instrument its characteristic breathy sound.\""
+  }
+ ],
+ "holding_and_lips": [
+  {
+   "source": "Wikipedia \"Kaval\" (pointer only)",
+   "statement": "held \"at an angle of approximately 45 degrees to the side\"; \"The mouth covers approximately three quarters of the end.\""
+  },
+  {
+   "source": "Rucsanda & Milutinovici 2025, Bull. Transilvania Univ. Brasov Ser. VIII 18(67) no.1, doi 10.31926/but.pa.2025.18.67.1.6 (Dobrudjan kaval)",
+   "statement": "\"held at a 45 degree angle from the centre of the body\"; internal diameter \"only around 16 mm\"; bore cylindrical; 8 finger holes + 4 tuning holes which \"would have been often partially covered in beeswax to ensure a more precise tuning\"; range two octaves and a fourth or fifth"
+  },
+  {
+   "source": "Snider beginner's guide",
+   "statement": "mouthpiece placed over the right side of closed lips; \"The circle of the mouth tube should touch both upper and lower lips\"; \"Most of the tube touches your lips\"; blow \"a small round stream of air over the bevel somewhere between 8 o'clock and 10 o'clock on the tube\"; \"not blowing straight down the tube, but diagonally across it\"; \"you don't need to blow harder than it would take to whistle softly\""
+  }
+ ],
+ "end_correction": {
+  "measured": null,
+  "my_estimate_not_from_a_source": "For D4 = 293.66 Hz at c = 343.4 m/s (20 C, dry) the half wavelength is 584.7 mm. Slama puts the first tuning hole at 520 mm, the end at 635 mm. So the sum of (mouth-end correction with lips) + (correction of the lattice of 4 open tuning holes below 520 mm) is about 65 mm if D4 is the all-closed fundamental. This is arithmetic on a maker's table, not a measurement; warm breath (c about 347-350 m/s) raises it by 6-11 mm."
+ },
+ "jet": "No measured lip-to-edge distance, jet thickness or blowing pressure for the kaval was found."
+}
