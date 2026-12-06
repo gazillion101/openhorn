@@ -76,10 +76,10 @@
   "vent_h": 1.0,
   "vent_qr": 1.0,
   "vent_g": 1.65,
-  "low_g": 0.885,
+  "low_g": 0.75,
   "low_h": 1.0,
   "low_qr": 1.0,
-  "low_below": 68,
+  "low_below": 64,
   "lay_c": 1.623294985060629,
   "k_reed": 0.0,
   "reed_noise": 0.0,
@@ -101,12 +101,16 @@
    "angle": 2.0,
    "delta": 1.0,
    "vena": 0.6,
-   "noise": 0.02
+   "noise": 0.02,
+   "widen": 1.5,
+   "reach": 1.0,
+   "rise": 1.0,
+   "balance": 1.1
   }
  },
  "out_lp_hz": 1500.4956336223554,
  "hole_nl": 0.5,
- "out_gain": 6.663,
+ "out_gain": 9.987,
  "bore": {
   "rp": [
    0.008400000000000001,

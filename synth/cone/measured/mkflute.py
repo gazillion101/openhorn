@@ -26,7 +26,7 @@ def flute(base, emb_len=8.4e-3, lip_len=5.7e-3, t_hole=12.0e-3, t_closed=2.5e-3,
     rp = np.interp(np.arange(N + 1) * DX, xs, rs); rh = np.interp((np.arange(N) + 0.5) * DX, xs, rs)
     sc = hole_scale if hole_scale is not None else [1.0] * 13
     holes = [dict(node=int(round((x + CORK) / 1000 / DX)), radius=float(d / 2000 * s)) for (x, d), s in zip(HOLES, sc)]
-    J = dict(h=1.0e-3, b=10e-3, w_min=3e-3, w_max=12e-3, phase=0.2, conv=0.4, growth=0.5, cut=0.2, angle=2.0, delta=1.0, vena=0.6, noise=0.02); J.update(jet)
+    J = dict(h=1.0e-3, b=10e-3, w_min=3e-3, w_max=12e-3, phase=0.2, conv=0.4, growth=0.5, cut=0.2, angle=2.0, delta=1.0, vena=0.6, noise=0.02, widen=0.0, reach=0.0, rise=1.0, balance=0.0); J.update(jet)
     p.update(k_reed=0.0, pM=pM, g_thr=0.0, g_pp=0.5, g_mf=1.0, g_ff=1.6, H_pp=1e-3, H_mf=1e-3, H_ff=1e-3, vent_g=1.4, vent_h=1.0, vent_qr=1.0, low_g=1.0, low_h=1.0, low_qr=1.0, lip_pos=1.0, lip_palm=1.0, a_phys=1.0, reed_noise=0.0, jet=J)
     r_emb = float(np.sqrt((1 - cover) * (5.7e-3 * 6.4e-3)))
     m.update(kind="flute", n_cells=N, holes=holes, vents=[], tune=[], air_c=air, reed_span=1, pitch=0, listen_deg=60, out_gain=0.3,

@@ -30,3 +30,11 @@ if __name__=='__main__':
     print('swell 60->127 on up', ' '.join(slur(m,n,n,60,up_cc=127) for n in range(74,86)))
     print('swell 60->127 on lo', ' '.join(slur(m,n,n,60,up_cc=127) for n in range(60,74)))
     print('lip +2000 / -2000 up', ' '.join(slur(m,n,n,90,lip=l) for l in (2000,-2000,6000,-6000) for n in range(74,86,3)))
+def levels(m, notes=range(60, 86), ccs=(50, 90, 127), tag='lv'):
+    """dB (arbitrary reference) of each note at each breath, tongued."""
+    ev=[]; marks=[]; t=0.3
+    for cc in ccs:
+        for n in notes:
+            ev.append([t,0x90,n,100]); ev+=[[t+0.002*i,0xB0,2,int(cc*i/10)] for i in range(11)]; ev+=[[t+0.6,0xB0,2,0],[t+0.62,0x80,n,0]]; marks.append((t,n,cc)); t+=0.9
+    ev.sort(key=lambda e:e[0]); x,fs=render(m,ev,tag)
+    return {(n,cc): float(20*np.log10(np.sqrt((x[int((t0+0.3)*fs):int((t0+0.58)*fs)]**2).mean())+1e-9)) for t0,n,cc in marks}

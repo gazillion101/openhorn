@@ -19,6 +19,7 @@ pub struct Voice {
     lp: f64,
     pub bend_range: f64,
     out_gain: f64,
+    bal: f64,
     out_lp: f64,
     lp2: f64,
     tune: Vec<f64>,
@@ -47,7 +48,7 @@ pub struct Voice {
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch, top: model.top(), kind: model.kind }
+                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch, top: model.top(), kind: model.kind }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -129,7 +130,8 @@ impl Voice {
             self.prev = 0.0;
             self.cur = 0.0;
         }
-        let (l, r) = self.chain.process_stereo(self.lp2 * OUT_SCALE * self.out_gain, breath);
+        self.bal += 0.002 * (self.eng.balance() - self.bal);       // about 10 ms: no step in level on a slur
+        let (l, r) = self.chain.process_stereo(self.lp2 * OUT_SCALE * self.out_gain * self.bal, breath);
         if !(l.abs() < 1e3 && r.abs() < 1e3) {
             self.chain = self.chain.cleared();
             return (0.0, 0.0);
