@@ -366,3 +366,18 @@ fn flute_model_loads() {
     assert_eq!(vent_of(m.kind, &[], 80), None);
     assert_eq!(place(m.kind, 86, m.top()), Place { on_horn: 74, oct: 1 });
 }
+
+/// The built-in kaval and ney: rim-blown, fewer holes than semitones, half holes and the lip for the notes between.
+#[test]
+fn kaval_and_ney_load() {
+    use openhorn_rt::control::{half, lip_up};
+    let k = Model::parse(include_str!("../kaval_v1.json"), "kaval").unwrap();
+    assert_eq!((k.kind, k.holes.len(), k.top(), k.vents.len()), (Kind::Kaval, 11, 85, 0));
+    assert!(k.embouchure.is_some());
+    assert_eq!((holes(k.kind, 62), half(k.kind, 62), holes(k.kind, 63), half(k.kind, 63)), (3, false, 3, true));
+    assert_eq!((holes(k.kind, 73), lip_up(k.kind, 73), holes(k.kind, 74), vent(k.kind, 74)), (11, 2, 3, true));
+    let n = Model::parse(include_str!("../ney_v1.json"), "ney").unwrap();
+    assert_eq!((n.kind, n.holes.len(), n.top(), n.vents.len()), (Kind::Ney, 6, 83, 0));
+    assert_eq!((holes(n.kind, 69), half(n.kind, 68), lip_up(n.kind, 71), holes(n.kind, 72)), (6, true, 2, 0));
+    assert_eq!(place(n.kind, 84, n.top()), Place { on_horn: 72, oct: 1 });
+}

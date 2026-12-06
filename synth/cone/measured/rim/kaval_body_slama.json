@@ -1,0 +1,120 @@
+{
+ "instrument": "Bulgarian-style kaval in D (\"RE\"), maker's working table for plastic-pipe kavals (not a measured wooden museum instrument)",
+ "citation": "Mike Slama, \"How to Build a Bulgarian or Macedonian Kaval\", Folk Dance Federation of California, South (web article; text from mid-1980s, revised)",
+ "url": "https://socalfolkdance.org/articles/how_to_build_a_kaval_slama.htm",
+ "mirror": "https://sfdh.us/encyclopedia/how_to_build_a_kaval.html",
+ "accessed": "2026-12-06",
+ "licence": "None stated. Page says \"Used with permission of the author\". Treat the numbers as facts, do not copy the text.",
+ "units": "mm",
+ "position_reference": "distance from the BLOWING END to the CENTRE of the hole (as printed)",
+ "total_length_mm": 635,
+ "bore": {
+  "shape": "cylindrical pipe",
+  "diameter_mm_authors_own_kaval": 17,
+  "note": "Author's own kaval: \"17mm diameter pipe with 8mm holes beveled from the top\". General ranges printed: Bulgarian-style 15-20 mm, Macedonian-style 10-15 mm inside diameter. \"The interior diameter of better kavals is actually slightly increased near the mouthpiece - a millimeter or so at most.\""
+ },
+ "wall_thickness_mm": null,
+ "hole_diameter_mm": {
+  "printed": "Finished hole sizes between 7 and 9 mm are typical; quick recipe \"Drill an 8 mm hole at each spot\"; tuned recipe: start 5-6 mm and enlarge finger holes from the bottom up",
+  "value_used_in_list_below": 8
+ },
+ "holes": [
+  {
+   "no": "T",
+   "name": "left thumb (back)",
+   "position_mm": 278,
+   "diameter_mm": 8,
+   "note": "B"
+  },
+  {
+   "no": 1,
+   "name": "left 1st finger",
+   "position_mm": 299,
+   "diameter_mm": 8,
+   "note": "Bb"
+  },
+  {
+   "no": 2,
+   "name": "left 2nd finger",
+   "position_mm": 325,
+   "diameter_mm": 8,
+   "note": "A"
+  },
+  {
+   "no": 3,
+   "name": "left 3rd finger",
+   "position_mm": 351,
+   "diameter_mm": 8,
+   "note": "G#"
+  },
+  {
+   "no": 4,
+   "name": "right 1st finger",
+   "position_mm": 377,
+   "diameter_mm": 8,
+   "note": "G"
+  },
+  {
+   "no": 5,
+   "name": "right 2nd finger",
+   "position_mm": 409,
+   "diameter_mm": 8,
+   "note": "F#"
+  },
+  {
+   "no": 6,
+   "name": "right 3rd finger",
+   "position_mm": 429,
+   "diameter_mm": 8,
+   "note": "F"
+  },
+  {
+   "no": 7,
+   "name": "right 4th finger",
+   "position_mm": 454,
+   "diameter_mm": 8,
+   "note": "E"
+  },
+  {
+   "no": "D1",
+   "name": "1st tuning (devil's) hole, on bottom (= back side)",
+   "position_mm": 520,
+   "diameter_mm": 8,
+   "note": "never fingered; all finger holes closed gives D"
+  },
+  {
+   "no": "D2",
+   "name": "2nd tuning hole, on top (= front)",
+   "position_mm": 548,
+   "diameter_mm": 8,
+   "note": "never fingered"
+  },
+  {
+   "no": "D3",
+   "name": "3rd tuning hole, side",
+   "position_mm": 578,
+   "diameter_mm": 8,
+   "note": "never fingered; D3 and D4 are two side holes opposite each other at the same position"
+  },
+  {
+   "no": "D4",
+   "name": "4th tuning hole, opposite side",
+   "position_mm": 578,
+   "diameter_mm": 8,
+   "note": "never fingered"
+  }
+ ],
+ "hole_note_column": "NOT from Slama. From Snider's fingering chart (kaval_fingering_snider.json): the note listed for a hole is the first-register note sounded when that hole is the lowest OPEN hole (all holes above it closed).",
+ "statements_printed": [
+  "12 holes: 8 fingered, 4 \"for tuning and looks\". \"Most makers seem to place the 4 tuning holes where the next 3 lower notes would be, if you had more fingers, though this seems to vary lots.\"",
+  "Hole positions are to first approximation independent of pipe diameter (12 mm Macedonian C and 17 mm Bulgarian C could share positions); the ratio hole size / pipe diameter and the hole shape (bevelling/undercut) matter a lot.",
+  "Mouthpiece shape \"has almost no effect. Cuts of 30, 45, and 60 degrees will all sound similar, as will straight or curved blowing edge bevels.\"",
+  "Player can bend notes \"a quarter or even a half step\": forceful blowing and pulling the far end close to the body sharpens; soft blowing and pushing the far end away flattens.",
+  "Large bore (17 mm) gives easy kaba but is \"hard to play above G in the highest register\"."
+ ],
+ "caveats": [
+  "Hole diameter 8 mm is the article's quick recipe; the tuned recipe gives unequal holes that are not tabulated.",
+  "The table goes with plastic pipe, wall thickness not stated. A wooden kaval has thicker walls (taller chimneys) and undercut holes.",
+  "No statement of pitch standard or temperature."
+ ]
+}

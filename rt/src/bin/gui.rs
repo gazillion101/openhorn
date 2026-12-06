@@ -86,6 +86,8 @@ impl Panel {
             Kind::Clarinet => &[(Panel::Player, "Player"), (Panel::Horn, "Clarinet"), (Panel::Tuning, "Tuning")],
             Kind::Duduk => &[(Panel::Player, "Player"), (Panel::Horn, "Duduk"), (Panel::Tuning, "Tuning")],
             Kind::Flute => &[(Panel::Player, "Player"), (Panel::Horn, "Flute"), (Panel::Tuning, "Tuning")],
+            Kind::Kaval => &[(Panel::Player, "Player"), (Panel::Horn, "Kaval"), (Panel::Tuning, "Tuning")],
+            Kind::Ney => &[(Panel::Player, "Player"), (Panel::Horn, "Ney"), (Panel::Tuning, "Tuning")],
         }
     }
     /// The panels every instrument is followed by.
@@ -112,7 +114,7 @@ fn words(kind: Kind) -> Words {
             about: "A clarinet as physics: a cylinder with its tone holes and bell, the mouthpiece and the reed, solved sample by sample. It overblows a twelfth because the tube is closed at the reed. No samples, no oscillators." },
         Kind::Duduk => Words { upper: "", vents: "register vents", neck: "body", mouth: "reed", gap: "Height of the slit at the flattened end of the cane, as the lips and the bridle hold it. A wet reed stands about 2 mm open by itself; the lips press it nearly shut. A looser lip opens it: louder and flatter.", straight: "grey: a straight tube",
             about: "A duduk as physics: a short cylinder with its tone holes and its reed, one wide tube of cane pressed flat at the end the player blows, with no mouthpiece, solved sample by sample. The reed is so slow that the pipe never jumps to a higher register: one octave on the horn, the rest by size. No samples, no oscillators." },
-        Kind::Flute => Words { upper: "Second register (relative to the first)", vents: "register vents (a flute has none)", neck: "cork", mouth: "embouchure hole", gap: "", straight: "grey: a straight tube",
+        Kind::Flute | Kind::Kaval | Kind::Ney => Words { upper: "Second register (relative to the first)", vents: "register vents (a flute has none)", neck: "cork", mouth: "embouchure hole", gap: "", straight: "grey: a straight tube",
             about: "A flute as physics: a tube open at both ends with its tone holes, and the player's air jet crossing the embouchure hole and splitting on its edge, solved sample by sample. No reed; the jet's speed and length choose the register. No samples, no oscillators." },
     }
 }
@@ -731,7 +733,7 @@ impl eframe::App for App {
                     ui.label("blowing pressure").on_hover_text(help("blowing pressure"));
                     for v in [&mut p.g_pp, &mut p.g_mf, &mut p.g_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.1..=2.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
-                    ui.label(if kind == Kind::Duduk { "reed slit height (mm)" } else if kind == Kind::Flute { "jet travel (1 = as set)" } else { "reed opening (mm)" }).on_hover_text(if kind == Kind::Flute { "How long the jet takes from the lips to the edge, against the model's own setting. Longer (lips further back) is flatter and leans to the lower register; shorter is sharper and leans to the upper." } else { wd.gap });
+                    ui.label(if kind == Kind::Duduk { "reed slit height (mm)" } else if kind.jet() { "jet travel (1 = as set)" } else { "reed opening (mm)" }).on_hover_text(if kind.jet() { "How long the jet takes from the lips to the edge, against the model's own setting. Longer (lips further back) is flatter and leans to the lower register; shorter is sharper and leans to the upper." } else { wd.gap });
                     for v in [&mut p.H_pp, &mut p.H_mf, &mut p.H_ff] {
                         let mut mm = *v * 1000.0;
                         if ui.add(egui::DragValue::new(&mut mm).range(0.05..=3.5).speed(0.005).max_decimals(3)).changed() { *v = mm / 1000.0; params_changed = true }
@@ -741,7 +743,7 @@ impl eframe::App for App {
                     for v in [&mut p.qr_pp, &mut p.qr_mf, &mut p.qr_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.02..=3.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
                 });
-                if kind != Kind::Flute { params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false); }
+                if !kind.jet() { params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false); }
                 if kind == Kind::Duduk { ui.label(egui::RichText::new("The lips cushion the flat end of the cane; there is no mouthpiece and nothing to bite against.").small().color(egui::Color32::from_gray(140))); }
                 if kind == Kind::Saxophone { params_changed |= slider(ui, "lip position on the palm keys x", &mut p.lip_palm, 0.5..=1.2, false); }
                 if kind != Kind::Duduk {                        // a duduk has one register
@@ -750,7 +752,7 @@ impl eframe::App for App {
                     params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
                     params_changed |= slider(ui, "lip damping x", &mut p.vent_qr, 0.3..=12.0, true);
                 }
-                if kind == Kind::Flute {
+                if kind.jet() {
                     group(ui, "Jet");
                     params_changed |= slider(ui, "blowing pressure at A4 (Pa)", &mut p.pM, 100.0..=1500.0, true);
                     params_changed |= slider(ui, "jet angle (degrees into the hole)", &mut p.jet.angle, -8.0..=8.0, false);
@@ -1009,6 +1011,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (Kind::Clarinet, _) => ("Clarinet", "clarinet", 10 + m.pitch),
             (Kind::Duduk, _) => ("Duduk", "duduk", 9 + m.pitch),
             (Kind::Flute, _) => ("Flute", "flute", 12 + m.pitch),
+            (Kind::Kaval, _) => ("Kaval", "kaval", 12 + m.pitch),
+            (Kind::Ney, _) => ("Ney", "ney", 12 + m.pitch),
             (Kind::Saxophone, 7) => ("Soprano saxophone", "soprano", 10),
             (Kind::Saxophone, -5) => ("Tenor saxophone", "tenor", -2),
             (Kind::Saxophone, -12) => ("Baritone saxophone", "baritone", -9),
@@ -1022,7 +1026,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v5.json"), -2)?, built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v2.json"), -9)?,
               built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?,
               built_in("Duduk in A", "duduk", include_str!("../../duduk_v1.json"), 9)?,
-              built_in("Flute", "flute", include_str!("../../flute_v1.json"), 12)?], 1)
+              built_in("Flute", "flute", include_str!("../../flute_v1.json"), 12)?,
+              built_in("Kaval", "kaval", include_str!("../../kaval_v1.json"), 12)?,
+              built_in("Ney", "ney", include_str!("../../ney_v1.json"), 12)?], 1)
     };
     let (model, model_path) = (instruments[start].model.clone(), instruments[start].path.clone());
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
@@ -1039,7 +1045,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), params: v["params"].clone(), inst }) }
         Ok(())
     };
-    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/17_flute_1.json"), include_str!("../../presets/18_flute_2.json")] { add(t, "preset")? }
+    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/17_flute_1.json"), include_str!("../../presets/18_flute_2.json"), include_str!("../../presets/19_kaval_1.json"), include_str!("../../presets/20_kaval_2.json"), include_str!("../../presets/21_ney_1.json"), include_str!("../../presets/22_ney_2.json")] { add(t, "preset")? }
     if let Some(dir) = arg(&args, "--presets") {
         let mut files: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "json")).collect();
         files.sort();

@@ -1,6 +1,6 @@
 //! One playable voice at 48 kHz: controller values in, sound out. Used by `play` (live) and `replay` (offline).
 use crate::chain::{Chain, ChainParams};
-use crate::control::{holes, place, vent, Kind};
+use crate::control::{half, holes, lip_up, place, vent, Kind};
 use crate::engine::{Engine, Model, Params, Player};
 
 pub const OUT_SCALE: f64 = 1.0 / 60.0;       // model units -> roughly ±0.3 at full breath
@@ -69,6 +69,7 @@ impl Voice {
                 self.last_size = self.size;
                 let k = self.kind;
                 let pl = place(k, (n as i32 - self.size).clamp(0, 127) as u8, self.top);
+                self.eng.set_half(if half(k, pl.on_horn) { Some(holes(k, pl.on_horn)) } else { None });
                 self.eng.set_fingering(holes(k, pl.on_horn), if vent(k, pl.on_horn) { Some(pl.on_horn) } else { None }, self.cur_note.is_none());
                 self.oct = pl.oct as f64;
                 self.vented = vent(k, pl.on_horn);
@@ -76,7 +77,7 @@ impl Voice {
                 self.player.set_palm(k.palm(pl.on_horn));       // a saxophone above its second register: the palm keys
                 self.player.retrigger();
                 self.low = (pl.on_horn as f64) < self.player.low_below();
-                self.tune_oct = -self.tune.get((pl.on_horn as usize).saturating_sub(k.low_note() as usize)).copied().unwrap_or(0.0) / 1200.0;
+                self.tune_oct = -self.tune.get((pl.on_horn as usize).saturating_sub(k.low_note() as usize)).copied().unwrap_or(0.0) / 1200.0 + lip_up(k, pl.on_horn) as f64 / 12.0;     // and the lip bending up (kaval, ney)
                 self.fine_note = (pl.on_horn as usize).saturating_sub(k.low_note() as usize);
                 self.cur_note = Some(n);
             }

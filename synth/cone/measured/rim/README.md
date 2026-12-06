@@ -1,0 +1,39 @@
+# Kaval and ney: sources and what is ours
+
+Two flutes blown across the rim. Built by `../mkrim.py`, tuned and voiced by `../voice_rim.py`; the models are
+`rt/kaval_v1.json` and `rt/ney_v1.json`. The JSON files here are our notes of the published numbers (read 2026-12-06),
+each with its citation and address. None of the sources states a licence: we use the numbers, not their text or figures.
+
+## Kaval in D
+- Hole places: W. Slama's table for a D kaval of plastic pipe, which agrees with M. Papuga's within 3 mm a hole
+  (`kaval_body_slama.json`, `kaval_body_papuga.json`). 635 mm long, a 16 mm cylinder, every hole 8 mm. These are
+  makers' tables, not a measured wooden kaval: none is published.
+- The four bottom holes that are never fingered are always open. The lowest two are at one place and are in the file
+  as one hole of twice the area.
+- Fingering: J. Snider's chart (`kaval_fingering_snider.json`).
+
+## Persian ney in C
+- Length 560 mm, 19 mm inside at the top, 14 mm at the bottom, six holes of 9 mm and their places: the C row of
+  K. van den Doel's table of 21 cane neys (`ney_persian_body_vandendoel.json`).
+- Fingering and the half holes: his playing-technique page (`ney_persian_fingering_blown_end.json`).
+
+## Ours
+- The rules (spec/WxControl.agda, to confirm): notes between the holes with a half-open hole; the two notes above all
+  holes open with the lip; the second register an octave up by the jet; the ney's second hole as E natural.
+- The ney's bore between its ends (a straight taper). The cane's nodes are left out: their size is not published.
+- The blown end: nobody has published the opening the lips leave, the jet's length or the blowing pressure. In the model
+  it is a hole one cell from the closed top: kaval 0.225 of the bore's area and 11.5 mm long, ney 0.3 and 22 mm (the
+  ney is played between the teeth, which lowers it by about a semitone). Both found by playing, for the tuning.
+- The wall (the holes' depth): kaval 1.3 mm, ney 4 mm; a half hole: kaval 0.35 open, ney 0.5. Found by playing.
+- Jet and player: the flute's, with the jet's travel shortened for the kaval and more pressure in the ney's second
+  register.
+- The tuning table: after the above, each note is still up to 52 cents (kaval) or 91 cents (ney, its half-hole notes)
+  off; the table makes the engine play each note that much the other way.
+
+## Playing test
+Kaval: all 24 notes (D4 to C sharp 6) at four breaths in the right register, within 5 cents. Ney: 95 of 96 (one top note
+drops an octave at the softest breath), within 5 cents. Neither has been compared with a recording of the instrument.
+
+## Not read
+Oktav, Tan and Basaran 2026 (Acta Acustica 10:52, 26 Turkish neys); Tupanjanin and others 2023 (seven kavals);
+Mohammady Talvar and others 2016 (a Persian ney's input impedance). All three were blocked to us.

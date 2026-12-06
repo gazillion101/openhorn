@@ -1,0 +1,1171 @@
+{
+ "instrument": "Persian ney (ney-e haft band: 7 segments, 6 nodes; 5 front holes + 1 back hole)",
+ "citation": "Kees van den Doel, \"Construction of the Persian ney\", persianney.com (measurements of the author's own cane neys, plus a PVC/acrylic build recipe)",
+ "url": "https://www.persianney.com/construction.html",
+ "accessed": "2026-12-06",
+ "licence": "None stated on the page. Measurements are facts; do not copy text or images.",
+ "units": "mm",
+ "position_reference": "centre of hole / centre of node measured from the TOP (the end you blow), as printed: \"h1,...,h6 center of finger hole from top (where you blow), n1,...,n6 center of node from top\"",
+ "legend_printed": "L total length, T inner diameter at top, B inner diameter bottom, H diameter finger hole. \"Keep in mind the lengths can vary by about 1 cm depending on the inside structure. Narrower nodes give a lower pitch, smaller fingerholes give a lower pitch too.\"",
+ "key_naming": "Key = lowest note (all holes closed), the author's convention. Iranian naming (\"kuk\") is the lowest note of the third register, a fifth higher: an A-ney is \"E-kuk\"/\"Mi-kuk\"; the F ney of 877 mm is \"C-kuk\". Symbols: p = koron (about 60 cents flat per the page's notation key), > = sori (about 40 cents sharp).",
+ "octave_of_key": "Not printed. My inference: F (C-kuk) 877 mm = F3 ... F 391 mm = F4 (\"an octave lower, and more than twice as long\").",
+ "hole_notes_first_register_for_a_C_ney": {
+  "all_closed": "C",
+  "open h6 (bottom)": "D",
+  "open h5": "Ep (E koron)",
+  "open h4": "F",
+  "open h3": "F#",
+  "open h2": "G",
+  "open h1 (thumb)": "A",
+  "source": "persianney.com/technique.html: \"closing all holes, and then lifting them one at a time, starting from the bottom\" gives \"C D Ep F F# G A\"; transpose for other keys"
+ },
+ "neys": [
+  {
+   "key_lowest_note": "F (C-kuk)",
+   "L_mm": 877.0,
+   "T_inner_diam_top_mm": 20.0,
+   "B_inner_diam_bottom_mm": 16.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 475.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 552.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 587.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 619.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 689.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 749.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    52.0,
+    242.0,
+    409.0,
+    570.0,
+    717.0,
+    847.0
+   ]
+  },
+  {
+   "key_lowest_note": "F>",
+   "L_mm": 824.0,
+   "T_inner_diam_top_mm": 21.0,
+   "B_inner_diam_bottom_mm": 17.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 450.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 514.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 548.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 576.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 643.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 701.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    70.0,
+    240.0,
+    390.0,
+    535.0,
+    660.0,
+    765.0
+   ]
+  },
+  {
+   "key_lowest_note": "F#",
+   "L_mm": 828.0,
+   "T_inner_diam_top_mm": 20.0,
+   "B_inner_diam_bottom_mm": 13.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 458.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 523.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 553.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 584.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 649.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 704.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    92.0,
+    255.0,
+    400.0,
+    538.0,
+    665.0,
+    785.0
+   ]
+  },
+  {
+   "key_lowest_note": "G",
+   "L_mm": 772.0,
+   "T_inner_diam_top_mm": 19.0,
+   "B_inner_diam_bottom_mm": 12.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 415.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 486.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 519.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 546.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 608.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 660.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    62.0,
+    208.0,
+    357.0,
+    498.0,
+    632.0,
+    760.0
+   ]
+  },
+  {
+   "key_lowest_note": "G>",
+   "L_mm": 757.0,
+   "T_inner_diam_top_mm": 20.0,
+   "B_inner_diam_bottom_mm": 11.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 405.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 476.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 509.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 536.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 601.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 655.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    74.0,
+    225.0,
+    364.0,
+    490.0,
+    615.0,
+    730.0
+   ]
+  },
+  {
+   "key_lowest_note": "Ab",
+   "L_mm": 729.0,
+   "T_inner_diam_top_mm": 20.0,
+   "B_inner_diam_bottom_mm": 15.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 388.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 453.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 483.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 508.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 568.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 613.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    75.0,
+    210.0,
+    344.0,
+    468.0,
+    582.0,
+    694.0
+   ]
+  },
+  {
+   "key_lowest_note": "Ap",
+   "L_mm": 720.0,
+   "T_inner_diam_top_mm": 20.0,
+   "B_inner_diam_bottom_mm": 12.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 392.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 455.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 486.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 511.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 570.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 624.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    70.0,
+    213.0,
+    347.0,
+    473.0,
+    587.0,
+    690.0
+   ]
+  },
+  {
+   "key_lowest_note": "A",
+   "L_mm": 699.0,
+   "T_inner_diam_top_mm": 19.0,
+   "B_inner_diam_bottom_mm": 13.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 374.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 435.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 464.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 489.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 546.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 592.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    72.0,
+    198.0,
+    325.0,
+    450.0,
+    560.0,
+    656.0
+   ]
+  },
+  {
+   "key_lowest_note": "A>",
+   "L_mm": 645.0,
+   "T_inner_diam_top_mm": 21.0,
+   "B_inner_diam_bottom_mm": 13.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 351.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 405.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 432.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 455.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 504.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 550.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    72.0,
+    200.0,
+    315.0,
+    423.0,
+    523.0,
+    615.0
+   ]
+  },
+  {
+   "key_lowest_note": "Bb",
+   "L_mm": 633.0,
+   "T_inner_diam_top_mm": 20.0,
+   "B_inner_diam_bottom_mm": 13.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 343.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 398.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 428.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 452.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 501.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 543.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    67.0,
+    198.0,
+    311.0,
+    415.0,
+    515.0,
+    610.0
+   ]
+  },
+  {
+   "key_lowest_note": "Bp",
+   "L_mm": 615.0,
+   "T_inner_diam_top_mm": 19.0,
+   "B_inner_diam_bottom_mm": 13.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 328.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 388.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 412.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 435.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 488.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 53.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    49.0,
+    173.0,
+    290.0,
+    403.0,
+    505.0,
+    603.0
+   ],
+   "flag": "h6 printed \"53\" - obviously truncated (probably 53x); do not use"
+  },
+  {
+   "key_lowest_note": "B",
+   "L_mm": 588.0,
+   "T_inner_diam_top_mm": 19.0,
+   "B_inner_diam_bottom_mm": 12.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 321.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 368.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 395.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 419.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 459.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 550.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    60.0,
+    178.0,
+    283.0,
+    387.0,
+    479.0,
+    562.0
+   ],
+   "flag": "h6 printed 550 looks wrong (h5=459; neighbours suggest about 500); flagged, not corrected"
+  },
+  {
+   "key_lowest_note": "Cp",
+   "L_mm": 577.0,
+   "T_inner_diam_top_mm": 20.0,
+   "B_inner_diam_bottom_mm": 14.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 308.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 358.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 386.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 408.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 454.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 495.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    58.0,
+    173.0,
+    280.0,
+    373.0,
+    468.0,
+    548.0
+   ]
+  },
+  {
+   "key_lowest_note": "C",
+   "L_mm": 560.0,
+   "T_inner_diam_top_mm": 19.0,
+   "B_inner_diam_bottom_mm": 14.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 300.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 347.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 373.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 395.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 437.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 478.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    61.0,
+    172.0,
+    270.0,
+    363.0,
+    453.0,
+    542.0
+   ]
+  },
+  {
+   "key_lowest_note": "C>",
+   "L_mm": 524.0,
+   "T_inner_diam_top_mm": 21.0,
+   "B_inner_diam_bottom_mm": 14.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 279.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 320.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 346.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 368.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 407.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 448.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    63.0,
+    157.0,
+    245.0,
+    335.0,
+    422.0,
+    500.0
+   ]
+  },
+  {
+   "key_lowest_note": "C#",
+   "L_mm": 516.0,
+   "T_inner_diam_top_mm": 19.0,
+   "B_inner_diam_bottom_mm": 12.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 273.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 320.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 344.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 363.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 400.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 443.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    41.0,
+    150.0,
+    245.0,
+    330.0,
+    412.0,
+    486.0
+   ]
+  },
+  {
+   "key_lowest_note": "D",
+   "L_mm": 490.0,
+   "T_inner_diam_top_mm": 20.0,
+   "B_inner_diam_bottom_mm": 12.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 260.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 299.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 322.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 342.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 377.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 414.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    57.0,
+    153.0,
+    238.0,
+    317.0,
+    389.0,
+    455.0
+   ]
+  },
+  {
+   "key_lowest_note": "Eb",
+   "L_mm": 460.0,
+   "T_inner_diam_top_mm": 19.0,
+   "B_inner_diam_bottom_mm": 11.0,
+   "H_hole_diam_mm": 8.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 236.0,
+     "diameter_mm": 8.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 280.0,
+     "diameter_mm": 8.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 303.0,
+     "diameter_mm": 8.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 322.0,
+     "diameter_mm": 8.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 355.0,
+     "diameter_mm": 8.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 393.0,
+     "diameter_mm": 8.0
+    }
+   ],
+   "nodes_centre_mm": [
+    47.0,
+    132.0,
+    215.0,
+    293.0,
+    370.0,
+    448.0
+   ]
+  },
+  {
+   "key_lowest_note": "Ep",
+   "L_mm": 428.0,
+   "T_inner_diam_top_mm": 19.0,
+   "B_inner_diam_bottom_mm": 14.0,
+   "H_hole_diam_mm": 8.5,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 230.0,
+     "diameter_mm": 8.5
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 265.0,
+     "diameter_mm": 8.5
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 288.0,
+     "diameter_mm": 8.5
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 307.0,
+     "diameter_mm": 8.5
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 334.0,
+     "diameter_mm": 8.5
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 369.0,
+     "diameter_mm": 8.5
+    }
+   ],
+   "nodes_centre_mm": [
+    50.0,
+    133.0,
+    210.0,
+    280.0,
+    345.0,
+    408.0
+   ]
+  },
+  {
+   "key_lowest_note": "E",
+   "L_mm": 424.0,
+   "T_inner_diam_top_mm": 19.0,
+   "B_inner_diam_bottom_mm": 12.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 221.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 252.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 275.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 293.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 323.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 357.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    50.0,
+    123.0,
+    195.0,
+    265.0,
+    334.0,
+    400.0
+   ]
+  },
+  {
+   "key_lowest_note": "F",
+   "L_mm": 391.0,
+   "T_inner_diam_top_mm": 18.0,
+   "B_inner_diam_bottom_mm": 15.0,
+   "H_hole_diam_mm": 9.0,
+   "holes": [
+    {
+     "no": 1,
+     "side": "back (thumb)",
+     "position_mm": 210.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 2,
+     "side": "front",
+     "position_mm": 243.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 3,
+     "side": "front",
+     "position_mm": 264.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 4,
+     "side": "front",
+     "position_mm": 278.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 5,
+     "side": "front",
+     "position_mm": 303.0,
+     "diameter_mm": 9.0
+    },
+    {
+     "no": 6,
+     "side": "front",
+     "position_mm": 33.0,
+     "diameter_mm": 9.0
+    }
+   ],
+   "nodes_centre_mm": [
+    47.0,
+    123.0,
+    190.0,
+    254.0,
+    315.0,
+    376.0
+   ],
+   "flag": "h6 printed \"33\" - truncated (probably 33x); do not use"
+  }
+ ],
+ "node_constriction": {
+  "diameters_measured": null,
+  "recipe_printed": "On the plastic model each node is imitated by a notch \"with inside diameter slightly larger than the finger-holes\" (finger holes are 9 mm), at 48, 172, 289, 396, 504, 595 mm from the top on a 610 mm Bb ney."
+ },
+ "pvc_recipe_bb_ney": {
+  "tube": "PVC conduit OD 19 mm, ID 16 mm (wall 1.5 mm) or acrylic 15.87 mm ID, 1.58 mm wall, 19.05 mm OD",
+  "length_mm": 610,
+  "holes_from_top_mm": {
+   "back": 324,
+   "front": [
+    385,
+    407,
+    431,
+    484,
+    527
+   ]
+  },
+  "hole_diameter_mm": 9,
+  "nodes_from_top_mm": [
+   48,
+   172,
+   289,
+   396,
+   504,
+   595
+  ],
+  "top": "filed from the inside to a sharp edge over about 1 cm; then the top is widened by pushing a cone in about 2-3 cm until \"you can insert the bottom of an unstretched pipe into the top, very tightly. This last step improves the sound a lot.\"",
+  "plays_in": "Bb"
+ },
+ "wall_thickness": "Not given for cane neys (only for the plastic tube).",
+ "my_consistency_check_not_from_source": "Assuming the octave inference above and c = 343.4 m/s: half wavelength of the key note minus L is 106 mm (F 877), 104 mm (Bb 633), 96 mm (C 560), 97 mm (E 424), 100 mm (F 391). So the total length correction (interdental mouth end + open end + node constrictions) is about 100 mm for every size. Estimate only."
+}

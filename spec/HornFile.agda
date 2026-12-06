@@ -56,6 +56,9 @@
 --  * A flute (WxControl.Kind) has exactly the 13 tone holes of its first register (WxControl: 60 to 73) and no register
 --    vent. It has an embouchure hole instead of a reed: it must lie inside the bore, and is judged here as a vent is
 --    (the implementation hands its place to `valid` with the vents). Its pitch is counted against the flute in C.
+--  * A kaval has exactly 11 tone holes (WxControl: the bottom holes as 3, then 8 finger holes), a ney exactly 6. Both
+--    are blown across the rim; the opening left by the lips is in the file as an embouchure hole and judged as the
+--    flute's is. Pitch is counted against the kaval in D and the ney in C.
 -- Not decided here: limits on radii, hole sizes, the mouthpiece; the engine takes what the file says.
 -- Physics, not a rule (rt/src/engine.rs, synth/cone/alto.py): c = 343 m/s * sqrt((273.15 + T) / 293.15),
 -- density = 1.2 kg/m^3 * 293.15 / (273.15 + T); the length of a cell does not change with temperature.
@@ -65,14 +68,21 @@ open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _<ᵇ_; _≡ᵇ_)
-open import WxControl using (Kind; saxophone; clarinet; duduk; flute; lowNote; firstTop)
+open import WxControl using (Kind; saxophone; clarinet; duduk; flute; kaval; ney; lowNote; firstTop)
 
 toneHoles palmHoles : Kind → ℕ
-toneHoles k = firstTop k ∸ lowNote k     -- the first register's
+toneHoles saxophone = firstTop saxophone ∸ lowNote saxophone     -- one for each step of the first register
+toneHoles clarinet  = firstTop clarinet ∸ lowNote clarinet
+toneHoles duduk     = firstTop duduk ∸ lowNote duduk
+toneHoles flute     = firstTop flute ∸ lowNote flute
+toneHoles kaval     = 11                                         -- fewer holes than semitones (WxControl)
+toneHoles ney       = 6
 palmHoles saxophone = 5                  -- at most this many more above them (WxControl: palm keys)
 palmHoles clarinet  = 0
 palmHoles duduk     = 0
 palmHoles flute     = 0
+palmHoles kaval     = 0
+palmHoles ney       = 0
 
 inBore : (cells position : ℕ) → Bool
 inBore cells p = (0 <ᵇ p) ∧ (p <ᵇ cells)
@@ -163,6 +173,11 @@ flute-valid = refl
 
 flute-at-cork-rejected : valid flute 40 0 0 (38 ∷ 36 ∷ 33 ∷ 30 ∷ 27 ∷ 24 ∷ 21 ∷ 18 ∷ 15 ∷ 12 ∷ 9 ∷ 6 ∷ 4 ∷ []) (0 ∷ []) ≡ false
 flute-at-cork-rejected = refl
+
+-- A ney with its 6 holes is accepted, with 7 it is not; a kaval needs its 11.
+ney-valid : valid ney 40 0 0 (30 ∷ 27 ∷ 24 ∷ 22 ∷ 20 ∷ 17 ∷ []) (1 ∷ []) ∧ not (valid ney 40 0 0 (30 ∷ 27 ∷ 24 ∷ 22 ∷ 20 ∷ 17 ∷ 15 ∷ []) (1 ∷ []))
+          ∧ valid kaval 40 0 0 (38 ∷ 36 ∷ 34 ∷ 30 ∷ 28 ∷ 26 ∷ 24 ∷ 22 ∷ 20 ∷ 18 ∷ 16 ∷ []) (1 ∷ []) ∧ not (valid kaval 40 0 0 (30 ∷ 27 ∷ 24 ∷ 22 ∷ 20 ∷ 17 ∷ []) (1 ∷ [])) ≡ true
+ney-valid = refl
 
 -- The v14 horn (cone, 233 cells) is accepted.
 v14-valid : valid saxophone 233 0 0 (201 ∷ 186 ∷ 173 ∷ 160 ∷ 151 ∷ 142 ∷ 130 ∷ 121 ∷ 111 ∷ 102 ∷ 93 ∷ 85 ∷ 77 ∷ 69 ∷ 61 ∷ [])

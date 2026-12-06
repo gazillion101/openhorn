@@ -1,0 +1,83 @@
+{
+ "instrument": "Bulgarian kaval in D, plastic-tube build plan",
+ "citation": "Daniel W. Papuga, \"Make your own Bulgarian kaval\" (web page, updated 11.08.06; original site papuga.brinkster.net is gone)",
+ "url_original_dead": "http://www15.brinkster.com/papuga/daniel/kaval.html (404)",
+ "url_read": "https://pdfcoffee.com/make-your-own-bulgarian-kaval-4-pdf-free.html (third-party upload; text preview read, PDF not downloaded)",
+ "accessed": "2026-12-06",
+ "licence": "None stated; the copy read is a third-party upload. Use numbers only.",
+ "units": "mm",
+ "position_reference": "distance from the TOP (blown edge, \"the 0 mark\") to the MIDDLE of the hole",
+ "total_length_mm": 635,
+ "bore": {
+  "shape": "cylindrical",
+  "diameter_mm": 16
+ },
+ "wall_thickness_mm": null,
+ "holes": [
+  {
+   "no": "T",
+   "name": "thumb (on back)",
+   "position_mm": 278,
+   "diameter_mm": 8
+  },
+  {
+   "no": 1,
+   "position_mm": 296,
+   "diameter_mm": 8
+  },
+  {
+   "no": 2,
+   "position_mm": 322,
+   "diameter_mm": 8
+  },
+  {
+   "no": 3,
+   "position_mm": 348,
+   "diameter_mm": 8
+  },
+  {
+   "no": 4,
+   "position_mm": 374,
+   "diameter_mm": 8
+  },
+  {
+   "no": 5,
+   "position_mm": 402,
+   "diameter_mm": 8
+  },
+  {
+   "no": 6,
+   "position_mm": 426,
+   "diameter_mm": 8
+  },
+  {
+   "no": 7,
+   "position_mm": 452,
+   "diameter_mm": 8
+  },
+  {
+   "no": "D1",
+   "name": "tuning",
+   "position_mm": 523,
+   "diameter_mm": 8
+  },
+  {
+   "no": "D2",
+   "name": "tuning",
+   "position_mm": 553,
+   "diameter_mm": 8
+  },
+  {
+   "no": "D3+D4",
+   "name": "tuning (double)",
+   "position_mm": 582,
+   "diameter_mm": 8
+  }
+ ],
+ "blown_end_printed": "\"The outer edge at the top of the flute (at the 0 mark) is sanded down to about a 45% angle all the way around. This makes a sharp edge\" (the \"%\" is as printed; 45 degrees is meant)",
+ "registers_printed": "Lowest octave D to H(=B) is the \"kaba\" register, hard to play loudly; no C or C# in the lowest octave; Eb by half-holing the lowest hole. Second octave d to b-flat is easier and more powerful, reached by blowing slightly harder with a narrower air stream; third and fourth \"octaves\" by blowing stronger again.",
+ "caveats": [
+  "The column alignment of the table was reconstructed from a flattened text preview: 278 is labelled \"(on back)\" = thumb; 296..452 = holes 1-7; 523, 553, 582 = tuning holes; 635 = bottom. The assignment agrees hole-for-hole (within 3 mm) with Slama's independent table.",
+  "Which side each tuning hole is on is not stated here (see Slama)."
+ ]
+}
