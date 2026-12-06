@@ -1,0 +1,171 @@
+{
+ "instrument": "B-flat clarinet, Buffet Crampon (model not stated in the paper)",
+ "citation": {
+  "authors": "V. Debut, J. Kergomard, F. Laloë",
+  "title": "Analysis and optimisation of the tuning of the twelfths for a clarinet resonator",
+  "journal": "Applied Acoustics 66 (2005) 365-409 (journal reference as given by a secondary listing; the numbers were read from arXiv:physics/0309051v2)",
+  "table": "Table 3",
+  "url": "https://arxiv.org/abs/physics/0309051",
+  "urls_read": [
+   "https://arxiv.org/pdf/physics/0309051v2",
+   "https://ar5iv.labs.arxiv.org/html/physics/0309051"
+  ],
+  "arxiv_licence": "arXiv 'assumed 1991-2003' licence (http://arxiv.org/licenses/assumed-1991-2003/)"
+ },
+ "units": {
+  "position_l_mm": "mm (multiply by 1e-3 for m)",
+  "radius_r_mm": "mm",
+  "chimney_height_h_mm": "mm"
+ },
+ "position_reference": "Distance from the reed tip (caption: 'Distances are given from the reed tip').",
+ "caption_verbatim": "Numerical data concerning the Buffet Crampon clarinet investigated. Tones holes are numbered from 1 to 24 in order of decreasing distance from mouthpiece, the 24th being the register hole. Distances are given from the reed tip. For the input impedance measurements the mouthpiece is replaced by a cylindrical tube of length 77 mm. For the comparison with computations, a position correction of about -12 mm is introduced for the tone hole locations.",
+ "hole_labels": "Numbers only (1 = lowest hole, nearest the bell; 24 = register hole). The paper gives no key/hole names and no fingering chart.",
+ "bore_radius_at_hole": "not given per hole (see bore_debut2005.json)",
+ "transcription": "Read from the ar5iv HTML table and cross-checked digit by digit against pypdf text of the arXiv v2 PDF (page 22); both agree. HTML prints h with a leading zero (e.g. 07.1), PDF prints 7.1.",
+ "holes": [
+  {
+   "no": 24,
+   "position_l_mm": 152.7,
+   "radius_r_mm": 1.4,
+   "chimney_height_h_mm": 13.0
+  },
+  {
+   "no": 23,
+   "position_l_mm": 166.9,
+   "radius_r_mm": 2.35,
+   "chimney_height_h_mm": 7.1
+  },
+  {
+   "no": 22,
+   "position_l_mm": 193.4,
+   "radius_r_mm": 2.8,
+   "chimney_height_h_mm": 7.1
+  },
+  {
+   "no": 21,
+   "position_l_mm": 202.9,
+   "radius_r_mm": 2.7,
+   "chimney_height_h_mm": 7.1
+  },
+  {
+   "no": 20,
+   "position_l_mm": 213.2,
+   "radius_r_mm": 2.55,
+   "chimney_height_h_mm": 7.2
+  },
+  {
+   "no": 19,
+   "position_l_mm": 230.4,
+   "radius_r_mm": 2.4,
+   "chimney_height_h_mm": 6.4
+  },
+  {
+   "no": 18,
+   "position_l_mm": 238.9,
+   "radius_r_mm": 3.9,
+   "chimney_height_h_mm": 10.8
+  },
+  {
+   "no": 17,
+   "position_l_mm": 241.3,
+   "radius_r_mm": 2.35,
+   "chimney_height_h_mm": 6.8
+  },
+  {
+   "no": 16,
+   "position_l_mm": 252.2,
+   "radius_r_mm": 2.45,
+   "chimney_height_h_mm": 8.8
+  },
+  {
+   "no": 15,
+   "position_l_mm": 270.5,
+   "radius_r_mm": 2.3,
+   "chimney_height_h_mm": 6.9
+  },
+  {
+   "no": 14,
+   "position_l_mm": 284.3,
+   "radius_r_mm": 3.3,
+   "chimney_height_h_mm": 8.8
+  },
+  {
+   "no": 13,
+   "position_l_mm": 287.1,
+   "radius_r_mm": 2.7,
+   "chimney_height_h_mm": 6.8
+  },
+  {
+   "no": 12,
+   "position_l_mm": 289.3,
+   "radius_r_mm": 2.85,
+   "chimney_height_h_mm": 6.9
+  },
+  {
+   "no": 11,
+   "position_l_mm": 308.2,
+   "radius_r_mm": 3.95,
+   "chimney_height_h_mm": 7.4
+  },
+  {
+   "no": 10,
+   "position_l_mm": 318.8,
+   "radius_r_mm": 2.4,
+   "chimney_height_h_mm": 7.2
+  },
+  {
+   "no": 9,
+   "position_l_mm": 348.9,
+   "radius_r_mm": 3.55,
+   "chimney_height_h_mm": 6.5
+  },
+  {
+   "no": 8,
+   "position_l_mm": 364.8,
+   "radius_r_mm": 4.05,
+   "chimney_height_h_mm": 8.9
+  },
+  {
+   "no": 7,
+   "position_l_mm": 369.5,
+   "radius_r_mm": 3.95,
+   "chimney_height_h_mm": 6.1
+  },
+  {
+   "no": 6,
+   "position_l_mm": 391.0,
+   "radius_r_mm": 3.85,
+   "chimney_height_h_mm": 8.9
+  },
+  {
+   "no": 5,
+   "position_l_mm": 413.1,
+   "radius_r_mm": 4.85,
+   "chimney_height_h_mm": 8.9
+  },
+  {
+   "no": 4,
+   "position_l_mm": 445.6,
+   "radius_r_mm": 5.4,
+   "chimney_height_h_mm": 6.0
+  },
+  {
+   "no": 3,
+   "position_l_mm": 472.9,
+   "radius_r_mm": 6.1,
+   "chimney_height_h_mm": 5.0
+  },
+  {
+   "no": 2,
+   "position_l_mm": 504.9,
+   "radius_r_mm": 5.6,
+   "chimney_height_h_mm": 5.2
+  },
+  {
+   "no": 1,
+   "position_l_mm": 543.7,
+   "radius_r_mm": 5.8,
+   "chimney_height_h_mm": 4.4
+  }
+ ]
+}

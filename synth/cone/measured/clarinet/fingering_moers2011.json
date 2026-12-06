@@ -1,0 +1,213 @@
+{
+ "citation": {
+  "authors": "E. Moers, J. Kergomard",
+  "title": "On the cutoff frequency of clarinet-like instruments. Geometrical versus acoustical regularity",
+  "journal": "arXiv:1101.4742v2 (18 Aug 2011); published in Acta Acustica united with Acustica (2011) - volume/pages NOT verified by me",
+  "table": "Appendix A, Table 1 (holes) and Table 2 (first open hole per note)",
+  "url": "https://arxiv.org/abs/1101.4742",
+  "arxiv_licence": "arXiv non-exclusive distribution licence 1.0"
+ },
+ "what": "NOT a full fingering chart. Table 2 gives, per written note, only the number of the FIRST open hole(s) of the lattice (hole numbers of holes_moers2011.json); '-' means the note was not considered (its fingering opens a hole that stays closed for the other fingerings). The paper does not say whether every hole below the first open one is open, nor that the register hole (24) is open in the clarinet register (implied).",
+ "caption_verbatim": "Most common notes of a B♭ clarinet (written pitches). The third column gives the target frequency of a well tuned note when it is normally tempered. The fourth column gives the hole number of the first open hole(s) in the lattice. When no number is listed, this note is not considered in this study and does not belong to the \"normal\" set of fingerings. Excluding a note from this set means that for its corresponding fingering, it is necessary to open a tone hole that keeps closed for the other fingerings.",
+ "doubt": "Notes are written pitches; fp is the sounding frequency (E3 written -> 147 Hz = D3 sounding).",
+ "notes": [
+  {
+   "register": "Chalumeau",
+   "written_note": "E3",
+   "fp_Hz": 147,
+   "first_open_holes": "all closed"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "F3",
+   "fp_Hz": 156,
+   "first_open_holes": "1"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "F#3",
+   "fp_Hz": 165,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "G3",
+   "fp_Hz": 175,
+   "first_open_holes": "3"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "G#3",
+   "fp_Hz": 185,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "A3",
+   "fp_Hz": 196,
+   "first_open_holes": "5"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "A#3",
+   "fp_Hz": 208,
+   "first_open_holes": "6"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "B3",
+   "fp_Hz": 220,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "C4",
+   "fp_Hz": 233,
+   "first_open_holes": "8+9"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "C#4",
+   "fp_Hz": 247,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "D4",
+   "fp_Hz": 262,
+   "first_open_holes": "11"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "D#4",
+   "fp_Hz": 277,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "E4",
+   "fp_Hz": 294,
+   "first_open_holes": "14+15"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "F4",
+   "fp_Hz": 311,
+   "first_open_holes": "16"
+  },
+  {
+   "register": "Chalumeau",
+   "written_note": "F#4",
+   "fp_Hz": 330,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Throat",
+   "written_note": "G4",
+   "fp_Hz": 349,
+   "first_open_holes": "18+19"
+  },
+  {
+   "register": "Throat",
+   "written_note": "G#4",
+   "fp_Hz": 370,
+   "first_open_holes": "20"
+  },
+  {
+   "register": "Throat",
+   "written_note": "A4",
+   "fp_Hz": 392,
+   "first_open_holes": "21"
+  },
+  {
+   "register": "Throat",
+   "written_note": "A#4",
+   "fp_Hz": 415,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "B4",
+   "fp_Hz": 440,
+   "first_open_holes": "all closed"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "C5",
+   "fp_Hz": 466,
+   "first_open_holes": "1"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "C#5",
+   "fp_Hz": 494,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "D5",
+   "fp_Hz": 523,
+   "first_open_holes": "3"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "D#5",
+   "fp_Hz": 554,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "E5",
+   "fp_Hz": 587,
+   "first_open_holes": "5"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "F5",
+   "fp_Hz": 622,
+   "first_open_holes": "6"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "F#5",
+   "fp_Hz": 659,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "G5",
+   "fp_Hz": 698,
+   "first_open_holes": "8+9"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "G#5",
+   "fp_Hz": 740,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "A5",
+   "fp_Hz": 784,
+   "first_open_holes": "11"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "A#5",
+   "fp_Hz": 831,
+   "first_open_holes": "-"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "B5",
+   "fp_Hz": 880,
+   "first_open_holes": "14+15"
+  },
+  {
+   "register": "Clarinet",
+   "written_note": "C6",
+   "fp_Hz": 932,
+   "first_open_holes": "16"
+  }
+ ]
+}

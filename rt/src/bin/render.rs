@@ -21,7 +21,7 @@ fn main() {
         d => { eprintln!("unknown dynamic {d}"); std::process::exit(2) }
     };
     let mut e = Engine::new(&m, 0.0);
-    e.set_fingering(holes(note), if vent(note) { Some(note) } else { None }, true);
+    e.set_fingering(holes(m.kind, note), if vent(m.kind, note) { Some(note) } else { None }, true);
     let n = (secs * FS) as usize;
     let mut out = Vec::with_capacity(n * 8);
     let t0 = std::time::Instant::now();

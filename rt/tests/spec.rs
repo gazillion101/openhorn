@@ -61,6 +61,19 @@ fn vocabulary_handshake() {
     }
 }
 
+/// The kinds by name, in the oracle's order; each kind's number is its place in that list.
+#[test]
+fn kinds_match() {
+    if let Some(v) = ask("wx.kinds") {
+        let spec: Vec<String> = v["kinds"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+        assert_eq!(spec, KINDS.iter().map(|k| k.1.to_string()).collect::<Vec<_>>());
+    }
+    for (i, (k, name)) in KINDS.iter().enumerate() {
+        assert_eq!(k.code(), i);
+        assert_eq!(serde_json::to_value(k).unwrap(), serde_json::json!(name), "a horn file names the kind as the spec does");
+    }
+}
+
 #[test]
 fn default_air_matches() {
     if let Some(v) = ask("wx.air") { assert_eq!(v["v"].as_i64().unwrap(), DEFAULT_AIR); }
@@ -94,22 +107,23 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(400))]
 
     #[test]
-    fn place_matches(n in 0u8..128, h in 15usize..=20) {
-        if let Some(v) = ask(&format!("wx.place {n} {h}")) {
-            let p = place(n, top_note(h));
+    fn place_matches(k in 0usize..KINDS.len(), n in 0u8..128, h in 15usize..=20) {
+        let kind = KINDS[k].0;
+        if let Some(v) = ask(&format!("wx.place {k} {n} {h}")) {
+            let p = place(kind, n, top_note(kind, h));
             prop_assert_eq!(v["note"].as_u64().unwrap(), p.on_horn as u64);
             prop_assert_eq!(v["oct"].as_i64().unwrap(), p.oct as i64);
         }
     }
 
     #[test]
-    fn holes_matches(n in 49u8..=73) {
-        if let Some(v) = ask(&format!("wx.holes {n}")) { prop_assert_eq!(v["v"].as_u64().unwrap(), holes(n) as u64); }
+    fn holes_matches(k in 0usize..KINDS.len(), n in 0u8..128) {
+        if let Some(v) = ask(&format!("wx.holes {k} {n}")) { prop_assert_eq!(v["v"].as_u64().unwrap(), holes(KINDS[k].0, n) as u64); }
     }
 
     #[test]
-    fn vent_matches(n in 0u8..128) {
-        if let Some(v) = ask(&format!("wx.vent {n}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), vent(n)); }
+    fn vent_matches(k in 0usize..KINDS.len(), n in 0u8..128) {
+        if let Some(v) = ask(&format!("wx.vent {k} {n}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), vent(KINDS[k].0, n)); }
     }
 
     #[test]
@@ -118,13 +132,13 @@ proptest! {
     }
 
     #[test]
-    fn horn_matches(cells in 0usize..40, table in 0usize..3, off in 0usize..3, nh in 13usize..23, start in 0usize..60, gaps in proptest::collection::vec(0usize..4, 23), vents in proptest::collection::vec(0usize..45, 0..5)) {
+    fn horn_matches(k in 0usize..KINDS.len(), cells in 0usize..40, table in 0usize..3, off in 0usize..3, nh in 13usize..23, start in 0usize..60, gaps in proptest::collection::vec(0usize..4, 23), vents in proptest::collection::vec(0usize..45, 0..5)) {
         // holes mostly descending from `start` (a gap of 0 repeats a place); tables: none, right, or off by `off`
         let mut holes = Vec::new(); let mut p = start as i64;
         for g in gaps.iter().take(nh) { holes.push(p.max(0) as usize); p -= *g as i64; }
         let (rp, rh) = match table { 0 => (0, 0), 1 => (cells + 1, cells), _ => (cells + off, cells) };
-        let line = format!("wx.horn {cells} {rp} {rh} {} {} {}", holes.len(), holes.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "), vents.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "));
-        if let Some(v) = ask(line.trim_end()) { prop_assert_eq!(v["v"].as_bool().unwrap(), horn_valid(cells, rp, rh, &holes, &vents), "{}", line); }
+        let line = format!("wx.horn {k} {cells} {rp} {rh} {} {} {}", holes.len(), holes.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "), vents.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "));
+        if let Some(v) = ask(line.trim_end()) { prop_assert_eq!(v["v"].as_bool().unwrap(), horn_valid(KINDS[k].0, cells, rp, rh, &holes, &vents), "{}", line); }
     }
 
     #[test]
@@ -138,9 +152,9 @@ proptest! {
     }
 
     #[test]
-    fn vent_of_matches(n in 40u8..100, vs in proptest::collection::vec(60u8..90, 0..10)) {
-        let line = format!("wx.ventof {n} {}", vs.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(" "));
-        if let Some(v) = ask(line.trim_end()) { prop_assert_eq!(v["v"].as_u64().map(|i| i as usize), vent_of(&vs, n)); }
+    fn vent_of_matches(k in 0usize..KINDS.len(), n in 40u8..100, vs in proptest::collection::vec(60u8..90, 0..10)) {
+        let line = format!("wx.ventof {k} {n} {}", vs.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(" "));
+        if let Some(v) = ask(line.trim_end()) { prop_assert_eq!(v["v"].as_u64().map(|i| i as usize), vent_of(KINDS[k].0, &vs, n)); }
     }
 
     #[test]

@@ -46,6 +46,10 @@
 --    engine uses it only when the player switches fine tuning on; it is off unless asked for, and the horn's bore,
 --    holes and reed are never changed by it. A table whose rows do not match its list of breaths is ignored.
 --    Nothing here judges the table's numbers.
+-- Confirmed by the owner (2026-12-06: "rules are fine"):
+--  * Kind of instrument. A horn file may say it is a clarinet (WxControl.Kind); one that says nothing is a saxophone.
+--    A clarinet has exactly the 18 tone holes of its first register (WxControl: 50 to 68) and no palm keys; the other
+--    rules here are the same for both kinds. Its pitch (below) is counted against the clarinet in B flat, not the alto.
 -- Not decided here: limits on radii, hole sizes, the mouthpiece; the engine takes what the file says.
 -- Physics, not a rule (rt/src/engine.rs, synth/cone/alto.py): c = 343 m/s * sqrt((273.15 + T) / 293.15),
 -- density = 1.2 kg/m^3 * 293.15 / (273.15 + T); the length of a cell does not change with temperature.
@@ -55,11 +59,12 @@ open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _<ᵇ_; _≡ᵇ_)
-open import WxControl using (lowNote; firstTop)
+open import WxControl using (Kind; saxophone; clarinet; lowNote; firstTop)
 
-toneHoles palmHoles : ℕ
-toneHoles = firstTop ∸ lowNote     -- the first register's
-palmHoles = 5                      -- at most this many more above them (WxControl: palm keys)
+toneHoles palmHoles : Kind → ℕ
+toneHoles k = firstTop k ∸ lowNote k     -- the first register's
+palmHoles saxophone = 5                  -- at most this many more above them (WxControl: palm keys)
+palmHoles clarinet  = 0
 
 inBore : (cells position : ℕ) → Bool
 inBore cells p = (0 <ᵇ p) ∧ (p <ᵇ cells)
@@ -73,9 +78,9 @@ descending (x ∷ y ∷ r) = (y <ᵇ x) ∧ descending (y ∷ r)
 profileOk : (cells nodeRadii cellRadii : ℕ) → Bool
 profileOk cells rp rh = ((rp ≡ᵇ 0) ∧ (rh ≡ᵇ 0)) ∨ ((rp ≡ᵇ suc cells) ∧ (rh ≡ᵇ cells))
 
-valid : (cells nodeRadii cellRadii : ℕ) (holes vents : List ℕ) → Bool
-valid cells rp rh hs vs =
-  (1 <ᵇ cells) ∧ profileOk cells rp rh ∧ not (length hs <ᵇ toneHoles) ∧ not (toneHoles + palmHoles <ᵇ length hs)
+valid : Kind → (cells nodeRadii cellRadii : ℕ) (holes vents : List ℕ) → Bool
+valid k cells rp rh hs vs =
+  (1 <ᵇ cells) ∧ profileOk cells rp rh ∧ not (length hs <ᵇ toneHoles k) ∧ not (toneHoles k + palmHoles k <ᵇ length hs)
   ∧ all (inBore cells) hs ∧ descending hs ∧ all (inBore cells) vs
 
 -- Air temperature in tenths of a degree Celsius.
@@ -121,22 +126,35 @@ pitchOk p = not (maxPitch <ᵇ p)
 -- Proved by computation.
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
-toneHoles-15 : toneHoles ≡ 15
+toneHoles-15 : toneHoles saxophone ≡ 15
 toneHoles-15 = refl
 
+toneHoles-clarinet : toneHoles clarinet ≡ 18
+toneHoles-clarinet = refl
+
+-- A clarinet with 18 holes is accepted; one with 19 or with 15 is not.
+clarinet-valid : valid clarinet 40 0 0 (38 ∷ 36 ∷ 34 ∷ 32 ∷ 30 ∷ 28 ∷ 26 ∷ 24 ∷ 22 ∷ 20 ∷ 18 ∷ 16 ∷ 14 ∷ 12 ∷ 10 ∷ 8 ∷ 6 ∷ 4 ∷ []) (3 ∷ []) ≡ true
+clarinet-valid = refl
+
+clarinet-19-rejected : valid clarinet 40 0 0 (38 ∷ 36 ∷ 34 ∷ 32 ∷ 30 ∷ 28 ∷ 26 ∷ 24 ∷ 22 ∷ 20 ∷ 18 ∷ 16 ∷ 14 ∷ 12 ∷ 10 ∷ 8 ∷ 6 ∷ 4 ∷ 2 ∷ []) [] ≡ false
+clarinet-19-rejected = refl
+
+clarinet-15-rejected : valid clarinet 20 0 0 (15 ∷ 14 ∷ 13 ∷ 12 ∷ 11 ∷ 10 ∷ 9 ∷ 8 ∷ 7 ∷ 6 ∷ 5 ∷ 4 ∷ 3 ∷ 2 ∷ 1 ∷ []) [] ≡ false
+clarinet-15-rejected = refl
+
 -- The v14 horn (cone, 233 cells) is accepted.
-v14-valid : valid 233 0 0 (201 ∷ 186 ∷ 173 ∷ 160 ∷ 151 ∷ 142 ∷ 130 ∷ 121 ∷ 111 ∷ 102 ∷ 93 ∷ 85 ∷ 77 ∷ 69 ∷ 61 ∷ [])
+v14-valid : valid saxophone 233 0 0 (201 ∷ 186 ∷ 173 ∷ 160 ∷ 151 ∷ 142 ∷ 130 ∷ 121 ∷ 111 ∷ 102 ∷ 93 ∷ 85 ∷ 77 ∷ 69 ∷ 61 ∷ [])
                   (51 ∷ 46 ∷ 58 ∷ 42 ∷ 46 ∷ 32 ∷ 22 ∷ 21 ∷ 15 ∷ []) ≡ true
 v14-valid = refl
 
 -- Two holes at one place, a hole at the bell end, a radius table of the wrong length: rejected.
-same-place-rejected : valid 20 0 0 (15 ∷ 14 ∷ 13 ∷ 12 ∷ 11 ∷ 10 ∷ 9 ∷ 8 ∷ 7 ∷ 6 ∷ 5 ∷ 4 ∷ 3 ∷ 2 ∷ 2 ∷ []) [] ≡ false
+same-place-rejected : valid saxophone 20 0 0 (15 ∷ 14 ∷ 13 ∷ 12 ∷ 11 ∷ 10 ∷ 9 ∷ 8 ∷ 7 ∷ 6 ∷ 5 ∷ 4 ∷ 3 ∷ 2 ∷ 2 ∷ []) [] ≡ false
 same-place-rejected = refl
 
-at-bell-rejected : valid 20 0 0 (20 ∷ 14 ∷ 13 ∷ 12 ∷ 11 ∷ 10 ∷ 9 ∷ 8 ∷ 7 ∷ 6 ∷ 5 ∷ 4 ∷ 3 ∷ 2 ∷ 1 ∷ []) [] ≡ false
+at-bell-rejected : valid saxophone 20 0 0 (20 ∷ 14 ∷ 13 ∷ 12 ∷ 11 ∷ 10 ∷ 9 ∷ 8 ∷ 7 ∷ 6 ∷ 5 ∷ 4 ∷ 3 ∷ 2 ∷ 1 ∷ []) [] ≡ false
 at-bell-rejected = refl
 
-short-table-rejected : valid 20 20 20 (15 ∷ 14 ∷ 13 ∷ 12 ∷ 11 ∷ 10 ∷ 9 ∷ 8 ∷ 7 ∷ 6 ∷ 5 ∷ 4 ∷ 3 ∷ 2 ∷ 1 ∷ []) [] ≡ false
+short-table-rejected : valid saxophone 20 20 20 (15 ∷ 14 ∷ 13 ∷ 12 ∷ 11 ∷ 10 ∷ 9 ∷ 8 ∷ 7 ∷ 6 ∷ 5 ∷ 4 ∷ 3 ∷ 2 ∷ 1 ∷ []) [] ≡ false
 short-table-rejected = refl
 
 -- The default is itself accepted; a played horn (27 degrees) is; 45.1 degrees is not.

@@ -1,5 +1,6 @@
 //! Unit tests of the engine, the player and the model files (no oracle needed).
-use openhorn_rt::control::{holes, horn_valid, place, top_note, vent, vent_of, Place};
+use openhorn_rt::control::{holes, horn_valid, place, top_note, vent, vent_of, Kind, Place};
+const SAX: Kind = Kind::Saxophone;
 use openhorn_rt::engine::*;
 
 fn model(name: &str) -> Model {
@@ -9,8 +10,8 @@ fn model(name: &str) -> Model {
 /// Blow one note at a constant breath for `secs`; returns the engine's output.
 fn blow(m: &Model, note: u8, breath: f64, secs: f64) -> Vec<f64> {
     let mut e = Engine::new(m, 0.0);
-    e.set_fingering(holes(note) as usize, if vent(note) { Some(note) } else { None }, true);
-    let d = Player::drive_for(&m.params, breath, 0.0, vent(note));
+    e.set_fingering(holes(m.kind, note) as usize, if vent(m.kind, note) { Some(note) } else { None }, true);
+    let d = Player::drive_for(&m.params, breath, 0.0, vent(m.kind, note));
     (0..(secs / DT) as usize).map(|_| e.step(d)).collect()
 }
 
@@ -49,15 +50,15 @@ fn every_shipped_model_loads_and_is_valid() {
 #[test]
 fn horn_rule_examples() {
     let h: Vec<usize> = (1..=15).rev().collect();
-    assert!(horn_valid(20, 0, 0, &h, &[]));
-    assert!(horn_valid(20, 21, 20, &h, &[7, 7]));
-    assert!(!horn_valid(20, 20, 20, &h, &[]), "radius table one short");
-    assert!(!horn_valid(15, 0, 0, &h, &[]), "a hole at the bell end");
-    assert!(!horn_valid(20, 0, 0, &h[1..], &[]), "14 holes");
-    assert!(!horn_valid(20, 0, 0, &h, &[0]), "a vent at the mouthpiece end");
+    assert!(horn_valid(SAX, 20, 0, 0, &h, &[]));
+    assert!(horn_valid(SAX, 20, 21, 20, &h, &[7, 7]));
+    assert!(!horn_valid(SAX, 20, 20, 20, &h, &[]), "radius table one short");
+    assert!(!horn_valid(SAX, 15, 0, 0, &h, &[]), "a hole at the bell end");
+    assert!(!horn_valid(SAX, 20, 0, 0, &h[1..], &[]), "14 holes");
+    assert!(!horn_valid(SAX, 20, 0, 0, &h, &[0]), "a vent at the mouthpiece end");
     let mut up = h.clone();
     up.reverse();
-    assert!(!horn_valid(20, 0, 0, &up, &[]), "holes listed from the mouthpiece");
+    assert!(!horn_valid(SAX, 20, 0, 0, &up, &[]), "holes listed from the mouthpiece");
 }
 
 #[test]
@@ -155,15 +156,15 @@ fn notes_outside_the_horn_are_placed_on_it() {
         // without palm keys the horn tops at 76 (the second register as far as the first one's fingerings go);
         // with five palm-key holes at 81
         for (n_holes, top) in [(15usize, 76u8), (20, 81)] {
-            let p = place(n, top_note(n_holes));
+            let p = place(SAX, n, top_note(SAX, n_holes));
             assert!((49..=top).contains(&p.on_horn), "note {n}");
-            assert!((holes(p.on_horn) as usize) <= n_holes);
+            assert!((holes(SAX, p.on_horn) as usize) <= n_holes);
         }
-        assert_eq!(place(76, 76), Place { on_horn: 76, oct: 0 });
-        assert_eq!(place(77, 76), Place { on_horn: 65, oct: 1 });
-        assert_eq!(vent_of(&[65, 71], 70), Some(0));
-        assert_eq!(vent_of(&[65, 71], 76), Some(1));
-        assert_eq!(vent_of(&[65, 71], 64), None);
+        assert_eq!(place(SAX, 76, 76), Place { on_horn: 76, oct: 0 });
+        assert_eq!(place(SAX, 77, 76), Place { on_horn: 65, oct: 1 });
+        assert_eq!(vent_of(SAX, &[65, 71], 70), Some(0));
+        assert_eq!(vent_of(SAX, &[65, 71], 76), Some(1));
+        assert_eq!(vent_of(SAX, &[65, 71], 64), None);
     }
 }
 
@@ -236,14 +237,14 @@ fn turning_the_listener_while_running_gives_the_horn_built_for_that_direction() 
     front.listen_deg = 20.0;
     let mut e = Engine::new(&sq, 0.0);
     e.set_listen(20.0);
-    e.set_fingering(holes(59) as usize, None, true);
+    e.set_fingering(holes(SAX, 59) as usize, None, true);
     let d = Player::drive_for(&sq.params, 0.6, 0.0, false);
     let a: Vec<f64> = (0..9600).map(|_| e.step(d)).collect();
     assert_eq!(a, blow(&front, 59, 0.6, 0.1));
     // and back to square-on
     let mut e = Engine::new(&front, 0.0);
     e.set_listen(90.0);
-    e.set_fingering(holes(59) as usize, None, true);
+    e.set_fingering(holes(SAX, 59) as usize, None, true);
     let b: Vec<f64> = (0..9600).map(|_| e.step(d)).collect();
     assert_eq!(b, blow(&sq, 59, 0.6, 0.1));
 }
@@ -328,4 +329,16 @@ fn where_the_lip_presses_changes_the_reed_and_leaves_the_fitted_place_untouched(
     // closer to the tip the reed is stiffer: the same breath (a fraction of the closing pressure) blows harder
     let (dn, df) = (Player::drive_for(&{ let mut p = m.params.clone(); p.lip_pos = 0.8; p }, 0.7, 0.0, false), Player::drive_for(&{ let mut p = m.params.clone(); p.lip_pos = 1.25; p }, 0.7, 0.0, false));
     assert!(dn.pm > df.pm);
+}
+
+/// The built-in clarinet is a valid horn of its kind: 18 tone holes, a top note of 82, and its registers a twelfth apart.
+#[test]
+fn clarinet_model_loads() {
+    let m = Model::parse(include_str!("../clarinet_v1.json"), "clarinet").unwrap();
+    assert_eq!(m.kind, Kind::Clarinet);
+    assert_eq!((m.holes.len(), m.top()), (18, 82));
+    assert_eq!(place(m.kind, 83, m.top()), Place { on_horn: 71, oct: 1 });
+    assert_eq!((holes(m.kind, 68), vent(m.kind, 68)), (18, false));
+    assert_eq!((holes(m.kind, 69), vent(m.kind, 69)), (0, true));
+    assert_eq!(vent_of(m.kind, &[69], 82), Some(0));
 }

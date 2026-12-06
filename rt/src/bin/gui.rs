@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-//! OpenHorn GUI: the live player (WX5 MIDI -> cone alto model -> post chain -> sound card) with meters, scope,
-//! spectrum and sliders for the chain, the player (pp/mf/ff anchors) and the reed.
+//! OpenHorn GUI: the live player (wind controller MIDI -> physical model -> post chain -> sound card) with meters,
+//! scope, spectrum and sliders for the chain, the player (pp/mf/ff anchors) and the reed. The instrument and its preset
+//! are chosen from one menu; each instrument brings its own panels (`Panel::of`), followed by the common ones.
 //! usage: gui [MODEL.json] [--chain chain.json] [--midi NAME] [--buffer FRAMES] [--presets DIR]
 //! --hold-key N holds MIDI key N with no breath (silent): for looking at the fingering picture.
 //! Started without files beside it (a downloaded copy), it plays the built-in horn and effects.
@@ -10,7 +11,7 @@ use egui_plot::{Line, Plot, PlotPoints};
 use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use openhorn_rt::chain::{self, ChainParams};
-use openhorn_rt::control::{decode, fingered, holes, place, vent, Event};
+use openhorn_rt::control::{decode, fingered, holes, place, vent, Event, Kind};
 use openhorn_rt::engine::{air, Bore, Model, Params, Player, DX};
 use openhorn_rt::voice::Voice;
 
@@ -40,14 +41,81 @@ fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1).cloned())
 }
 
+/// One instrument the app offers: its horn, and what is particular to it on screen. The instrument's own panels
+/// (`Panel::of`) are chosen by its kind; the panels after them (effects, EQ, room, audio, about) are the same for all.
+struct Instrument {
+    /// Name in the menu, and the word a preset file uses to say it belongs to this instrument ("instrument").
+    name: &'static str,
+    id: &'static str,
+    model: Model,
+    /// Semitones from the key a controller sends to the note that sounds, when no preset says otherwise.
+    transpose: i32,
+    /// Where the horn's file came from (shown on the About page).
+    path: String,
+}
+
+/// A starting position for the knobs: effects, EQ, room, transposition, and player settings that differ from the
+/// horn's own ("params"). `inst`: the instrument it was made for (none: it is offered with every instrument).
+#[derive(Clone)]
+struct Preset {
+    name: String,
+    chain: ChainParams,
+    transpose: Option<i32>,
+    params: serde_json::Value,
+    inst: Option<usize>,
+}
+
+/// A page of controls. The first group belongs to the instrument and is drawn for its kind; the rest are common.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Panel {
+    Player,
+    Horn,
+    Tuning,
+    Effects,
+    Eq,
+    Room,
+    Audio,
+    About,
+}
+
+impl Panel {
+    /// The panels an instrument of this kind brings, with the names it gives them.
+    fn of(kind: Kind) -> &'static [(Panel, &'static str)] {
+        match kind {
+            Kind::Saxophone => &[(Panel::Player, "Player"), (Panel::Horn, "Horn"), (Panel::Tuning, "Tuning")],
+            Kind::Clarinet => &[(Panel::Player, "Player"), (Panel::Horn, "Clarinet"), (Panel::Tuning, "Tuning")],
+        }
+    }
+    /// The panels every instrument is followed by.
+    const COMMON: [(Panel, &'static str); 5] = [(Panel::Effects, "Effects"), (Panel::Eq, "EQ"), (Panel::Room, "Room"), (Panel::Audio, "Audio"), (Panel::About, "About")];
+}
+
+/// The words an instrument kind uses for its parts.
+struct Words {
+    upper: &'static str,
+    vents: &'static str,
+    neck: &'static str,
+    straight: &'static str,
+    about: &'static str,
+}
+
+fn words(kind: Kind) -> Words {
+    match kind {
+        Kind::Saxophone => Words { upper: "Upper register (relative to the lower)", vents: "octave vents", neck: "neck", straight: "grey: a straight cone",
+            about: "A saxophone as physics: the air column with its tone holes, the mouthpiece and the reed, solved sample by sample. No samples, no oscillators." },
+        Kind::Clarinet => Words { upper: "Clarion register (relative to the chalumeau)", vents: "register vent", neck: "barrel", straight: "grey: a straight tube",
+            about: "A clarinet as physics: a cylinder with its tone holes and bell, the mouthpiece and the reed, solved sample by sample. It overblows a twelfth because the tube is closed at the reed. No samples, no oscillators." },
+    }
+}
+
 struct App {
     sh: Arc<Shared>,
     chain: ChainParams,
-    /// Presets: name, chain, transpose, horn size, player settings that differ from the loaded model's ("params"). The first is the chain the app was started with.
-    presets: Vec<(String, ChainParams, i32, i32, serde_json::Value)>,
-    /// The horns to choose from by size: the one the app started with, then the built-in soprano and tenor.
-    horns: Vec<Model>,
-    horn: usize,
+    /// Presets. The first is the chain the app was started with and belongs to every instrument.
+    presets: Vec<Preset>,
+    /// The instruments to choose from: the horn the app was started with, or the built-in ones.
+    instruments: Vec<Instrument>,
+    inst: usize,
     preset: usize,
     chain_path: String,
     params: Params,
@@ -55,13 +123,14 @@ struct App {
     volume: f64,
     bend_range: f64,
     transpose: i32,
-    size: i32,
+    /// Semitones the horn is scaled from its own size (0 = as built).
+    resize: i32,
     listen: i32,
     /// Fine tuning overlay on (off by default: the horn plays as it is).
     fine: bool,
     status: String,
-    /// Which page of controls is shown: 0 = the instrument (horn, reed, player), 1 = effects after it, 2 = EQ and level, 3 = the room, 4 = the horn drawn, 5 = audio and controller, 6 = about.
-    tab: usize,
+    /// Which page of controls is shown.
+    tab: Panel,
     model_path: String,
     midi_name: String,
     model: Model,
@@ -87,7 +156,7 @@ fn help(label: &str) -> &'static str {
         "volume" => "Loudness at the speakers. Does not change the sound.",
         "lip bend (semitones)" => "How far the lip sensor bends the pitch at full travel.",
         "transpose (key to sounding note)" => "Semitones from the MIDI note a key sends to the note that sounds. A wind controller sends each fingering an octave below where a saxophone writes it, so an alto is +3 (written to sounding would be -9).",
-        "horn size (semitones; 0 = alto)" => "Scales the whole horn. Negative makes a larger, lower instrument.",
+        "horn size (semitones from as built)" => "Scales the whole horn. Negative makes a larger, lower instrument; 0 is the instrument as it was measured.",
         "listening direction (0 = bell end)" => "Where the listener stands. The open holes and the bell are heard after their own travel times, so the tone changes with direction. 0 is from beyond the bell, 90 is square to the tube (dull), 180 is from behind the mouthpiece.",
         "lip position on the reed" => "Where the lip presses: the reed's free length, 1 = as fitted. Closer to the tip (smaller) makes the reed stiffer and quicker: firmer, the high notes hold. Further back (larger) frees more reed: looser and fuller, but the top notes fall.",
         "lip position on the palm keys x" => "How far the lip moves in for the palm-key notes, as a factor on the lip position. Players move in a little for the top.",
@@ -230,10 +299,11 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
         Bore::Profile { rp, vmp, t_hole, .. } => (rp.clone(), *vmp, *t_hole),
     };
     let len = n as f64 * DX;
-    let on = if note == 255 { None } else { Some(place(note as u8, m.top())) };
-    let (n_open, vented, on_horn) = match on { Some(p) => (holes(p.on_horn) as usize, vent(p.on_horn), Some(p.on_horn)), None => (0, false, None) };
+    let on = if note == 255 { None } else { Some(place(m.kind, note as u8, m.top())) };
+    let (n_open, vented, on_horn) = match on { Some(p) => (holes(m.kind, p.on_horn) as usize, vent(m.kind, p.on_horn), Some(p.on_horn)), None => (0, false, None) };
     let brass = ACCENT;
     let dim = egui::Color32::from_gray(110);
+    let wd = words(m.kind);
     ui.label("The air column the model solves. Its width is drawn three times too large to make the shape visible. Tone holes open as you finger.");
     let wide = 3.0;
     // ---- the tube, true proportions
@@ -275,7 +345,7 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     places.sort();
     places.dedup();
     let names: Vec<u8> = m.vents.iter().map(|v| v.note).collect();
-    let open_at = on_horn.and_then(|k| openhorn_rt::control::vent_of(&names, k)).map(|i| m.vents[i].node);
+    let open_at = on_horn.and_then(|k| openhorn_rt::control::vent_of(m.kind, &names, k)).map(|i| m.vents[i].node);
     for pass in [false, true] {
         for node in places.iter().filter(|nd| (open_at == Some(**nd)) == pass) {
             let c = egui::pos2((x0 + *node as f64 * DX * sc) as f32, (cy - rp[(*node).min(n)] * sc * wide) as f32 - 6.0);
@@ -284,7 +354,7 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     }
     p.text(rect.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, if duct { "mouthpiece" } else { "mouthpiece and reed" }, egui::FontId::proportional(11.0), dim);
     p.text(rect.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, "bell", egui::FontId::proportional(11.0), dim);
-    p.text(egui::pos2(rect.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, format!("{:.0} cm from the {} to the end, bell {:.0} mm across", len * 100.0, if duct { "tip of the mouthpiece" } else { "neck" }, rp[n] * 2000.0), egui::FontId::proportional(11.0), dim);
+    p.text(egui::pos2(rect.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, format!("{:.0} cm from the {} to the end, bell {:.0} mm across", len * 100.0, if duct { "tip of the mouthpiece" } else { wd.neck }, rp[n] * 2000.0), egui::FontId::proportional(11.0), dim);
     // ---- diameter along the tube, stretched, against a straight cone through its ends
     // ---- the mouthpiece close up, true proportions: the reed's side flat below, the roof (baffle, then the chamber and the
     // start of the neck) above; the reed stands open at the tip and the lip sits where it presses
@@ -304,7 +374,7 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
         pm.add(egui::Shape::Path(egui::epaint::PathShape { points: body, closed: true, fill: egui::Color32::from_rgb(92, 70, 28), stroke: egui::Stroke::NONE.into() }));
         pm.add(egui::Shape::line(roof, egui::Stroke::new(1.6, brass)));
         // the lip's place: the reed's free length against its fitted one (the model's reed span), moved in on the palm keys
-        let palm = on_horn.map_or(false, |k| k > 76);
+        let palm = on_horn.map_or(false, |k| m.kind.palm(k));
         let lp = (d.lip_pos * if palm { par.lip_palm } else { 1.0 }).clamp(0.4, 1.6);
         let free = m.reed_span as f64 * DX * lp;
         let xlip = xl + free * s;
@@ -319,7 +389,7 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
         pm.add(egui::Shape::ellipse_filled(egui::pos2(xlip as f32, yb as f32 + 20.0), egui::vec2(15.0, 12.0), egui::Color32::from_rgb(196, 112, 112)));
         pm.text(egui::pos2(xlip as f32, yb as f32 + 20.0), egui::Align2::CENTER_CENTER, "lip", egui::FontId::proportional(11.0), egui::Color32::from_gray(20));
         pm.text(rm.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, "tip", egui::FontId::proportional(11.0), dim);
-        pm.text(rm.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, "neck", egui::FontId::proportional(11.0), dim);
+        pm.text(rm.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, wd.neck, egui::FontId::proportional(11.0), dim);
         pm.text(egui::pos2(rm.center().x, rm.bottom() - 5.0), egui::Align2::CENTER_BOTTOM,
             format!("free reed {:.0} mm{}; opening at the tip {:.2} mm (drawn x3); tick: the fitted place", free * 1000.0, if palm && par.lip_palm != 1.0 { " (moved for the palm keys)" } else { "" }, d.h * 1000.0),
             egui::FontId::proportional(11.0), dim);
@@ -341,11 +411,11 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     let slope = (rp[straight_end] - rp[0]) / straight_end as f64;
     p2.add(egui::Shape::line((0..=n).map(|i| egui::pos2(px(i), py((rp[0] + slope * i as f64) * 2000.0))).collect(), egui::Stroke::new(1.0, egui::Color32::from_gray(90))));
     p2.add(egui::Shape::line((0..=n).map(|i| egui::pos2(px(i), py(rp[i] * 2000.0))).collect(), egui::Stroke::new(2.0, brass)));
-    p2.text(egui::pos2(rect2.right() - 6.0, rect2.bottom() - 3.0), egui::Align2::RIGHT_BOTTOM, "grey: a straight cone", egui::FontId::proportional(10.0), dim);
+    p2.text(egui::pos2(rect2.right() - 6.0, rect2.bottom() - 3.0), egui::Align2::RIGHT_BOTTOM, wd.straight, egui::FontId::proportional(10.0), dim);
     // ---- numbers
     let (c, _) = air(m.air_c);
     group(ui, "Horn");
-    ui.label(format!("{} cells of {:.2} mm; {} tone holes, {} octave vents", n, DX * 1000.0, m.holes.len(), m.vents.len()));
+    ui.label(format!("{} cells of {:.2} mm; {} tone holes, {} {}", n, DX * 1000.0, m.holes.len(), m.vents.len(), wd.vents));
     ui.label(format!("{}", match &m.bore { Bore::Cone([r0, tan, _]) => format!("straight cone: {:.1} mm at the neck, widening {:.1} mm per 10 cm", r0 * 2000.0, tan * 200.0), Bore::Profile { .. } => "free profile (a radius at every cell)".to_string() }));
     ui.label(format!("mouthpiece volume {:.1} cc; open-hole length {:.0} mm; bell end correction {:.2}", vmp * 1e6, t_hole * 1000.0, m.end_corr));
     ui.label(format!("air at {:.0} °C: sound travels at {:.0} m/s", m.air_c, c));
@@ -395,7 +465,7 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 let names = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
                 let txt = if note == 255 { "note --".to_string() } else {
-                    let pl = place((note as i32 - self.size).clamp(0, 127) as u8, self.model.top());
+                    let pl = place(self.model.kind, (note as i32 - self.size()).clamp(0, 127) as u8, self.model.top());
                     format!("sounding {} ({}{})  fingered on horn as {}  octave shift {:+}", note, names[note as usize % 12], note as i32 / 12 - 1, pl.on_horn, pl.oct)
                 };
                 ui.monospace(txt);
@@ -415,91 +485,67 @@ impl eframe::App for App {
                         top_chain_changed = true;
                     }
                     ui.separator();
-                    // A preset is a starting position for the same knobs (here: effects, EQ, dynamics, horn size and
-                    // transposition); every knob keeps working from one. The first entry is what the app started with.
-                    let cur = self.presets[self.preset].0.clone();
-                    let mut pick = None;
-                    egui::ComboBox::from_id_salt("preset").selected_text(cur).width(260.0).show_ui(ui, |ui| {
-                        // only the presets made for the instrument chosen ("As started" belongs to all)
-                        for (i, pr) in self.presets.iter().enumerate() {
-                            if (i == 0 || pr.3 == self.size) && ui.selectable_label(i == self.preset, &pr.0).clicked() { pick = Some(i) }
+                    // Instrument, then its presets: one menu, two levels. A preset is a starting position for the same
+                    // knobs (effects, EQ, room, transposition); every knob keeps working from one. The first entry of
+                    // each instrument is the horn as built with the effects the app was started with.
+                    let mut pick: Option<(usize, usize)> = None;
+                    let title = format!("{}  ·  {}", self.instruments[self.inst].name, if self.preset == 0 { "As built" } else { self.presets[self.preset].name.as_str() });
+                    ui.menu_button(egui::RichText::new(title).strong(), |ui| {
+                        for (i, ins) in self.instruments.iter().enumerate() {
+                            let label = if i == self.inst { egui::RichText::new(ins.name).color(ACCENT) } else { egui::RichText::new(ins.name) };
+                            ui.menu_button(label, |ui| {
+                                for (j, pr) in self.presets.iter().enumerate() {
+                                    if j != 0 && pr.inst != Some(i) { continue }
+                                    if ui.selectable_label(i == self.inst && j == self.preset, if j == 0 { "As built" } else { pr.name.as_str() }).clicked() { pick = Some((i, j)); ui.close_menu() }
+                                }
+                            });
                         }
-                    }).response.on_hover_text("A preset is a starting position for the same knobs: every knob keeps working from it.");
-                    if let Some(i) = pick {
-                        let (_, c, tr, sz, over) = self.presets[i].clone();
-                        let _ = over;
-                        self.preset_params();
-                        *sh.new_params.lock().unwrap() = Some(self.params.clone());
-                        self.preset = i;
-                        self.chain = ChainParams { enabled: self.chain.enabled, ..c };
-                        self.transpose = tr;
-                        self.size = sz;
+                    }).response.on_hover_text("Choose an instrument, then one of its presets. A preset is a starting position for the same knobs: every knob keeps working from it.");
+                    if let Some((i, j)) = pick {
+                        self.choose(i, j);
                         top_chain_changed = true;
                     }
-                    ui.label("Preset:");
+                                        ui.label("Instrument:");
                 });
             });
         });
 
         egui::SidePanel::left("controls").min_width(540.0).show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
-                
-                if slider(ui, "lip bend (semitones)", &mut self.bend_range, 0.0..=12.0, false) { sh.bend_range.store(self.bend_range.to_bits(), Ordering::Relaxed) }
-                ui.horizontal(|ui| {
-                    ui.label("Instrument:");
-                    for (name, tr, sz) in [("Soprano", 10, 7), ("Alto", 3, 0), ("Tenor", -2, -5), ("Baritone", -9, -12)] {
-                        if ui.selectable_label(self.transpose == tr && self.size == sz, name).clicked() { self.transpose = tr; self.size = sz }
-                    }
-                });
-                row(ui, "transpose (key to sounding note)", &mut self.transpose, -36..=24, false);
-                row(ui, "horn size (semitones; 0 = alto)", &mut self.size, -17..=12, false);
+                let kind = self.model.kind;
+                let wd = words(kind);
                 sh.transpose.store(self.transpose, Ordering::Relaxed);
-                sh.size.store(self.size, Ordering::Relaxed);
-                // a preset of another instrument does not stay chosen: back to the settings the app started with
-                if self.preset != 0 && self.presets[self.preset].3 != self.size {
-                    self.preset = 0;
-                    self.chain = ChainParams { enabled: self.chain.enabled, ..self.presets[0].1.clone() };
-                    top_chain_changed = true;
-                    self.preset_params();
-                    *sh.new_params.lock().unwrap() = Some(self.params.clone());
-                }
-                // The horn built for this size, if there is one (soprano, tenor); any other size is the alto, scaled.
-                let want = self.horns.iter().position(|h| h.pitch == self.size).unwrap_or(0);
-                if want != self.horn {
-                    self.horn = want;
-                    self.model = self.horns[want].clone();
-                    self.params0 = self.model.params.clone();
-                    self.listen = self.model.listen_deg.round() as i32;
-                    sh.listen.store(self.listen, Ordering::Relaxed);
-                    self.preset_params();
-                    *sh.new_params.lock().unwrap() = None;
-                    match build_stream(&sh, &self.model, &self.params, &self.chain, self.bend_range, self.buffer) {
-                        Ok(st) => { self._stream = st; if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20); } self.status = format!("horn: {}", match self.model.pitch { 7 => "soprano (its own bore)", -5 => "tenor (its own bore)", -12 => "baritone (its own bore)", 0 => "alto", _ => "as loaded" }) }
-                        Err(e) => self.status = format!("horn not started: {e}"),
-                    }
-                }
-
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.tab, 0, egui::RichText::new("Instrument").heading());
-                    ui.selectable_value(&mut self.tab, 4, egui::RichText::new("Horn").heading());
-                    ui.selectable_value(&mut self.tab, 1, egui::RichText::new("Effects").heading());
-                    ui.selectable_value(&mut self.tab, 2, egui::RichText::new("EQ").heading());
-                    ui.selectable_value(&mut self.tab, 3, egui::RichText::new("Room").heading());
-                    ui.selectable_value(&mut self.tab, 5, egui::RichText::new("Audio").heading());
-                    ui.selectable_value(&mut self.tab, 6, egui::RichText::new("About").heading());
+                sh.size.store(self.size(), Ordering::Relaxed);
+                // the instrument's own panels, then the common ones
+                if !Panel::of(kind).iter().chain(Panel::COMMON.iter()).any(|(p, _)| *p == self.tab) { self.tab = Panel::of(kind)[0].0 }
+                ui.horizontal_wrapped(|ui| {
+                    for (p, name) in Panel::of(kind) { ui.selectable_value(&mut self.tab, *p, egui::RichText::new(*name).heading()); }
+                    ui.separator();
+                    for (p, name) in Panel::COMMON.iter() { ui.selectable_value(&mut self.tab, *p, egui::RichText::new(*name).heading().color(egui::Color32::from_gray(170))); }
                 });
                 ui.separator();
-                if self.tab == 4 {
-                    row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false);
-                    sh.listen.store(self.listen, Ordering::Relaxed);
+                if self.tab == Panel::Tuning {
+                    ui.label("How the keys map to notes, and the size of the instrument.");
+                    group(ui, "Transposition");
+                    row(ui, "transpose (key to sounding note)", &mut self.transpose, -36..=24, false);
+                    if slider(ui, "lip bend (semitones)", &mut self.bend_range, 0.0..=12.0, false) { sh.bend_range.store(self.bend_range.to_bits(), Ordering::Relaxed) }
+                    group(ui, "Size");
+                    row(ui, "horn size (semitones from as built)", &mut self.resize, -12..=12, false);
+                    ui.label(egui::RichText::new("The same horn made larger or smaller: every length scaled, the fingerings unchanged.").small().color(egui::Color32::from_gray(140)));
+                    group(ui, "Fine tuning");
                     ui.checkbox(&mut self.fine, "Fine tuning (an overlay for keyboards and controllers without pitch bend)")
                         .on_hover_text("Off: the horn plays as the physical model does, a little out of tune here and there like a real one, and the player corrects with the lip. On: each note is corrected by what was measured on this horn at each breath. The horn itself is not changed.");
                     sh.fine.store(self.fine, Ordering::Relaxed);
+                    if self.model.fine_cents.is_empty() { ui.label(egui::RichText::new("This horn has no fine-tuning table yet: the switch does nothing.").small().color(egui::Color32::from_gray(140))); }
+                    sh.transpose.store(self.transpose, Ordering::Relaxed);
+                    sh.size.store(self.size(), Ordering::Relaxed);
+                } else                 if self.tab == Panel::Horn {
+                    row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false);
+                    sh.listen.store(self.listen, Ordering::Relaxed);
                     // the picture shows what is fingered on the horn: the sounding note less the horn size
-                    let fingered = if note == 255 { 255 } else { (note as i32 - self.size).clamp(0, 127) as u32 };
+                    let fingered = if note == 255 { 255 } else { (note as i32 - self.size()).clamp(0, 127) as u32 };
                     horn_view(ui, &self.model, &self.params, fingered, breath as f64, lip as f64);
-                } else if self.tab == 5 {
+                } else if self.tab == Panel::Audio {
                 ui.label("The sound card and the controller.");
                 group(ui, "Output");
                 ui.horizontal(|ui| {
@@ -520,16 +566,16 @@ impl eframe::App for App {
                 group(ui, "Controller");
                 ui.label(format!("MIDI input: {}", self.midi_name));
                 ui.label(egui::RichText::new("Breath is read from controller 2, the lip from pitch bend, as a WX5 sends them. Without a controller, use the keyboard at the bottom.").small().color(egui::Color32::from_gray(140)));
-                } else if self.tab == 6 {
+                } else if self.tab == Panel::About {
                     ui.add_space(6.0);
                     ui.label(egui::RichText::new("OpenHorn").size(26.0).color(ACCENT).strong());
                     ui.label(format!("version {}", env!("CARGO_PKG_VERSION")));
                     ui.add_space(6.0);
-                    ui.label("A saxophone as physics: the air column with its tone holes, the mouthpiece and the reed, solved sample by sample. No samples, no oscillators.");
+                    ui.label(wd.about);
                     ui.add_space(6.0);
                     ui.label("Written by a physicist and programmer who plays a wind controller. A descendant in spirit of the physical-modelling instruments of the 1990s; it shares no method with them and is independent of any instrument maker.");
                     group(ui, "Credits");
-                    ui.label("Bore measurements: M. Postma, sax.mpostma.nl, used with credit as his site allows.");
+                    ui.label("Saxophone bore measurements: M. Postma, sax.mpostma.nl, used with credit as his site allows.");
                     ui.label("Bell shape: A. Lefebvre, thesis, McGill University, 2010.");
                     ui.label("Reed and embouchure fitted to the University of Iowa Musical Instrument Samples.");
                     ui.label("The model is not a copy of any maker's instrument and is not named after one.");
@@ -543,10 +589,10 @@ impl eframe::App for App {
                     ui.hyperlink_to("Yovico: an AI management team", "https://yovico.ai");
                     ui.hyperlink_to("Seamless Speech: an accent tutor", "https://seamlessspeech.pixtorium.com");
                     group(ui, "This session");
-                    ui.label(format!("model: {}", self.model_path));
+                    ui.label(format!("instrument: {} ({})", self.instruments[self.inst].name, self.model_path));
                     ui.label(format!("chain: {}", self.chain_path));
-                } else if self.tab >= 1 {
-                let (room, eq_tab) = (self.tab == 3, self.tab == 2);
+                } else if self.tab != Panel::Player {
+                let (room, eq_tab) = (self.tab == Panel::Room, self.tab == Panel::Eq);
                 ui.label(if room { "The space the instrument is heard in." } else if eq_tab { "Tone balance and level of what goes to the speakers." } else { "Effects applied after the instrument. They do not change how it plays." });
                 let c = &mut self.chain;
                 if eq_tab {
@@ -618,8 +664,8 @@ impl eframe::App for App {
                     ui.end_row();
                 });
                 params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false);
-                params_changed |= slider(ui, "lip position on the palm keys x", &mut p.lip_palm, 0.5..=1.2, false);
-                group(ui, "Upper register (relative to the lower)");
+                if kind == Kind::Saxophone { params_changed |= slider(ui, "lip position on the palm keys x", &mut p.lip_palm, 0.5..=1.2, false); }
+                group(ui, wd.upper);
                 params_changed |= slider(ui, "blowing pressure x", &mut p.vent_g, 0.5..=2.5, false);
                 params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
                 params_changed |= slider(ui, "lip damping x", &mut p.vent_qr, 0.3..=12.0, true);
@@ -732,12 +778,47 @@ impl eframe::App for App {
 }
 
 impl App {
+    /// Semitones the horn in use is asked to sound against its family's reference (the voice's `size`): its own pitch
+    /// and the resizing asked for.
+    fn size(&self) -> i32 {
+        self.model.pitch + self.resize
+    }
+
+    /// Take instrument `i` with preset `j` (0: the instrument as built, with the effects the app started with).
+    fn choose(&mut self, i: usize, j: usize) {
+        let sh = self.sh.clone();
+        self.preset = j;
+        let pr = self.presets[j].clone();
+        self.chain = ChainParams { enabled: self.chain.enabled, ..pr.chain };
+        self.transpose = pr.transpose.unwrap_or(self.instruments[i].transpose);
+        self.resize = 0;
+        if i != self.inst {
+            self.inst = i;
+            self.model = self.instruments[i].model.clone();
+            self.model_path = self.instruments[i].path.clone();
+            self.params0 = self.model.params.clone();
+            self.listen = self.model.listen_deg.round() as i32;
+            sh.listen.store(self.listen, Ordering::Relaxed);
+            self.preset_params();
+            *sh.new_params.lock().unwrap() = None;
+            sh.transpose.store(self.transpose, Ordering::Relaxed);
+            sh.size.store(self.size(), Ordering::Relaxed);
+            match build_stream(&sh, &self.model, &self.params, &self.chain, self.bend_range, self.buffer) {
+                Ok(st) => { self._stream = st; if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20); } self.status = format!("instrument: {}", self.instruments[i].name) }
+                Err(e) => self.status = format!("instrument not started: {e}"),
+            }
+        } else {
+            self.preset_params();
+            *sh.new_params.lock().unwrap() = Some(self.params.clone());
+        }
+    }
+
     /// The player and reed of the horn in use, with the chosen preset's own values on top. A preset writes lengths
     /// (reed opening, slit width) and the reed's stiffness and resonance for the alto; they are scaled to this horn.
     fn preset_params(&mut self) {
         let r = 2f64.powf(self.model.pitch as f64 / 12.0);
         let mut v = serde_json::to_value(&self.params0).unwrap_or_default();
-        if let (Some(o), Some(m)) = (self.presets[self.preset].4.as_object(), v.as_object_mut()) {
+        if let (Some(o), Some(m)) = (self.presets[self.preset].params.as_object(), v.as_object_mut()) {
             for (k, x) in o {
                 let x = match x.as_f64() {
                     Some(f) if k.starts_with("H_") || k == "wid" => serde_json::json!(f / r),
@@ -818,31 +899,53 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let want = arg(&args, "--midi").unwrap_or_else(|| "USB MIDI".into());
     let any_midi = arg(&args, "--midi").is_none();
     let given = args.iter().any(|a| a.ends_with(".json") && !a.contains("chain"));
-    let (model, model_path) = if given || std::path::Path::new(&model_path).exists() { (Model::load(&model_path)?, model_path) }
-        else { (Model::parse(include_str!("../../alto_v23.json"), "built-in horn")?, "built-in horn".to_string()) };
     let chain0 = if std::path::Path::new(&chain_path).exists() { chain::load(&chain_path)? } else { serde_json::from_str(include_str!("../../chain.json"))? };
     let (volume, bend_range) = (3.0f64, 2.0f64);
+    // The instruments. A horn file named on the command line is the only one; otherwise the built-in ones (the alto
+    // from the file beside the program, if there is one), starting on the alto.
+    let built_in = |name: &'static str, id: &'static str, text: &str, transpose: i32| -> Result<Instrument, String> { Ok(Instrument { name, id, model: Model::parse(text, "built-in horn")?, transpose, path: "built-in horn".to_string() }) };
+    let (instruments, start): (Vec<Instrument>, usize) = if given {
+        let m = Model::load(&model_path)?;
+        let (name, id, transpose) = match (m.kind, m.pitch) {
+            (Kind::Clarinet, _) => ("Clarinet", "clarinet", 10 + m.pitch),
+            (Kind::Saxophone, 7) => ("Soprano saxophone", "soprano", 10),
+            (Kind::Saxophone, -5) => ("Tenor saxophone", "tenor", -2),
+            (Kind::Saxophone, -12) => ("Baritone saxophone", "baritone", -9),
+            (Kind::Saxophone, p) => ("Alto saxophone", "alto", 3 + p),
+        };
+        (vec![Instrument { name, id, model: m, transpose, path: model_path.clone() }], 0)
+    } else {
+        let mut alto = built_in("Alto saxophone", "alto", include_str!("../../alto_v23.json"), 3)?;
+        if std::path::Path::new(&model_path).exists() { alto.model = Model::load(&model_path)?; alto.path = model_path.clone() }
+        (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v6.json"), 10)?, alto,
+              built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v5.json"), -2)?, built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v2.json"), -9)?,
+              built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?], 1)
+    };
+    let (model, model_path) = (instruments[start].model.clone(), instruments[start].path.clone());
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
-    // also carry "name", "transpose" and "size".
-    let mut presets = vec![("As started".to_string(), chain0.clone(), 3, 0, serde_json::Value::Null)];
+    // also carry "name", "transpose", and the instrument it is for: "instrument" (alto, tenor, soprano, baritone,
+    // clarinet) or, in older files, "size" (the saxophone's pitch against the alto).
+    let mut presets = vec![Preset { name: "As started".to_string(), chain: chain0.clone(), transpose: None, params: serde_json::Value::Null, inst: None }];
     let mut add = |t: &str, fallback: &str| -> Result<(), Box<dyn std::error::Error>> {
         let (c, v): (ChainParams, serde_json::Value) = (serde_json::from_str(t)?, serde_json::from_str(t)?);
-        presets.push((v["name"].as_str().unwrap_or(fallback).to_string(), c, v["transpose"].as_i64().unwrap_or(3) as i32, v["size"].as_i64().unwrap_or(0) as i32, v["params"].clone()));
+        let inst = match v["instrument"].as_str() {
+            Some(id) => instruments.iter().position(|i| i.id == id),
+            None => { let size = v["size"].as_i64().unwrap_or(0) as i32; instruments.iter().position(|i| i.model.kind == Kind::Saxophone && i.model.pitch == size) }
+        };
+        // a preset for an instrument that is not on offer is left out
+        if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), params: v["params"].clone(), inst }) }
         Ok(())
     };
-    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json")] { add(t, "preset")? }
+    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json")] { add(t, "preset")? }
     if let Some(dir) = arg(&args, "--presets") {
         let mut files: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "json")).collect();
         files.sort();
         for f in files { add(&std::fs::read_to_string(&f)?, &f.file_stem().unwrap().to_string_lossy())? }
     }
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
-    let mut horns = vec![model.clone()];
-    if !given {
-        for t in [include_str!("../../soprano_v6.json"), include_str!("../../tenor_v5.json"), include_str!("../../baritone_v2.json")] { horns.push(Model::parse(t, "built-in horn")?) }
-    }
+    let transpose0 = instruments[start].transpose;
     let sh = Arc::new(Shared {
-        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(0), size: AtomicI32::new(0), listen: AtomicI32::new(model.listen_deg.round() as i32), fine: std::sync::atomic::AtomicBool::new(false),
+        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), fine: std::sync::atomic::AtomicBool::new(false),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
         xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0),
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
@@ -899,8 +1002,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rt_status = if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20) } else { String::new() };
 
     let app = App {
-        sh, presets, preset: 0, horns, horn: 0, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: 3, size: 0, listen: model.listen_deg.round() as i32, fine: false,
-        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: 0, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
+        sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, resize: 0, listen: model.listen_deg.round() as i32, fine: false,
+        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };
     let opts = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([1250.0, 860.0]).with_title("OpenHorn").with_app_id("openhorn")

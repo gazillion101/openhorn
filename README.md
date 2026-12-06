@@ -15,14 +15,16 @@ MIDI wind controller in Chrome or Edge).
 Linux: build from source, below.
 Both are signed; the macOS one is notarized by Apple. Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays.
-The app has twelve preset tones for alto, tenor and soprano (`rt/presets/`): each is a starting position for the
-same controls, and every control keeps working from it.
+Instrument and preset are chosen from one menu: first the instrument (four saxophones and a clarinet), then one of its
+preset tones (`rt/presets/`). Each preset is a starting position for the same controls, and every control keeps working
+from it. Each instrument brings its own pages of controls (player, horn, tuning); effects, EQ, room and audio follow.
 
 How it was built: [A physical model of saxophone](https://www.igorplotnikov.com/p/a-physical-model-of-saxophone). More writing by the author: https://igorplotnikov.com
 
 Status: research prototype. Four horns on measured bores (alto, the most worked on; soprano, tenor and baritone with
 the alto's reed scaled to them), two registers and palm keys, fingered as a real saxophone, playable live from a Yamaha WX5 over MIDI, or
-from the on-screen keyboard with no instrument at all. It is not finished, and the known faults are listed below.
+from the on-screen keyboard with no instrument at all. A clarinet in B flat (two registers a twelfth apart, no altissimo
+fingerings yet) was added from published measurements; it is the newest and least worked on. It is not finished, and the known faults are listed below.
 
 ## Background
 
@@ -97,6 +99,9 @@ The horns have no tuning table and no per-register corrections: what you hear is
   its second register at full breath.
 - Palm keys: alto and tenor have all five and the baritone its four (its instrument has no fifth); the soprano has
   three, because its top two do not speak yet. Notes above a horn's own range are played on a scaled-down copy of it.
+- Clarinet (`clarinet_v1`): one hole per semitone, no cross fingerings; its reed is the alto's adjusted until every note
+  speaks, not fitted to recordings. Pitch falls with breath from about +20 to -20 cents; the top note (written C6) is 17
+  to 42 cents flat. Above that it plays on a scaled-down copy of itself, not with real altissimo fingerings.
 - Soprano, tenor and baritone use the alto's reed scaled to their size, then steadied; they are not fitted to
   recordings. The baritone goes to low B flat, and its mouthpiece is the tenor's design scaled up, as no measured
   baritone interior was found.
@@ -125,6 +130,9 @@ tenor (UNSW saxophone compendium: Chen, Smith and Wolfe) to about 8 cents across
 The bore of `alto_v23` comes from measurements by **M. Postma**, published at http://sax.mpostma.nl/ and reused here
 with credit, as his site allows. See `synth/cone/measured/README.md` for exactly what is his and what is ours. The
 model is not a copy of any maker's instrument and is not named after one.
+
+The clarinet's bore is from V. Debut, J. Kergomard and F. Laloë (2005) and its tone-hole sizes from E. Moers and
+J. Kergomard (2011); see `synth/cone/measured/clarinet/README.md` for what is theirs and what is ours.
 
 ## Spec
 
