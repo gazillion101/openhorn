@@ -774,6 +774,7 @@ impl eframe::App for App {
                     if slider(ui, "lip opening width (mm)", &mut w_mm, 4.0..=30.0, false) { p.lips.width = w_mm / 1000.0; params_changed = true }
                     params_changed |= slider(ui, "pressure rises with the note", &mut p.lips.rise, 0.0..=2.0, false);
                     params_changed |= slider(ui, "level balance (low notes up)", &mut p.lips.balance, 0.0..=2.5, false);
+                    params_changed |= slider(ui, "tongue lets go at (Pa; 0 = no tongue)", &mut p.lips.tongue, 0.0..=5000.0, false);
                 }
                 if kind.jet() {
                     group(ui, "Jet");

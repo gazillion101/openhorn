@@ -33,6 +33,18 @@ silent at the softest breath). In tune only through the tuning table (up to 93 c
 the horn, 66 on the tuba), and at one breath: soft notes are up to 50 cents sharp on the trumpet and trombone.
 The low notes are far weaker than the high ones; a level balance that is not physics (`Lips::balance`) evens it out.
 
+## Second pass (2026-12-06, after playing: "I have to blow too hard", "attack is all wrong")
+- Breath: the pressure now reaches the lips' threshold at a light breath (`g_thr` 0.40 at `b_thr` 0.06, `g_pp` 0.62);
+  before, nothing sounded below about a third of the breath range.
+- Attack: the tone took 150 to 350 ms to build from nothing and began up to a semitone sharp. Now a tongue
+  (`Lips::tongue`) holds the lips shut until the mouth pressure passes a set value, and the lips are livelier
+  (quality factor 20; trombone 12, whose top notes fail at 20). 90% of the level is reached in 30 to 90 ms on the
+  trumpet, 50 to 100 on the trombone, up to 180 on the low horn and tuba. The first 20 to 50 ms are still sharp.
+- Livelier lips also hold the pitch across breaths: within a few cents on trumpet and tuba at four breaths.
+  Right partial: trumpet 140 of 140, trombone 140 of 140 (one top note 110 cents flat when soft), horn 170 of 172
+  (five notes around its tenth partial 40 to 140 cents flat when soft), tuba 124 of 124.
+- `retune_brass.py` sets lip values in a model and measures its tuning table again.
+
 ## Not done
 The brassy wave steepening at loud dynamics; valve tubing and the tuning errors of valve combinations; the horn's
 B flat side; a comparison with measured resonances (`impedance_peaks.json`) or with recordings.

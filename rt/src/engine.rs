@@ -166,11 +166,15 @@ pub struct Lips {
     /// Level balance, not physics: the output is scaled by (`mu_at` / note's frequency) to this power, to even out
     /// the range. The model's low notes are much weaker against its high ones than a played instrument's. 0: off.
     pub balance: f64,
+    /// The tongue: below this mouth pressure (Pa) it holds the lips shut, and lets go when the pressure passes it, so
+    /// a note starts with a kick instead of growing from nothing. It closes again below half of it. 0: no tongue.
+    #[serde(default)]
+    pub tongue: f64,
 }
 
 impl Default for Lips {
     fn default() -> Self {
-        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0 }
+        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0, tongue: 0.0 }
     }
 }
 
@@ -509,6 +513,8 @@ pub struct Engine {
     brass: bool,
     ly: f64,
     lv: f64,
+    /// The tongue is holding the lips shut.
+    held: bool,
     jet_goal: f64,
     jet_glide: f64,
     jet_first: bool,
@@ -631,6 +637,7 @@ impl Engine {
             brass: m.kind.brass(),
             ly: m.params.lips.h0,
             lv: 0.0,
+            held: false,
             jet_goal: 440.0,
             jet_glide: if m.jet_ms > 0.0 { DT / (m.jet_ms / 1000.0) } else { 0.0 },
             jet_first: true,
@@ -804,8 +811,14 @@ impl Engine {
             let rel = self.jet_f / l.mu_at;
             let dpl = d.pm * rel.powf(l.rise) - p_reed;
             let h0 = if l.narrow == 0.0 { l.h0 } else { l.h0 / rel.powf(l.narrow) };
-            self.lv += DT * (dpl / mu - wl / l.q * self.lv - wl * wl * (self.ly - h0));
-            self.ly += DT * self.lv;
+            self.held = l.tongue > 0.0 && d.pm < if self.held { l.tongue } else { 0.5 * l.tongue };
+            if self.held {
+                self.ly = 0.0;
+                self.lv = 0.0;
+            } else {
+                self.lv += DT * (dpl / mu - wl / l.q * self.lv - wl * wl * (self.ly - h0));
+                self.ly += DT * self.lv;
+            }
             ur = if self.ly > 0.0 { l.width * self.ly * (2.0 * dpl.abs() / self.rho).sqrt() * dpl.signum() } else { 0.0 };
         }
         if self.reed_noise > 0.0 {
