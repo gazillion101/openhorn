@@ -42,6 +42,6 @@ if __name__ == "__main__":
     for it in range(2):
         o = play(m, ccs=(90,), tag=tag); tune = [t + (float(o[(n, 90)][1]) if o[(n, 90)][0] == "=" else 0.0) for t, n in zip(tune, NOTES)]; m = build(tune=tune, **mem)
     o = play(m, tag=tag); F.show(o, ccs=CCS, notes=NOTES)
-    for n in (72, 77, 84, 91):
-        if len(o[(n, 100)]) > 3: print("  harmonics of", n, o[(n, 100)][3])
+    for n in (72, 77, 84, 88, 91, 94):
+        if len(o[(n, 100)]) > 3: print("  harmonics of", n, o[(n, 100)][3][:7])
     print("tuning table", [round(t) for t in tune]); json.dump(m, open(sys.argv[1], "w"), indent=1)
