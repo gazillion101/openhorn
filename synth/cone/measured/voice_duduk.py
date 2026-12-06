@@ -31,12 +31,13 @@ def show(lbl, m):
     ok, E, o = errs(m); print(f"{lbl}: {ok} of 13 notes speak at every breath\n  54..66: {fmt([E[n] for n in NOTES])}", flush=True)
     for cc in CCS: print(f"   breath {cc:3d}: " + " ".join(f"{o[(n, cc)][1]:+4.0f}" if o[(n, cc)][0] != "-" else "   -" for n in NOTES))
     return E
-# the reed as reported for a duduk: wide, a narrow slit, soft, and a resonance far lower than a single reed's
-p = base["params"]; p.update(wid=0.018, k_reed=1.5e7, fr=float(sys.argv[5]) if len(sys.argv) > 5 else 480.0, H_pp=0.2e-3, H_mf=0.3e-3, H_ff=0.42e-3, lip_palm=1.0, lip_pos=1.0, vent_h=1.0, vent_g=1.0, vent_qr=1.0)
+# the reed as reported for a duduk: wide, a narrow slit, soft, and a resonance far lower than a single reed's.
+# No mouthpiece and no facing to roll onto (lay_c 1): the two sides of the flattened cane simply meet and shut the slit.
+p = base["params"]; p.update(lay_c=1.0, lay=0.0, tip_open=0.0, wid=0.018, k_reed=1.5e7, fr=float(sys.argv[5]) if len(sys.argv) > 5 else 480.0, H_pp=0.2e-3, H_mf=0.3e-3, H_ff=0.42e-3, lip_palm=1.0, lip_pos=1.0, vent_h=1.0, vent_g=1.0, vent_qr=1.0)
 q = float(sys.argv[6]) if len(sys.argv) > 6 else 1.0
 for k in ("qr_pp", "qr_mf", "qr_ff"): p[k] *= q
 p["pM"] = p["k_reed"] * p["H_mf"]
-v = np.full(13, 130.0); start = None; m = None
+v = np.full(13, 100.0); start = None; m = None      # a duduk plays below its tube's resonances: start a semitone off
 for rnd in range(rounds + 1):
     b, N, order = K.build(voicing=list(v), start=start); start = [tuple(o) for o in order]
     mm = K.model_of(b, N, order, base if m is None else m)
@@ -44,8 +45,8 @@ for rnd in range(rounds + 1):
         show("as built", mm)
         moves = [(f"{k} x{f}", (lambda k, f: lambda x: pvar(x, k, f))(k, f)) for k, fs in (("qr", (1.4, 0.7)), ("g", (0.92, 1.08)), ("H", (1.2, 0.83)), ("fr", (1.2, 0.83)), ("lay_c", (1.3, 0.77)), ("wid", (1.15, 0.87)), ("k_reed", (1.25, 0.8)), ("a_lo", (2.0, 0.5))) for f in fs]
         mm, _ = search(mm, moves)
-    m = mm; E = show(f"voicing round {rnd} (air {b['air_c']:.1f} C)", m)
-    m["note"] = ("Duduk in A, provisional. Body: 355 mm with a 12 mm bore (an owner's and a seller's figures, HyeForum 2003). Reed: length, tip width, slit, stiffness and low resonance as reported from "
+    m = mm; E = show(f"voicing round {rnd} (body {b['body'] * 1000:.0f} mm, air {b['air_c']:.1f} C)", m)
+    m["note"] = ("Duduk in A, provisional. Body: 355 mm with a 12 mm bore (an owner's and a seller's figures, HyeForum 2003). Reed: one cane tube pressed flat at the tip, no mouthpiece; length, tip width, slit, stiffness and low resonance as reported from "
                  "Maugeais and Dalmont (Acta Acustica 2024), not read by us; its inside shape is ours. 12 holes, one per semitone, placed by our tuner and voiced by playing; one register. "
                  "synth/cone/measured/mkduduk.py, voice_duduk.py.")
     json.dump(dict(N=int(N), order=[[int(a), float(r)] for a, r in order], bore=b, voicing=list(map(float, v))), open(geom_out, "w")); json.dump(m, open(model_out, "w"), indent=1)

@@ -96,18 +96,21 @@ struct Words {
     upper: &'static str,
     vents: &'static str,
     neck: &'static str,
+    /// What the player blows into, and the gap the air goes through.
+    mouth: &'static str,
+    gap: &'static str,
     straight: &'static str,
     about: &'static str,
 }
 
 fn words(kind: Kind) -> Words {
     match kind {
-        Kind::Saxophone => Words { upper: "Upper register (relative to the lower)", vents: "octave vents", neck: "neck", straight: "grey: a straight cone",
+        Kind::Saxophone => Words { upper: "Upper register (relative to the lower)", vents: "octave vents", neck: "neck", mouth: "mouthpiece", gap: "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.", straight: "grey: a straight cone",
             about: "A saxophone as physics: the air column with its tone holes, the mouthpiece and the reed, solved sample by sample. No samples, no oscillators." },
-        Kind::Clarinet => Words { upper: "Clarion register (relative to the chalumeau)", vents: "register vent", neck: "barrel", straight: "grey: a straight tube",
+        Kind::Clarinet => Words { upper: "Clarion register (relative to the chalumeau)", vents: "register vent", neck: "barrel", mouth: "mouthpiece", gap: "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.", straight: "grey: a straight tube",
             about: "A clarinet as physics: a cylinder with its tone holes and bell, the mouthpiece and the reed, solved sample by sample. It overblows a twelfth because the tube is closed at the reed. No samples, no oscillators." },
-        Kind::Duduk => Words { upper: "", vents: "register vents", neck: "reed", straight: "grey: a straight tube",
-            about: "A duduk as physics: a short cylinder with its tone holes and a large, soft double reed, solved sample by sample. The reed is so slow that the pipe never jumps to a higher register: one octave on the horn, the rest by size. No samples, no oscillators." },
+        Kind::Duduk => Words { upper: "", vents: "register vents", neck: "body", mouth: "reed", gap: "Height of the slit at the flattened end of the cane, as the lips and the bridle hold it. A wet reed stands about 2 mm open by itself; the lips press it nearly shut. A looser lip opens it: louder and flatter.", straight: "grey: a straight tube",
+            about: "A duduk as physics: a short cylinder with its tone holes and its reed, one wide tube of cane pressed flat at the end the player blows, with no mouthpiece, solved sample by sample. The reed is so slow that the pipe never jumps to a higher register: one octave on the horn, the rest by size. No samples, no oscillators." },
     }
 }
 
@@ -355,13 +358,50 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
             p.circle_filled(c, if pass { 3.5 } else { 1.8 }, if pass { egui::Color32::from_rgb(120, 200, 255) } else { egui::Color32::from_gray(90) });
         }
     }
-    p.text(rect.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, if duct { "mouthpiece" } else { "mouthpiece and reed" }, egui::FontId::proportional(11.0), dim);
+    p.text(rect.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, if duct { wd.mouth } else { "mouthpiece and reed" }, egui::FontId::proportional(11.0), dim);
     p.text(rect.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, "bell", egui::FontId::proportional(11.0), dim);
-    p.text(egui::pos2(rect.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, format!("{:.0} cm from the {} to the end, bell {:.0} mm across", len * 100.0, if duct { "tip of the mouthpiece" } else { wd.neck }, rp[n] * 2000.0), egui::FontId::proportional(11.0), dim);
+    p.text(egui::pos2(rect.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, format!("{:.0} cm from the {} to the end, bell {:.0} mm across", len * 100.0, if duct && m.kind == Kind::Duduk { "tip of the reed" } else if duct { "tip of the mouthpiece" } else { wd.neck }, rp[n] * 2000.0), egui::FontId::proportional(11.0), dim);
     // ---- diameter along the tube, stretched, against a straight cone through its ends
     // ---- the mouthpiece close up, true proportions: the reed's side flat below, the roof (baffle, then the chamber and the
     // start of the neck) above; the reed stands open at the tip and the lip sits where it presses
-    if duct {
+    if duct && m.kind == Kind::Duduk {
+        // a duduk's reed from the side: one tube of cane, round where it enters the body and pressed flat to a slit at
+        // the tip; a bridle round its middle, the lips on the flat part. Its height is drawn from the bore's area on the
+        // tube's own width (a pressed tube keeps its circumference), not measured.
+        group(ui, "Reed (a cane tube pressed flat at the tip) and lips");
+        let (rm, _) = ui.allocate_exact_size(egui::vec2(w, 150.0), egui::Sense::hover());
+        let pm = ui.painter_at(rm);
+        pm.rect_filled(rm, 4.0, egui::Color32::from_gray(14));
+        let shown = 0.125f64.min(len);
+        let s = (rm.width() - 40.0) as f64 / shown;
+        let (xl, yc) = (rm.left() as f64 + 20.0, rm.center().y as f64 - 8.0);
+        let nc = ((shown / DX) as usize).min(n);
+        let round = (0..=nc).map(|i| rp[i]).fold(0.0f64, f64::max);                 // the tube where it is round
+        let half = |i: usize| -> f64 {                                              // half the inside height at node i
+            let (a, wflat) = (std::f64::consts::PI * rp[i] * rp[i], std::f64::consts::PI * round);
+            let h = if i == 0 { d.h } else { (a / wflat).max(d.h) };               // at the tip: the slit as played now
+            (0.5 * h).min(rp[i])
+        };
+        let cane = egui::Color32::from_rgb(222, 196, 140);
+        let up: Vec<egui::Pos2> = (0..=nc).map(|i| egui::pos2((xl + i as f64 * DX * s) as f32, (yc - half(i) * s) as f32 - 2.0)).collect();
+        let down: Vec<egui::Pos2> = (0..=nc).map(|i| egui::pos2((xl + i as f64 * DX * s) as f32, (yc + half(i) * s) as f32 + 2.0)).collect();
+        pm.add(egui::Shape::line(up, egui::Stroke::new(3.5, cane)));
+        pm.add(egui::Shape::line(down, egui::Stroke::new(3.5, cane)));
+        let at = |x: f64| ((x / DX) as usize).min(nc);
+        let xb = 0.055f64.min(shown);                                               // the bridle, where the flattening ends
+        let hb = half(at(xb)) * s + 7.0;
+        pm.line_segment([egui::pos2((xl + xb * s) as f32, (yc - hb) as f32), egui::pos2((xl + xb * s) as f32, (yc + hb) as f32)], egui::Stroke::new(5.0, egui::Color32::from_rgb(120, 72, 48)));
+        let xlip = xl + 0.012 * s * d.lip_pos.clamp(0.4, 1.6);                      // about half an inch of the reed is in the mouth
+        let hl = half(at(0.012)) * s + 16.0;
+        let lipc = egui::Color32::from_rgb(196, 112, 112);
+        pm.add(egui::Shape::ellipse_filled(egui::pos2(xlip as f32, (yc - hl) as f32), egui::vec2(15.0, 10.0), lipc));
+        pm.add(egui::Shape::ellipse_filled(egui::pos2(xlip as f32, (yc + hl) as f32), egui::vec2(15.0, 10.0), lipc));
+        pm.text(rm.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, "slit", egui::FontId::proportional(11.0), dim);
+        pm.text(egui::pos2((xl + xb * s) as f32, rm.top() + 6.0), egui::Align2::CENTER_TOP, "bridle", egui::FontId::proportional(11.0), dim);
+        pm.text(rm.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, "into the body", egui::FontId::proportional(11.0), dim);
+        pm.text(egui::pos2(rm.center().x, rm.bottom() - 5.0), egui::Align2::CENTER_BOTTOM,
+            format!("side view; slit {:.2} mm high as played, {:.0} mm wide; the two sides of the cane meet to shut it", d.h * 1000.0, par.wid * 1000.0), egui::FontId::proportional(11.0), dim);
+    } else if duct {
         group(ui, "Mouthpiece, reed and lip");
         let (rm, _) = ui.allocate_exact_size(egui::vec2(w, 150.0), egui::Sense::hover());
         let pm = ui.painter_at(rm);
@@ -420,7 +460,7 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     group(ui, "Horn");
     ui.label(format!("{} cells of {:.2} mm; {} tone holes, {} {}", n, DX * 1000.0, m.holes.len(), m.vents.len(), wd.vents));
     ui.label(format!("{}", match &m.bore { Bore::Cone([r0, tan, _]) => format!("straight cone: {:.1} mm at the neck, widening {:.1} mm per 10 cm", r0 * 2000.0, tan * 200.0), Bore::Profile { .. } => "free profile (a radius at every cell)".to_string() }));
-    ui.label(format!("mouthpiece volume {:.1} cc; open-hole length {:.0} mm; bell end correction {:.2}", vmp * 1e6, t_hole * 1000.0, m.end_corr));
+    ui.label(format!("{} {:.1} cc; open-hole length {:.0} mm; bell end correction {:.2}", if m.kind == Kind::Duduk { "reed compliance as a volume" } else { "mouthpiece volume" }, vmp * 1e6, t_hole * 1000.0, m.end_corr));
     ui.label(format!("air at {:.0} °C: sound travels at {:.0} m/s", m.air_c, c));
     group(ui, "Reed, at this breath");
     let close = if par.k_reed > 0.0 { par.k_reed * d.h } else { par.pM };
@@ -656,7 +696,7 @@ impl eframe::App for App {
                     ui.label("blowing pressure").on_hover_text(help("blowing pressure"));
                     for v in [&mut p.g_pp, &mut p.g_mf, &mut p.g_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.1..=2.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
-                    ui.label("reed opening (mm)").on_hover_text(help("reed opening (mm)"));
+                    ui.label(if kind == Kind::Duduk { "reed slit height (mm)" } else { "reed opening (mm)" }).on_hover_text(wd.gap);
                     for v in [&mut p.H_pp, &mut p.H_mf, &mut p.H_ff] {
                         let mut mm = *v * 1000.0;
                         if ui.add(egui::DragValue::new(&mut mm).range(0.05..=3.5).speed(0.005).max_decimals(3)).changed() { *v = mm / 1000.0; params_changed = true }
@@ -667,6 +707,7 @@ impl eframe::App for App {
                     ui.end_row();
                 });
                 params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false);
+                if kind == Kind::Duduk { ui.label(egui::RichText::new("The lips cushion the flat end of the cane; there is no mouthpiece and nothing to bite against.").small().color(egui::Color32::from_gray(140))); }
                 if kind == Kind::Saxophone { params_changed |= slider(ui, "lip position on the palm keys x", &mut p.lip_palm, 0.5..=1.2, false); }
                 if kind != Kind::Duduk {                        // a duduk has one register
                     group(ui, wd.upper);
