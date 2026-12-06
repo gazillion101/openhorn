@@ -1,0 +1,62 @@
+{
+  "statements": [
+    {
+      "fact": "Written range always A3 to D5 (notation in C for every key); a written C sounds the key note of the instrument; 16 notes by fingers alone up to all holes open; the two highest semitones by pinching the lips; total an octave and a fourth, 18 fingerings; lowest note played with eight fingers; the tuning ('belly') hole note is not counted",
+      "source": "La Maison du Duduk, 'Range of the Duduk'",
+      "url": "https://maisonduduk.com/en/blogs/schemas-legendes-et-appellations/tessiture-du-duduk",
+      "read_directly": "via page summary"
+    },
+    {
+      "fact": "Eight-hole duduk (not counting the thumb hole) plays ten successive diatonic notes with simple fingering, or sixteen chromatic notes by half-covering; 'an A duduk can play all the notes from F# to the A more than an octave higher'; lips and half-holing give any pitch in between",
+      "source": "Wikipedia 'Duduk' (pointer only)",
+      "url": "https://en.wikipedia.org/wiki/Duduk",
+      "read_directly": true
+    },
+    {
+      "fact": "10 holes, 2 back + 8 front; range about an octave and a fourth; a tone higher with the lips, a further semitone for experienced players; bend up to about 230 cents on the top fingering",
+      "source": "Maugeais & Dalmont 2024",
+      "read_directly": false
+    },
+    {
+      "fact": "Never overblown in traditional styles; if overblown it would give a twelfth above the fundamental; range roughly a ninth with the basic 7 holes + thumb (mey/duduk); lip can bend a note 'enough to play any interval'",
+      "source": "Lark in the Morning article",
+      "url": "https://larkinthemorning.com/blogs/articles/the-duduk-mey-history-info-and-set-up",
+      "read_directly": "via page summary"
+    },
+    {
+      "fact": "Second register cannot be played because the reed is heavily damped with a very low resonance frequency",
+      "source": "Maugeais & Dalmont, CFA 2025 abstract (HAL hal-05365963)",
+      "read_directly": true
+    },
+    {
+      "fact": "Keys offered by a maker: A, Bb, G, C, D and others; A is the most common; same fingering in all keys",
+      "source": "armenianduduk.am FAQ",
+      "url": "https://armenianduduk.am/newversion/faq.html"
+    }
+  ],
+  "derived_for_A_duduk": {
+    "DERIVED_BY_ME": true,
+    "rule": "written C -> sounding A, i.e. sounding = written minus a minor third",
+    "sounding_range_fingers": "F#3 to A4 (written A3 to C5); agrees with Wikipedia's 'F# to A'",
+    "sounding_range_with_lips": "up to B4 (written D5)",
+    "diatonic_scale_sounding": [
+      "F#3",
+      "G#3",
+      "A3",
+      "B3",
+      "C#4",
+      "D4",
+      "E4",
+      "F#4",
+      "G#4",
+      "A4"
+    ],
+    "diatonic_scale_note": "Assumes the written 'natural' scale is A3 B3 C4 D4 E4 F4 G4 A4 B4 C5. I did not obtain a text fingering chart that confirms which hole gives which note (the charts I found are images). Pitches in Hz for F#3 = 185.0 at A4 = 440 (my arithmetic)."
+  },
+  "not_verified": [
+    "hole-by-hole note assignment",
+    "which fingers / whether the 8th front hole is the low pinky hole",
+    "note sounded by the tuning (belly) hole",
+    "the Acta paper's Table 1 fingering names (G-1 ... C+1)"
+  ]
+}
