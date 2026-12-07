@@ -632,10 +632,10 @@ atLeast1 zero    = 1
 atLeast1 (suc n) = suc n
 
 blown : ℕ → ℕ → ℕ
-blown h b = if b <ᵇ 7 then atLeast1 (h ∸ 3) else if b <ᵇ 14 then atLeast1 (h ∸ 2) else if b <ᵇ 24 then atLeast1 (h ∸ 1)
-            else if b <ᵇ 112 then h else if b <ᵇ 119 then h + 1 else if b <ᵇ 124 then h + 2 else h + 3
+blown h b = if b <ᵇ 20 then atLeast1 (h ∸ 2) else if b <ᵇ 40 then atLeast1 (h ∸ 1)
+            else if b <ᵇ 85 then h else if b <ᵇ 106 then h + 1 else h + 2
 
-blown-ex : (blown 4 60 ≡ᵇ 4) ∧ (blown 4 30 ≡ᵇ 4) ∧ (blown 4 111 ≡ᵇ 4) ∧ (blown 4 115 ≡ᵇ 5) ∧ (blown 4 127 ≡ᵇ 7) ∧ (blown 4 20 ≡ᵇ 3) ∧ (blown 2 0 ≡ᵇ 1) ∧ (blown 12 120 ≡ᵇ 14) ≡ true
+blown-ex : (blown 4 60 ≡ᵇ 4) ∧ (blown 4 40 ≡ᵇ 4) ∧ (blown 4 84 ≡ᵇ 4) ∧ (blown 4 85 ≡ᵇ 5) ∧ (blown 4 105 ≡ᵇ 5) ∧ (blown 4 127 ≡ᵇ 6) ∧ (blown 4 30 ≡ᵇ 3) ∧ (blown 2 0 ≡ᵇ 1) ∧ (blown 12 120 ≡ᵇ 14) ≡ true
 blown-ex = refl
 
 -- Both harmonics at once (owner, 2026-12-06: "real fujara has this wonderful mode when both harmonics are playing";
@@ -649,10 +649,16 @@ near : ℕ → ℕ → Bool
 near t b = (t <ᵇ b + 2) ∧ (b <ᵇ t + 2)
 
 between : ℕ → Bool
-between b = near 7 b ∨ near 14 b ∨ near 24 b ∨ near 112 b ∨ near 119 b ∨ near 124 b
+between b = near 20 b ∨ near 40 b ∨ near 85 b ∨ near 106 b
 
-between-ex : not (between 110) ∧ between 111 ∧ between 112 ∧ between 113 ∧ not (between 114) ∧ not (between 60) ∧ between 13 ∧ not (between 127) ≡ true
+between-ex : not (between 83) ∧ between 84 ∧ between 85 ∧ between 86 ∧ not (between 87) ∧ not (between 60) ∧ between 19 ∧ not (between 127) ≡ true
 between-ex = refl
+
+-- Third reading of the boundaries (owner, 2026-12-06: "I want a real fujara logic, but with the main harmonic at
+-- medium breath. I still should be able to jump to second and third"). Ours, to confirm (2026-12-06): the breath
+-- chooses the harmonic over its whole range, in five bands: below 20 two harmonics under the fingered one, 20 to 39
+-- one under, 40 to 84 the fingered one (in tune), 85 to 105 one above, from 106 two above. This replaces the
+-- numbers in the notes above.
 
 -- Gnus fistula: the baroque chart.
 fistula-chart : (closed fistula 65 ≡ᵇ 255) ∧ (closed fistula 67 ≡ᵇ 254) ∧ (closed fistula 81 ≡ᵇ 124) ∧ (halved fistula 81 ≡ᵇ 128)

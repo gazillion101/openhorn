@@ -57,6 +57,15 @@ no softer at the pipe). `fujara_legato.py` (44 notes slurred, four phrases): in 
 within 2) 44 of 44 at breaths 40, 50, 70 and 108, 40 of 44 at 28.
 The overblowing and passing tests above were made with the old boundaries.
 
+## Real fujara logic, the main harmonic at medium breath (owner, 2026-12-06)
+"I want a real fujara logic, but with the main harmonic at medium breath. I still should be able to jump to second
+and third." The breath now chooses the harmonic over its whole range, in five bands (spec `blown`): below 20 two
+under the fingered harmonic, 20 to 39 one under, 40 to 84 the fingered one, 85 to 105 one above, from 106 two above.
+`fujara_overblow.py` (8 keys, 7 breaths): right harmonic 48 of 56; the fingered one at 45, 62 and 80 (24 of 24,
+in tune), one and two above at 95 and 118 (16 of 16, 2 to 7 cents sharp of the exact harmonic), one under at 30
+(7 of 8: the 1st harmonic does not speak); at 10 the pipe hardly sounds. Legato (`fujara_legato.py`) in tune 44 of
+44 at 45, 62 and 80.
+
 ## Not done
 The fujara's own voice: its breathy rustle, the rozfuk (the burst of high overtones falling at the start of a
 phrase), the three holes. Real dimensions. Nothing heard yet.
