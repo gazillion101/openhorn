@@ -153,7 +153,7 @@ proptest! {
 
     #[test]
     fn blown_matches(h in 0u32..40, b in 0u32..200) {
-        if let Some(v) = ask(&format!("wx.overtone {h} {b} 0")) { prop_assert_eq!(v["blown"].as_u64().unwrap(), blown(h, b) as u64); }
+        if let Some(v) = ask(&format!("wx.overtone {h} {b} 0")) { prop_assert_eq!((v["blown"].as_u64().unwrap(), v["between"].as_bool().unwrap()), (blown(h, b) as u64, between(b))); }
     }
 
     #[test]

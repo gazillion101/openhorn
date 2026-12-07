@@ -32,6 +32,14 @@ at the two softest breaths, the pipe does not follow (the 1st to 3rd harmonics s
 measurement of such quiet notes is doubtful). The playing test above (`mkfujara.py`) blows at 40, 70, 100 and 127,
 so since this change only its 70 row means "the fingered note".
 
+## Both harmonics at once (2026-12-06: "this wonderful mode when both harmonics are playing")
+Within 4 breath steps of a boundary the player aims between the two neighbouring harmonics and holds both
+(spec `between`). Aiming between them was not enough (one harmonic put the other out, or both stopped), nor was one
+jet driven by both holds. What works, and is not physics: each held harmonic drives its own share (0.8) of the jet,
+through a resonance narrow enough to keep its neighbour out (`Engine::jet_pair`). Measured: 2nd with 3rd and 6th
+with 7th within 3 dB of each other; pairs with the 4th or 8th harmonic have that one 15 to 20 dB down (those
+harmonics are weak on this pipe anyway). The zone is narrow: 8 breath steps of 127.
+
 ## Not done
 The fujara's own voice: its breathy rustle, the rozfuk (the burst of high overtones falling at the start of a
 phrase), the three holes. Real dimensions. Nothing heard yet.

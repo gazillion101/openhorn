@@ -586,6 +586,9 @@ pub struct Engine {
     e_lp: [f64; 2],
     e_hp: [f64; 2],
     e_bp: [f64; 2],
+    e_bp2: [f64; 2],
+    /// Two overtones held at once (Hz), instead of the one at the jet's note: a fujara between two harmonics.
+    pub jet_pair: Option<(f64, f64)>,
     e_hist: Vec<f64>,
     e_pos: usize,
     /// Frequency of the note the player aims the jet at, Hz (on this horn at its own size).
@@ -717,6 +720,8 @@ impl Engine {
             e_lp: [0.0; 2],
             e_hp: [0.0; 2],
             e_bp: [0.0; 2],
+            e_bp2: [0.0; 2],
+            jet_pair: None,
             e_hist: vec![0.0; if m.embouchure.is_some() { 4096 } else { 0 }],
             e_pos: 0,
             jet_f: 440.0,
@@ -969,14 +974,28 @@ impl Engine {
                     self.e_lp[1] += k * (self.e_lp[0] - self.e_lp[1]);
                     vd = self.e_lp[1];
                 }
+                let mut pair_b: Option<f64> = None;
                 if j.focus > 0.0 {
                     // the player holds the overtone aimed at: a resonance at the note on the jet's wave, gain 1 and no
                     // delay at the note itself, less and out of step for the overtones beside it
-                    let f1 = 2.0 * (PI * self.jet_f * DT).sin();
+                    let (fa, fb) = self.jet_pair.unwrap_or((self.jet_f, 0.0));
+                    // two held at once: each resonance narrow enough to keep the other's harmonic out (as for the 2nd and 3rd)
+                    let qf = if fb > 0.0 { j.focus * ((fa + fb) / (5.0 * (fb - fa).abs().max(1.0))).max(1.0) } else { j.focus };
+                    let f1 = 2.0 * (PI * fa * DT).sin();
                     self.e_bp[0] += f1 * self.e_bp[1];
-                    let high = vd - self.e_bp[0] - self.e_bp[1] / j.focus;
+                    let high = vd - self.e_bp[0] - self.e_bp[1] / qf;
                     self.e_bp[1] += f1 * high;
-                    vd = self.e_bp[1] / j.focus;
+                    let held = self.e_bp[1] / qf;
+                    pair_b = None;
+                    if fb > 0.0 {
+                        // between two harmonics the player holds both
+                        let f2 = 2.0 * (PI * fb * DT).sin();
+                        self.e_bp2[0] += f2 * self.e_bp2[1];
+                        let high = vd - self.e_bp2[0] - self.e_bp2[1] / qf;
+                        self.e_bp2[1] += f2 * high;
+                        pair_b = Some(self.e_bp2[1] / qf);
+                    }
+                    vd = held;
                 }
                 if j.hp > 0.0 {
                     // a jet amplifies slow waves less (its growth falls with the Strouhal number): two high-pass poles
@@ -992,6 +1011,11 @@ impl Engine {
                 let bj = 0.4 * j.h;
                 let bw = if j.widen == 0.0 { j.b } else { j.b * (440.0 / self.jet_f).powf(j.widen).clamp(1.0, 2.2) };     // up to 2.2 times the width; never narrower than `b`
                 let mut q = bw * bj * uj * ((eta - w * j.angle.to_radians().tan()) / bj).tanh();
+                if let Some(vb) = pair_b {
+                    // not physics: between two harmonics each drives half of the jet on its own, so that neither puts the other out
+                    let eta_b = (j.growth * w / j.h).exp() * (j.h / uj) * vb;
+                    q = 0.8 * q + 0.8 * bw * bj * uj * ((eta_b - w * j.angle.to_radians().tan()) / bj).tanh();
+                }
                 if j.noise > 0.0 {
                     self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
                     q += bw * bj * uj * j.noise * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
@@ -1172,6 +1196,7 @@ impl Engine {
         self.e_lp = [0.0; 2];
         self.e_hp = [0.0; 2];
         self.e_bp = [0.0; 2];
+        self.e_bp2 = [0.0; 2];
         self.e_hist.iter_mut().for_each(|x| *x = 0.0);
         self.last = 0.0;
         self.resets += 1;

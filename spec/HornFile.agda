@@ -76,11 +76,12 @@ open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _<ᵇ_; _≡ᵇ_)
-open import WxControl using (Kind; saxophone; clarinet; duduk; flute; kaval; ney; trumpet; trombone; horn; tuba; recorder; ganassi; fistula; chindinkalu; fujara; lowNote; firstTop)
+open import WxControl using (Kind; saxophone; clarinet; duduk; flute; kaval; ney; trumpet; trombone; horn; tuba; recorder; ganassi; fistula; chindinkalu; fujara; oboe; lowNote; firstTop)
 
 toneHoles palmHoles : Kind → ℕ
 toneHoles saxophone = firstTop saxophone ∸ lowNote saxophone     -- one for each step of the first register
 toneHoles clarinet  = firstTop clarinet ∸ lowNote clarinet
+toneHoles oboe      = firstTop oboe ∸ lowNote oboe
 toneHoles duduk     = firstTop duduk ∸ lowNote duduk
 toneHoles flute     = firstTop flute ∸ lowNote flute
 toneHoles kaval     = 11                                         -- fewer holes than semitones (WxControl)
@@ -96,6 +97,7 @@ toneHoles chindinkalu = 0
 toneHoles fujara      = 0
 palmHoles saxophone = 5                  -- at most this many more above them (WxControl: palm keys)
 palmHoles clarinet  = 0
+palmHoles oboe      = 0
 palmHoles duduk     = 0
 palmHoles flute     = 0
 palmHoles kaval     = 0
@@ -172,6 +174,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 toneHoles-15 : toneHoles saxophone ≡ 15
 toneHoles-15 = refl
+
+toneHoles-oboe : toneHoles oboe ≡ 15
+toneHoles-oboe = refl
 
 toneHoles-clarinet : toneHoles clarinet ≡ 18
 toneHoles-clarinet = refl

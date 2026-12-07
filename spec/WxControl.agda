@@ -122,6 +122,12 @@
 --    (around B3), under 1 from F sharp 5 up.
 --  * A real fujara's three holes and its natural scale are not modelled. Outside 55 to 86 the horn is scaled by
 --    octaves as for the other kinds.
+-- Oboe (owner, 2026-12-06: "lets add oboe"). Ours, to confirm (2026-12-06):
+--  * `oboe`: a narrow cone with a double reed, which overblows the octave. Lowest note B flat 3 (58); the bell note
+--    and 15 holes, one per semitone, give the first register up to C sharp 5 (73); the second register, D5 (74) to
+--    C sharp 6 (85), is the same fingerings an octave up with an octave vent open. No half holes, no forked
+--    fingerings, no third register: above 85 the horn is scaled by octaves as for the other kinds (a real oboe
+--    goes on to about G6 on its third register).
 module WxControl where
 
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
@@ -130,11 +136,12 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _*_; _<ᵇ_; _≡�
 
 -- The kinds of instrument (a horn file names one; Oracle: "wx.kinds").
 data Kind : Set where
-  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula chindinkalu fujara : Kind
+  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula chindinkalu fujara oboe : Kind
 
 lowNote firstTop register : Kind → ℕ
 lowNote  saxophone = 49
 lowNote  clarinet  = 50
+lowNote  oboe       = 58
 lowNote  duduk     = 54
 lowNote  flute     = 60
 lowNote  kaval     = 62
@@ -150,6 +157,7 @@ lowNote  chindinkalu = 67
 lowNote  fujara      = 55
 firstTop saxophone = 64      -- top of the first register
 firstTop clarinet  = 68
+firstTop oboe       = 73
 firstTop duduk     = 66      -- its only register
 firstTop flute     = 73
 firstTop kaval     = 73
@@ -165,6 +173,7 @@ firstTop chindinkalu = 86
 firstTop fujara      = 86
 register saxophone = 12      -- semitones the second register sounds above the first with the same fingering
 register clarinet  = 19
+register oboe       = 12
 register duduk     = 12      -- never used: no note on the horn is above its first register
 register flute     = 12
 register kaval     = 12
@@ -184,6 +193,7 @@ register fujara      = 12
 topNote : Kind → (toneHoles : ℕ) → ℕ
 topNote saxophone h = 61 + h
 topNote clarinet  h = 82
+topNote oboe       h = 85
 topNote duduk     h = 66
 topNote flute     h = 85
 topNote kaval     h = 85
@@ -262,6 +272,7 @@ neyRung n = 6
 rung : Kind → ℕ → ℕ
 rung saxophone s = s
 rung clarinet  s = s
+rung oboe       s = s
 rung duduk     s = s
 rung flute     s = s
 rung kaval     s = if s <ᵇ 2 then 3 else (s + 2) ⊓ 11
@@ -279,6 +290,7 @@ rung fujara      s = 0
 halfAt : Kind → ℕ → Bool
 halfAt saxophone s = false
 halfAt clarinet  s = false
+halfAt oboe       s = false
 halfAt duduk     s = false
 halfAt flute     s = false
 halfAt kaval     s = s ≡ᵇ 1
@@ -296,6 +308,7 @@ halfAt fujara      s = false
 lipAt : Kind → ℕ → ℕ
 lipAt saxophone s = 0
 lipAt clarinet  s = 0
+lipAt oboe       s = 0
 lipAt duduk     s = 0
 lipAt flute     s = 0
 lipAt kaval     s = s ∸ 9
@@ -402,6 +415,11 @@ clarinet-registers : (holes clarinet 50 ≡ᵇ 0) ∧ (holes clarinet 68 ≡ᵇ 
                    ∧ (holes clarinet 69 ≡ᵇ 0) ∧ vent clarinet 69 ∧ (holes clarinet 82 ≡ᵇ 13) ≡ true
 clarinet-registers = refl
 
+-- Oboe: 15 holes in the first register, the second an octave above with the vent.
+oboe-registers : (holes oboe 58 ≡ᵇ 0) ∧ (holes oboe 73 ≡ᵇ 15) ∧ not (vent oboe 73) ∧ (holes oboe 74 ≡ᵇ 4) ∧ vent oboe 74 ∧ (holes oboe 85 ≡ᵇ 15)
+               ∧ inRange oboe 85 ∧ (Place.onHorn (place oboe 85 86) ≡ᵇ 74) ≡ true
+oboe-registers = refl
+
 -- One octave above the clarinet's top note: the same fingering as an octave below, on a horn half the size.
 clarinet-above : (Place.onHorn (place clarinet 82 83) ≡ᵇ 71) ∧ (Place.onHorn (place clarinet 82 49) ≡ᵇ 61) ≡ true
 clarinet-above = refl
@@ -444,6 +462,7 @@ ney-notes = refl
 secondPartial : Kind → ℕ
 secondPartial saxophone = 0
 secondPartial clarinet  = 0
+secondPartial oboe       = 0
 secondPartial duduk     = 0
 secondPartial flute     = 0
 secondPartial kaval     = 0
@@ -498,6 +517,7 @@ nth (x ∷ r) (suc i) = nth r i
 closedChart halvedChart : Kind → List ℕ
 closedChart saxophone = []
 closedChart clarinet  = []
+closedChart oboe       = []
 closedChart duduk     = []
 closedChart flute     = []
 closedChart kaval     = []
@@ -513,6 +533,7 @@ closedChart chindinkalu = []
 closedChart fujara      = []
 halvedChart saxophone = []
 halvedChart clarinet  = []
+halvedChart oboe       = []
 halvedChart duduk     = []
 halvedChart flute     = []
 halvedChart kaval     = []
@@ -545,6 +566,7 @@ recorder-chart = refl
 overtoneChart : Kind → List ℕ
 overtoneChart saxophone   = []
 overtoneChart clarinet    = []
+overtoneChart oboe         = []
 overtoneChart duduk       = []
 overtoneChart flute       = []
 overtoneChart kaval       = []
@@ -571,6 +593,7 @@ stopped k m = (overtone k m) % 2 ≡ᵇ 1
 scaled : Kind → Bool
 scaled saxophone   = false
 scaled clarinet    = false
+scaled oboe         = false
 scaled duduk       = false
 scaled flute       = false
 scaled kaval       = false
@@ -613,6 +636,19 @@ blown h b = if b <ᵇ 19 then atLeast1 (h ∸ 3) else if b <ᵇ 32 then atLeast1
 
 blown-ex : (blown 4 60 ≡ᵇ 4) ∧ (blown 4 95 ≡ᵇ 5) ∧ (blown 4 127 ≡ᵇ 7) ∧ (blown 4 40 ≡ᵇ 3) ∧ (blown 2 0 ≡ᵇ 1) ∧ (blown 12 110 ≡ᵇ 14) ≡ true
 blown-ex = refl
+
+-- Both harmonics at once (owner, 2026-12-06: "real fujara has this wonderful mode when both harmonics are playing").
+-- Ours, to confirm (2026-12-06): within 4 breath steps of a boundary of `blown` (from 4 below it to 3 above) the
+-- two neighbouring harmonics sound together: `blown h (b ∸ 4)` and `blown h (b + 4)`. This replaces the hold past a
+-- boundary mentioned above.
+near : ℕ → ℕ → Bool
+near t b = (t <ᵇ b + 5) ∧ (b <ᵇ t + 4)
+
+between : ℕ → Bool
+between b = near 19 b ∨ near 32 b ∨ near 45 b ∨ near 90 b ∨ near 102 b ∨ near 115 b
+
+between-ex : not (between 85) ∧ between 86 ∧ between 90 ∧ between 93 ∧ not (between 94) ∧ not (between 60) ∧ between 15 ∧ not (between 127) ≡ true
+between-ex = refl
 
 -- Gnus fistula: the baroque chart.
 fistula-chart : (closed fistula 65 ≡ᵇ 255) ∧ (closed fistula 67 ≡ᵇ 254) ∧ (closed fistula 81 ≡ᵇ 124) ∧ (halved fistula 81 ≡ᵇ 128)
