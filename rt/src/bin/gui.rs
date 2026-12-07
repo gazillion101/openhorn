@@ -162,6 +162,10 @@ struct App {
     midi_name: String,
     model: Model,
     peak_hold: f64,
+    /// The tuner: when it last measured, what it found (Hz; 0 = no steady pitch), and when it last wrote to the log.
+    tuner_at: std::time::Instant,
+    tuner_hz: f64,
+    tuner_log: std::time::Instant,
     _stream: cpal::Stream,
     _midi: Option<midir::MidiInputConnection<()>>,
     /// On-screen keyboard: breath it plays with (0..127), octave shift of the computer keys, whether it is sounding.
@@ -561,6 +565,26 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     ui.label(format!("resonance {:.0} Hz, lip damping {:.2}{}", par.fr, d.qr, if par.k_reed > 0.0 { format!(", stiffness {:.1} MPa/m", par.k_reed / 1e6) } else { String::new() }));
 }
 
+/// The pitch of a steady tone by autocorrelation (60 to 2500 Hz): the shortest period whose correlation is within a
+/// tenth of the best; 0 when the sound is too quiet or has no clear period.
+fn pitch_of(x: &[f32], fs: f64) -> f64 {
+    let n = x.len();
+    let mean = x.iter().sum::<f32>() / n as f32;
+    let x: Vec<f32> = x.iter().map(|v| v - mean).collect();
+    let e0: f32 = x.iter().map(|v| v * v).sum();
+    if e0 / (n as f32) < 1e-6 { return 0.0 }
+    let (l0, l1) = ((fs / 2500.0) as usize, (fs / 60.0) as usize);
+    let half = n - l1 - 1;
+    let ac: Vec<f32> = (0..=l1 + 1).map(|l| if l + 1 < l0 { 0.0 } else { (0..half).map(|i| x[i] * x[i + l]).sum::<f32>() }).collect();
+    let base: f32 = (0..half).map(|i| x[i] * x[i]).sum();
+    let peaks: Vec<usize> = (l0.max(1)..=l1).filter(|&l| ac[l] > ac[l - 1] && ac[l] >= ac[l + 1]).collect();
+    let best = peaks.iter().map(|&l| ac[l]).fold(0.0f32, f32::max);
+    if best < 0.5 * base { return 0.0 }
+    let Some(&l) = peaks.iter().find(|&&l| ac[l] > 0.9 * best) else { return 0.0 };
+    let d = (ac[l - 1] - ac[l + 1]) as f64 / (2.0 * (ac[l - 1] - 2.0 * ac[l] + ac[l + 1]) as f64 - 1e-20);
+    fs / (l as f64 + d)
+}
+
 /// A group title inside a tab.
 fn group(ui: &mut egui::Ui, title: &str) {
     ui.add_space(8.0);
@@ -605,6 +629,25 @@ impl eframe::App for App {
                     format!("sounding {} ({}{})  fingered on horn as {}  octave shift {:+}", note, names[note as usize % 12], note as i32 / 12 - 1, pl.on_horn, pl.oct)
                 };
                 ui.monospace(txt);
+                // the tuner: the pitch that actually leaves the engine, against the note asked for
+                if self.tuner_at.elapsed().as_millis() >= 150 {
+                    self.tuner_at = std::time::Instant::now();
+                    let x: Vec<f32> = { let g = sh.scope.lock().unwrap(); let (buf, pos) = &*g; (0..SCOPE).map(|i| buf[(*pos + i) % SCOPE]).collect() };
+                    self.tuner_hz = pitch_of(&x, 48000.0);
+                    if self.tuner_hz > 0.0 && note != 255 && self.tuner_log.elapsed().as_millis() >= 250 {
+                        self.tuner_log = std::time::Instant::now();
+                        let st = 12.0 * (self.tuner_hz / (440.0 * 2f64.powf((note as f64 - 69.0) / 12.0))).log2();
+                        println!("tuner {} note {} breath {} bend {} hz {:.1} off {:+.2} semitones", self.instruments[self.inst].name, note, sh.breath.load(Ordering::Relaxed), sh.bend.load(Ordering::Relaxed), self.tuner_hz, st);
+                    }
+                }
+                if self.tuner_hz > 0.0 && note != 255 {
+                    let st = 12.0 * (self.tuner_hz / (440.0 * 2f64.powf((note as f64 - 69.0) / 12.0))).log2();
+                    let near = st.round();
+                    let c = (st - near) * 100.0;
+                    let col = if near == 0.0 && c.abs() < 10.0 { egui::Color32::from_rgb(120, 220, 140) } else { egui::Color32::from_rgb(240, 160, 90) };
+                    ui.label(egui::RichText::new(if near == 0.0 { format!("measured {:.1} Hz: {:+.0} cents", self.tuner_hz, c) } else { format!("measured {:.1} Hz: {:+.0} semitones {:+.0} cents", self.tuner_hz, near, c) }).monospace().color(col))
+                        .on_hover_text("The pitch measured from the sound itself, against the note asked for.");
+                }
                 ui.separator();
                 ui.label("breath");
                 ui.add(egui::ProgressBar::new(breath).desired_width(120.0));
@@ -1233,7 +1276,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let app = App {
         sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), fine: false,
-        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
+        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };
     let opts = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([1250.0, 860.0]).with_title("OpenHorn").with_app_id("openhorn")
