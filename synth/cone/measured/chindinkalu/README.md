@@ -33,5 +33,13 @@ resonance on the jet's wave (`Jet::focus` 6, not physics; see `../fujara/README.
 Right overtone 79 of 80 (before: 70); the miss is the top note at the softest breath. Stopped notes sound 3 to 16
 cents above the exact multiple (a stopped end has no end correction), open ones within 6 cents up to the 16th.
 
+## Third pass (2026-12-06: "yeah better do a fujara scheme")
+The natural-overtone reading above is dropped. The chindinkalu now plays by the fujara's scheme
+(`../fujara/README.md`): the end always open, every note from G4 to D6 on the nearest harmonic, the pipe's length
+changed to bring it in tune. Its file is written by `mkfujara.py ... kind=chindinkalu` (the fujara's pipe and tuning
+table from G4 up); `mkchindinkalu.py` remains for the pipe and jet, and its own playing test is of the old scheme.
+So for now it is the fujara's upper two and a half octaves under another name. Playing test: as the fujara, 126 of
+128 over G3 to D6, the two misses the top two notes at the softest breath.
+
 ## Not done
 Breath choosing the overtone, as on the real thing. The lowest overtones (below the 4th harmonic). Nothing heard yet.

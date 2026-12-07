@@ -1,10 +1,31 @@
 {
- "note": "Chindinkalu flute: a fictitious instrument of the Star Wars films, of which only a long straight pipe is told. Ours: an overtone flute, a 28 mm pipe with a low G fundamental and no finger holes, blown through a duct, the far end open or stopped by a finger. synth/cone/measured/mkchindinkalu.py.",
+ "note": "Chindinkalu flute (fictitious; Star Wars), played by the fujara's scheme: a 28 mm pipe with a low G fundamental, blown through a duct; every note from G4 to D6 on the nearest harmonic, the pipe's length changed to bring it in tune. synth/cone/measured/mkfujara.py kind=chindinkalu.",
  "n_cells": 433,
  "apex": 0,
  "holes": [],
  "vents": [],
- "tune": [],
+ "tune": [
+  -5.779130313785632,
+  -5.530785506889891,
+  -3.2258387417740826,
+  -3.2341907937438807,
+  -3.2271007565637926,
+  -3.2122824059376365,
+  -1.2280908404286777,
+  -1.1903355097849528,
+  -1.1072463035975637,
+  1.0460924727454495,
+  0.904240543899229,
+  2.93142088061419,
+  2.9207553459177285,
+  2.871740771574776,
+  4.69579510442729,
+  6.2774926885539495,
+  6.392672369012425,
+  7.980149455533646,
+  7.903212605035401,
+  9.309366670628991
+ ],
  "params": {
   "fr": 2992.819641142625,
   "pM": 250.0,
@@ -60,7 +81,7 @@
  },
  "out_lp_hz": 6000.0,
  "hole_nl": 0.5,
- "out_gain": 15.0,
+ "out_gain": 12.0,
  "bore": {
   "rp": [
    0.014,
@@ -951,5 +972,5 @@
  },
  "finger_ms": 10.0,
  "jet_ms": 30.0,
- "fundamental_hz": 97.90802001953125
+ "fundamental_hz": 97.91
 }
