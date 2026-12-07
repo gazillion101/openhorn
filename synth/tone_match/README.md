@@ -101,3 +101,12 @@ has had its noise removed (Kenny G: 0.008), and on Rollins our render's floor is
 understood). Rule for now, ours, to confirm: noise = the match, not under the built presets' 0.02, not over 0.04.
 Not looked at: the chain's noise goes with breath squared, so soft notes get almost none; a real soft sax note is the
 breathiest. The horn's own reed_noise is fitted blind for the same reason (0.01 to 0.09 across the presets).
+
+## Noise that stayed after stopping (owner, 2026-12-07)
+It was the horn's own reed noise (a random part of the flow through the reed), not the effects' breath noise: with the
+controller at rest a little above 0 some air still flows, and it hissed at 40 to 50 dB under a played note, for ever.
+The built presets hid it (their level range turns soft breath down by 10 to 20 dB); the fitted ones have little of that
+(Rollins 2 dB), and reed openings at soft breath up to twice as large. Now the reed noise is full from breath 19 of 127
+up and falls with the square of the breath below (voice.rs; ours, to confirm): nothing is left at a resting breath of
+0 to 3, and 53 dB or more under the note at 8. Not changed: at a resting breath of 12 and more the fitted horns begin
+to sound (43 to 52 dB under), which is the horn speaking, not noise.
