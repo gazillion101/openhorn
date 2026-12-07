@@ -624,8 +624,7 @@ chindinkalu-chart = refl
 -- breath (45 to 89 of 127); blowing harder moves up the harmonics of that pipe one at a time (from 90, 102, 115),
 -- blowing softer moves down (below 45, 32, 19), never below the 1st. So the steps are the pipe's natural series
 -- (from the 4th harmonic: a major third, a fifth, a flat seventh above), not octaves. `blown h b`: the harmonic
--- sounding when harmonic `h` is fingered at breath `b`. The player may hold a harmonic 3 breath steps past a
--- boundary before it moves (not a rule here). The other kinds do not overblow by this rule.
+-- sounding when harmonic `h` is fingered at breath `b`. The other kinds do not overblow by this rule.
 atLeast1 : ℕ → ℕ
 atLeast1 zero    = 1
 atLeast1 (suc n) = suc n
@@ -637,17 +636,20 @@ blown h b = if b <ᵇ 19 then atLeast1 (h ∸ 3) else if b <ᵇ 32 then atLeast1
 blown-ex : (blown 4 60 ≡ᵇ 4) ∧ (blown 4 95 ≡ᵇ 5) ∧ (blown 4 127 ≡ᵇ 7) ∧ (blown 4 40 ≡ᵇ 3) ∧ (blown 2 0 ≡ᵇ 1) ∧ (blown 12 110 ≡ᵇ 14) ≡ true
 blown-ex = refl
 
--- Both harmonics at once (owner, 2026-12-06: "real fujara has this wonderful mode when both harmonics are playing").
--- Ours, to confirm (2026-12-06): within 4 breath steps of a boundary of `blown` (from 4 below it to 3 above) the
--- two neighbouring harmonics sound together: `blown h (b ∸ 4)` and `blown h (b + 4)`. This replaces the hold past a
--- boundary mentioned above.
+-- Both harmonics at once (owner, 2026-12-06: "real fujara has this wonderful mode when both harmonics are playing";
+-- then, of a first version with a wide band: "I expect double harmonics to show up at a certain blowing pressure, a
+-- transient. Now you are always sounding two. Not good"). Ours, to confirm (2026-12-06): two neighbouring harmonics
+-- sound together only in passing. While the breath rests within 1 step of a boundary of `blown` (`between`) they
+-- are `blown h (b ∸ 2)` and `blown h (b + 2)`; and for a quarter of a second after a harmonic that had sounded for
+-- 150 ms gives way to its neighbour, the old and the new one (timing: the player's, not a rule here). An attack,
+-- which runs through the boundaries faster than that, has none.
 near : ℕ → ℕ → Bool
-near t b = (t <ᵇ b + 5) ∧ (b <ᵇ t + 4)
+near t b = (t <ᵇ b + 2) ∧ (b <ᵇ t + 2)
 
 between : ℕ → Bool
 between b = near 19 b ∨ near 32 b ∨ near 45 b ∨ near 90 b ∨ near 102 b ∨ near 115 b
 
-between-ex : not (between 85) ∧ between 86 ∧ between 90 ∧ between 93 ∧ not (between 94) ∧ not (between 60) ∧ between 15 ∧ not (between 127) ≡ true
+between-ex : not (between 88) ∧ between 89 ∧ between 90 ∧ between 91 ∧ not (between 92) ∧ not (between 60) ∧ between 18 ∧ not (between 127) ≡ true
 between-ex = refl
 
 -- Gnus fistula: the baroque chart.

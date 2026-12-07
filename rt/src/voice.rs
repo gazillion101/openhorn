@@ -31,11 +31,15 @@ pub struct Voice {
     fine_breaths: Vec<f64>,
     fine_cents: Vec<Vec<f64>>,
     fine_note: usize,
-    /// An overtone flute that overblows: the harmonic fingered (0: not such a flute), twice the one aimed at, and the breath
+    /// An overtone flute that overblows: the harmonic fingered (0: not such a flute), the one aimed at, and the breath
     /// (0 to 127) at which that was last settled.
     harm: u32,
     harm_now: u32,
     harm_breath: u32,
+    /// Samples since the harmonic last changed; samples left of two sounding in passing; the breath rests on a boundary.
+    since: u32,
+    pair_left: u32,
+    on_edge: bool,
     /// Horn size in semitones (0 = the alto-sized horn as designed; -5 = a tenor-sized one; +7 soprano; -12 baritone).
     /// The fingering is taken for `note - size`, and the whole horn is scaled to sound `size` semitones higher.
     pub size: i32,
@@ -54,7 +58,7 @@ pub struct Voice {
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                harm: 0, harm_now: 0, harm_breath: 64, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
+                harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -91,7 +95,10 @@ impl Voice {
                     self.eng.set_stop(stopped(k, pl.on_horn), self.cur_note.is_none());        // an overtone flute: the end, and the jet aimed at the overtone itself
                     self.eng.set_jet_note(f * ot as f64 / 2.0);
                     self.harm = if scaled(k) { (ot / 2) as u32 } else { 0 };
-                    self.harm_now = 2 * self.harm;
+                    self.harm_now = self.harm;
+                    self.since = 0;
+                    self.pair_left = 0;
+                    self.on_edge = false;
                     self.eng.jet_pair = None;
                     self.harm_breath = 64;
                 } else
@@ -133,18 +140,40 @@ impl Voice {
     #[inline]
     pub fn sample_stereo(&mut self, breath: f64, lip: f64) -> (f64, f64) {
         if self.harm > 0 {
-            // overblowing: the breath chooses among the pipe's harmonics (spec `blown`, `between`)
+            // overblowing: the breath chooses among the pipe's harmonics (spec `blown`). Two sound together only in passing:
+            // for a quarter of a second after a settled harmonic gives way to its neighbour, and while the breath rests
+            // right on a boundary (spec `between`). A harmonic is settled after 150 ms, so an attack passes straight through.
+            const SETTLED: u32 = 7200;
+            const PASSING: u32 = 12000;
+            self.since = self.since.saturating_add(1);
+            let f = self.fundamental.unwrap_or(0.0);
+            if self.pair_left > 0 {
+                self.pair_left -= 1;
+                if self.pair_left == 0 && !self.on_edge { self.eng.jet_pair = None }
+            }
             let b = (breath * 127.0).round().clamp(0.0, 127.0) as u32;
-            if b.abs_diff(self.harm_breath) > 1 {
-                // twice the harmonic aimed at: near a boundary the player aims between the two neighbours and both sound
+            if b != self.harm_breath {
                 self.harm_breath = b;
-                let h2 = if between(b) { blown(self.harm, b.saturating_sub(4)) + blown(self.harm, b + 4) } else { 2 * blown(self.harm, b) };
-                if h2 != self.harm_now {
-                    self.harm_now = h2;
-                    if let Some(f) = self.fundamental {
-                        let (lo, hi) = (blown(self.harm, b.saturating_sub(4)), blown(self.harm, b + 4));
-                        self.eng.jet_pair = if between(b) && lo != hi { Some((f * lo as f64, f * hi as f64)) } else { None };
-                        self.eng.set_jet_note(f * h2 as f64 / 2.0);
+                let (lo, hi) = (blown(self.harm, b.saturating_sub(2)), blown(self.harm, b + 2));
+                let edge = between(b) && lo != hi && (self.on_edge || self.since >= SETTLED);
+                if edge {
+                    if !self.on_edge {
+                        self.on_edge = true;
+                        self.eng.jet_pair = Some((f * lo as f64, f * hi as f64));
+                        self.eng.set_jet_note(f * (lo + hi) as f64 / 2.0);
+                    }
+                } else {
+                    let h = blown(self.harm, b);
+                    let was_edge = std::mem::replace(&mut self.on_edge, false);
+                    if h != self.harm_now || was_edge {
+                        if was_edge { self.pair_left = PASSING }                    // both fade into the one
+                        else if self.since >= SETTLED {
+                            self.eng.jet_pair = Some((f * self.harm_now.min(h) as f64, f * self.harm_now.max(h) as f64));
+                            self.pair_left = PASSING;
+                        } else if self.pair_left == 0 { self.eng.jet_pair = None }
+                        if h != self.harm_now { self.since = 0 }
+                        self.harm_now = h;
+                        self.eng.set_jet_note(f * h as f64);
                     }
                 }
             }
