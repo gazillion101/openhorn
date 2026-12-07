@@ -4,10 +4,15 @@ import sys, os, json, subprocess, numpy as np, soundfile as sf
 import analyse as A, match as M, optimise as O
 recording, recp, model, bestp, W, outp, name, inst = sys.argv[1:9]; LOW, HIGH = int(sys.argv[9]), int(sys.argv[10])
 rec = json.load(open(recp)); best = json.load(open(bestp)); J = O.Job(recording, rec, model, W, min(22.0, len(rec["f0"]) * rec["hop"] / rec["fs"] - 0.5), LOW, HIGH); m, b = J.build(np.array(best["x"])); m0 = json.load(open(model))
+# A preset's reed values are written for the alto; the app scales them to the horn it is used on (gui.rs preset_params):
+# openings and width by 1/r, reed frequency and stiffness by r, r = 2^(the horn's pitch against the alto / 12). Ours are
+# the horn's own, so the opposite is applied here. (Left out at first: every fitted tenor and soprano preset played wrong.)
+R = 2 ** (m0.get("pitch", 0) / 12)
+def app(k, v): return v * R if k.startswith("H_") or k == "wid" else v / R if k in ("fr", "k_reed") else v
 p = json.load(open(os.path.join(M.RT, "presets/01_alto_1.json"))); p.pop("size", None); p.pop("transpose", None)
 p.update(name=name, instrument=inst, enh_drive=0.0, enh_drive_breath=0.0, enh_wet=0.0, filt_lo_hz=20000.0, filt_hi_hz=20000.0, filt_q=0.707, noise=0.0, hpf_hz=20.0, eq=[[f, 0.0, 1.0] for f in (200, 600, 1800, 3200, 6500)],
          res_wet=0.0, dyn_db=0.0, echo_mix=0.0, rev_mix=0.0, gain=1.0,
-         params={k: m["params"][k] for k, w, _, _ in O.SPACE if w == "p"}, model={k: m[k] for k, w, _, _ in O.SPACE if w == "m"})
+         params={k: app(k, m["params"][k]) for k, w, _, _ in O.SPACE if w == "p"}, model={k: m[k] for k, w, _, _ in O.SPACE if w == "m"})
 # single notes get their own embouchure where the fitted one does not make them speak (the vent changeover)
 import embouchure as E
 m["note_voicing"] = []; table, before, after = E.fit(m, LOW, HIGH, W); p["model"]["note_voicing"] = table; json.dump(p, open(outp, "w"), indent=1)
