@@ -978,7 +978,10 @@ impl eframe::App for App {
                     want = Some((k, self.kb_breath));
                     // the lip starts neutral wherever you press; dragging up from there bites the reed, down relaxes it
                     let y0 = resp.interact_pointer_pos().and(ui.input(|inp| inp.pointer.press_origin())).map(|o| o.y).unwrap_or(pos.y);
-                    lip = (((y0 - pos.y) / (r.height() * 0.6)).clamp(-1.0, 1.0) * 8191.0) as i32;
+                    // the first sixth of the travel does nothing: a hand that wobbles on the key must not bite the reed
+                    // (owner, 2026-12-07: low tenor notes "thrown into the high register" from the keyboard)
+                    let d = ((y0 - pos.y) / (r.height() * 0.6)).clamp(-1.0, 1.0);
+                    lip = (d.signum() * ((d.abs() - 0.17).max(0.0) / 0.83) * 8191.0) as i32;
                 }
             }
             if want.is_none() && !ctx.wants_keyboard_input() {

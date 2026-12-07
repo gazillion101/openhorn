@@ -115,7 +115,7 @@
   "vent_h": 1.0,
   "vent_qr": 1.0,
   "vent_g": 1.0,
-  "low_g": 1.0,
+  "low_g": 0.8,
   "low_h": 1.0,
   "low_qr": 1.0,
   "low_below": 57,
