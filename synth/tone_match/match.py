@@ -3,6 +3,9 @@ nearest. usage: python match.py REC.json MODEL.json WORKDIR PRESET.json ...   (p
 import sys, os, json, subprocess, numpy as np
 import analyse as A
 RT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../rt")
+# OH_SIZE=N in the environment: every render plays the horn scaled to N semitones against the alto (replay --size), e.g.
+# the alto recorder at -5 for a tenor recorder; notes stay sounding notes. Ours, to confirm (2026-12-07).
+SIZE = ["--size", os.environ["OH_SIZE"]] if "OH_SIZE" in os.environ else []
 def line(a):
     """-> MIDI events [s, status, d1, d2]: the notes of the tracked line, the breath from its level."""
     f0 = np.array(a["f0"]); lev = np.array(a["level"]); dt = a["hop"] / a["fs"]; m = np.where(f0 > 0, np.round(69 + 12 * np.log2(np.maximum(f0, 1) / 440)), 0).astype(int)
@@ -31,7 +34,7 @@ def known(rec, ev):
         if on and i - since >= 2: out[i] = 440 * 2 ** ((on - 69) / 12)
     return out
 def render(model, evp, chain, out):
-    subprocess.run([RT + "/target/release/replay", model, evp, out] + (["--chain", chain] if chain else []), check=True, capture_output=True)
+    subprocess.run([RT + "/target/release/replay", model, evp, out] + (["--chain", chain] if chain else []) + SIZE, check=True, capture_output=True)
 def distance(e1, e2, bands, lo=120, hi=9000):
     d = np.array([a - b for a, b, f in zip(e1, e2, bands) if a is not None and b is not None and lo <= f <= hi]); return float(np.sqrt(((d - d.mean()) ** 2).mean())), d - d.mean()
 if __name__ == "__main__":

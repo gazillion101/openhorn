@@ -9,6 +9,11 @@ import analyse as A, match as M
 SPACE = [("fr", "p", .6, 1.7), ("pM", "p", .6, 1.7), ("wid", "p", .6, 1.7), ("a_lo", "p", .5, 2), ("lay_c", "p", .6, 1.7), ("k_reed", "p", .5, 2), ("lip_pos", "p", .7, 1.25),
          ("g_pp", "p", .7, 1.5), ("g_mf", "p", .7, 1.5), ("g_ff", "p", .7, 1.5), ("H_pp", "p", .5, 2), ("H_mf", "p", .5, 2), ("H_ff", "p", .5, 2), ("qr_pp", "p", .5, 2), ("qr_mf", "p", .5, 2), ("qr_ff", "p", .5, 2),
          ("vent_h", "p", .6, 1.7), ("vent_qr", "p", .6, 1.7), ("vent_g", "p", .8, 1.25), ("reed_noise", "p", .3, 4), ("out_lp_hz", "m", .5, 8), ("hole_nl", "m", .3, 3), ("breath_lo", "b", .7, 1.3), ("breath_span", "b", .4, 1.6)]
+# A horn with an air jet in place of a reed (recorders, flutes): the jet's own values ("j": in params.jet; "w" is the
+# jet's length, w_min and w_max together), the player's pressure and crossing time. Ours, to confirm (2026-12-07).
+JET_SPACE = [("pM", "p", .6, 1.7), ("g_pp", "p", .7, 1.5), ("g_mf", "p", .7, 1.5), ("g_ff", "p", .7, 1.5), ("H_pp", "p", .7, 1.4), ("H_mf", "p", .7, 1.4), ("H_ff", "p", .7, 1.4), ("vent_h", "p", .7, 1.4), ("vent_g", "p", .8, 1.25),
+             ("h", "j", .6, 1.7), ("w", "j", .7, 1.4), ("phase", "j", .7, 1.4), ("conv", "j", .7, 1.4), ("growth", "j", .6, 1.7), ("cut", "j", .4, 2.5), ("angle", "j", .25, 3), ("delta", "j", .6, 1.7), ("vena", "j", .7, 1.4),
+             ("noise", "j", .3, 4), ("balance", "j", .5, 1.5), ("out_lp_hz", "m", .5, 8), ("hole_nl", "m", .3, 3), ("breath_lo", "b", .7, 1.3), ("breath_span", "b", .4, 1.6)]
 def envelopes(X, df, f0, lev):
     """-> the envelope of the softer and of the louder half of the frames where the line sounds."""
     on = np.nonzero(f0)[0]; med = np.median(lev[on]); out = []
@@ -21,6 +26,8 @@ def dist(e, r, bands):
     return float(np.sqrt(np.mean(np.concatenate(d) ** 2))) if all(len(v) > 6 for v in d) else 40.0
 class Job:
     def __init__(s, recording, rec, model, W, secs, low=49, high=80):
+        global SPACE
+        if "jet" in json.load(open(model))["params"] and SPACE is not JET_SPACE: SPACE = JET_SPACE
         s.W = W; s.low, s.high = low, high; s.step, s.ccs, s.wfail, s.want = 2, None, 0.6, None; s.voicing = None; s.model = json.load(open(model)); s.bands = rec["bands"]; dt = rec["hop"] / rec["fs"]; f0 = np.array(rec["f0"]); n = int(secs / dt)
         dens = np.convolve(f0 > 0, np.ones(n), "valid"); i0 = int(dens.argmax()); s.t0 = i0 * dt; s.n = n                  # the stretch where the line sounds most
         x, fs = sf.read(recording); x = x.mean(1) if x.ndim > 1 else x; assert fs == 48000, "resample the recording to 48 kHz first: our render's frames are compared with its frames one for one"; X, df = A.frames(x, fs); lev = np.array(rec["level"])
@@ -34,7 +41,7 @@ class Job:
         for c in ccs:
             for n in notes: ev += [[t, 0x90, n, 100], [t, 0xB0, 2, c], [t + 0.36, 0xB0, 2, 0], [t + 0.38, 0x80, n, 0]]; want.append((t, n, c)); t += 0.5
         mp, ep, wp = (f"{s.W}/s{tag}.{e}" for e in ("json", "ev.json", "wav")); json.dump(m, open(mp, "w")); json.dump(ev, open(ep, "w"))
-        subprocess.run([M.RT + "/target/release/replay", mp, ep, wp, "--chain", s.W + "/bare.json", "--volume", "0.5"], check=True, capture_output=True, timeout=120)
+        subprocess.run([M.RT + "/target/release/replay", mp, ep, wp, "--chain", s.W + "/bare.json", "--volume", "0.5"] + M.SIZE, check=True, capture_output=True, timeout=120)
         y, fs = sf.read(wp); good = 0; bad = []
         for t, n, c in want:
             x = y[int((t + 0.16) * fs):int((t + 0.35) * fs)]; f = 440 * 2 ** ((n - 69) / 12); S = np.abs(np.fft.rfft(x * np.hanning(len(x)), 1 << 15)); fr = np.fft.rfftfreq(1 << 15, 1 / fs)
@@ -48,6 +55,8 @@ class Job:
         for (k, where, lo, hi), v in zip(SPACE, x):
             f = float(np.exp(np.clip(v, 0, 1) * np.log(hi / lo)) * lo)
             if where == "p": m["params"][k] *= f
+            elif where == "j":
+                for kk in (("w_min", "w_max") if k == "w" else (k,)): m["params"]["jet"][kk] *= f
             elif where == "m": m[k] = min(m[k] * f, 20000.0) if k == "out_lp_hz" else m[k] * f
             else: b[k] = f
         if s.voicing is not None: m["note_voicing"] = s.voicing      # single notes' own embouchure (embouchure.py), once fitted
@@ -59,7 +68,7 @@ class Job:
         return ev
     def run(s, x, tag):
         m, b = s.build(x); ev = s.events(b); mp, ep, wp = (f"{s.W}/o{tag}.{e}" for e in ("json", "ev.json", "wav")); json.dump(m, open(mp, "w")); json.dump(ev, open(ep, "w"))
-        try: subprocess.run([M.RT + "/target/release/replay", mp, ep, wp, "--chain", s.W + "/bare.json", "--volume", "0.5"], check=True, capture_output=True, timeout=120); sc = s.scale(m, tag)
+        try: subprocess.run([M.RT + "/target/release/replay", mp, ep, wp, "--chain", s.W + "/bare.json", "--volume", "0.5"] + M.SIZE, check=True, capture_output=True, timeout=120); sc = s.scale(m, tag)
         except Exception: return 60.0, {}
         y, fs = sf.read(wp); X, df = A.frames(y, fs); known = M.known(s.sub, ev)[:len(X)]; f0, lev = A.follow(X, df, known); k = min(len(f0), s.n)
         if not np.isfinite(y).all() or (f0 > 0).sum() < 20: return 50.0, {}

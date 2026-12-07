@@ -136,3 +136,16 @@ breath 8..34). The pressure the note starts at (`g_thr`, part of pM) raised: tru
 0.4 -> 0.5, horn 0.4 -> 0.6 with soft 0.62 -> 0.7 (5 -> 0 of 60). Soft is now made by the level range of the effects
 more than by the lips. Tuba: 13 dB louder than the other brass through the app and clipped at every breath
 (out_gain 9.67, cause not looked for); now 1.5.
+
+## Recorders (2026-12-07)
+The fit now takes horns with an air jet in place of a reed. `optimise.py` picks its parameters by the model: with
+`params.jet` it searches the jet (height, length, phase, speed and growth of the disturbance, cut-off, aim, source
+distance, vena contracta, turbulence, register balance), the player's pressure and crossing time, how dark the horn is
+heard and the hole loss (`JET_SPACE`). The ranges are ours, to confirm.
+
+A tenor recorder has no model of its own: `OH_SIZE=-5` in the environment makes every script play the alto recorder
+scaled a fourth larger (`replay --size`), and `mkpreset.py` writes `"resize": -5` into the preset, which the app applies
+as its horn size. A scaled baroque alto is not a measured tenor. Ours, to confirm.
+
+`fit_fx.py` and `fit_noise.py` take `low=` and `high=` (they used the alto saxophone's 49..80 for every horn, so notes
+above 80 of a soprano recording were left out of the effects fit).

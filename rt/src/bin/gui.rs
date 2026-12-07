@@ -63,6 +63,9 @@ struct Preset {
     name: String,
     chain: ChainParams,
     transpose: Option<i32>,
+    /// Semitones the horn is scaled for this preset ("resize"; none: as built). A tenor recorder is the alto at -5.
+    /// Ours, to confirm (2026-12-07).
+    resize: i32,
     params: serde_json::Value,
     /// The horn's own values a preset may set: "out_lp_hz" (how dark it is heard), "hole_nl" (loss at the holes) and
     /// "note_voicing" (single notes' own embouchure).
@@ -1068,7 +1071,7 @@ impl App {
             (c.rev_mix, c.rev_size, c.rev_damp) = (0.4, 0.9, 0.3);
         }
         self.transpose = pr.transpose.unwrap_or(self.instruments[i].transpose);
-        self.resize = 0;
+        self.resize = pr.resize;
         let mut model = self.instruments[i].model.clone();
         if let Some(v) = pr.model["out_lp_hz"].as_f64() { model.out_lp_hz = v.clamp(200.0, 20000.0) }
         if let Some(v) = pr.model["hole_nl"].as_f64() { model.hole_nl = v.clamp(0.0, 5.0) }
@@ -1240,7 +1243,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
     // also carry "name", "transpose", and the instrument it is for: "instrument" (alto, tenor, soprano, baritone,
     // clarinet, duduk) or, in older files, "size" (the saxophone's pitch against the alto).
-    let mut presets = vec![Preset { name: "As started".to_string(), chain: chain0.clone(), transpose: None, params: serde_json::Value::Null, model: serde_json::Value::Null, inst: None }];
+    let mut presets = vec![Preset { name: "As started".to_string(), chain: chain0.clone(), transpose: None, resize: 0, params: serde_json::Value::Null, model: serde_json::Value::Null, inst: None }];
     let mut add = |t: &str, fallback: &str| -> Result<(), Box<dyn std::error::Error>> {
         let (c, v): (ChainParams, serde_json::Value) = (serde_json::from_str(t)?, serde_json::from_str(t)?);
         let inst = match v["instrument"].as_str() {
@@ -1248,7 +1251,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             None => { let size = v["size"].as_i64().unwrap_or(0) as i32; instruments.iter().position(|i| i.model.kind == Kind::Saxophone && i.model.pitch == size) }
         };
         // a preset for an instrument that is not on offer is left out
-        if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), params: v["params"].clone(), model: v["model"].clone(), inst }) }
+        if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), resize: v["resize"].as_i64().unwrap_or(0).clamp(-12, 12) as i32, params: v["params"].clone(), model: v["model"].clone(), inst }) }
         Ok(())
     };
     for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/33_alto_6.json"), include_str!("../../presets/34_tenor_8.json"), include_str!("../../presets/35_soprano_3.json"), include_str!("../../presets/36_soprano_4.json"), include_str!("../../presets/37_soprano_5.json"), include_str!("../../presets/38_baritone_1.json"), include_str!("../../presets/39_baritone_2.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/31_tenor_6.json"), include_str!("../../presets/32_tenor_7.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/17_flute_1.json"), include_str!("../../presets/18_flute_2.json"), include_str!("../../presets/19_kaval_1.json"), include_str!("../../presets/20_kaval_2.json"), include_str!("../../presets/21_ney_1.json"), include_str!("../../presets/22_ney_2.json"), include_str!("../../presets/23_trumpet_1.json"), include_str!("../../presets/24_trumpet_2.json"), include_str!("../../presets/25_trombone_1.json"), include_str!("../../presets/26_trombone_2.json"), include_str!("../../presets/27_horn_1.json"), include_str!("../../presets/28_horn_2.json"), include_str!("../../presets/29_tuba_1.json"), include_str!("../../presets/30_tuba_2.json"), include_str!("../../presets/31_recorder_1.json"), include_str!("../../presets/32_recorder_2.json"), include_str!("../../presets/33_ganassi_1.json"), include_str!("../../presets/34_ganassi_2.json")] { add(t, "preset")? }
