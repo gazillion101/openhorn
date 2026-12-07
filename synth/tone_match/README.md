@@ -128,3 +128,11 @@ to 300 ms (longest at soft breath). With the lips moving at once (jet_ms 0 for t
 to 7 semitones through the range at breaths 25, 35, 60, time under half level: trumpet 54 -> 11 ms, trombone 56 -> 14,
 horn 109 -> 59, tuba 111 -> 54. Not solved: horn slurs around 60 to 63 (its unsteady top) still collapse for up to
 0.6 s; and a real slur is the lips and the valve moving together over some ms, which this is not.
+
+## Brass at soft breath wobbles; tuba too loud (owner, 2026-12-07)
+With the tongue letting go earlier, breath 8 to 18 now sounds, and there the mouth pressure sat right at the lips'
+threshold of oscillation: trumpet 52 to 58 half a semitone sharp with no steady pitch (16 of 66 cases, notes 52..79 at
+breath 8..34). The pressure the note starts at (`g_thr`, part of pM) raised: trumpet 0.4 -> 0.5 (0 of 66), trombone
+0.4 -> 0.5, horn 0.4 -> 0.6 with soft 0.62 -> 0.7 (5 -> 0 of 60). Soft is now made by the level range of the effects
+more than by the lips. Tuba: 13 dB louder than the other brass through the app and clipped at every breath
+(out_gain 9.67, cause not looked for); now 1.5.
