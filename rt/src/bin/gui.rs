@@ -124,7 +124,9 @@ fn words(kind: Kind) -> Words {
             about: "A clarinet as physics: a cylinder with its tone holes and bell, the mouthpiece and the reed, solved sample by sample. It overblows a twelfth because the tube is closed at the reed. No samples, no oscillators." },
         Kind::Duduk => Words { upper: "", vents: "register vents", neck: "body", mouth: "reed", gap: "Height of the slit at the flattened end of the cane, as the lips and the bridle hold it. A wet reed stands about 2 mm open by itself; the lips press it nearly shut. A looser lip opens it: louder and flatter.", straight: "grey: a straight tube",
             about: "A duduk as physics: a short cylinder with its tone holes and its reed, one wide tube of cane pressed flat at the end the player blows, with no mouthpiece, solved sample by sample. The reed is so slow that the pipe never jumps to a higher register: one octave on the horn, the rest by size. No samples, no oscillators." },
-        Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi | Kind::Fistula | Kind::Chindinkalu | Kind::Fujara => Words { upper: "Second register (relative to the first)", vents: "register vents (a flute has none)", neck: "cork", mouth: "embouchure hole", gap: "", straight: "grey: a straight tube",
+        Kind::Recorder | Kind::Ganassi | Kind::Fistula | Kind::Chindinkalu | Kind::Fujara => Words { upper: "Second register (relative to the first)", vents: "register vents (it has none)", neck: "block", mouth: "window", gap: "", straight: "grey: a straight tube",
+            about: "A duct flute as physics: a tube with its tone holes, and the air jet from the windway crossing the window and splitting on its edge, solved sample by sample. No reed; the jet's speed chooses the register. No samples, no oscillators." },
+        Kind::Flute | Kind::Kaval | Kind::Ney => Words { upper: "Second register (relative to the first)", vents: "register vents (a flute has none)", neck: "cork", mouth: "embouchure hole", gap: "", straight: "grey: a straight tube",
             about: "A flute as physics: a tube open at both ends with its tone holes, and the player's air jet crossing the embouchure hole and splitting on its edge, solved sample by sample. No reed; the jet's speed and length choose the register. No samples, no oscillators." },
     }
 }
@@ -350,6 +352,8 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     let wd = words(m.kind);
     ui.label("The air column the model solves. Its width is drawn three times too large to make the shape visible. Tone holes open as you finger.");
     let wide = 3.0;
+    let size_r = 2f64.powf(m.oversize as f64 / 12.0);              // the file's tube is this much larger than the instrument
+    let far_end = if wd.mouth == "window" { "foot" } else { "bell" };
     // ---- the tube, true proportions
     let w = ui.available_width().min(520.0);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(w, 210.0), egui::Sense::hover());
@@ -415,8 +419,8 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
         }
     }
     p.text(rect.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, if duct || m.embouchure.is_some() { wd.mouth } else { "mouthpiece and reed" }, egui::FontId::proportional(11.0), dim);
-    p.text(rect.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, "bell", egui::FontId::proportional(11.0), dim);
-    p.text(egui::pos2(rect.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, format!("{:.0} cm from the {} to the end, bell {:.0} mm across", len * 100.0, if duct && m.kind == Kind::Duduk { "tip of the reed" } else if duct { "tip of the mouthpiece" } else { wd.neck }, rp[n] * 2000.0), egui::FontId::proportional(11.0), dim);
+    p.text(rect.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, far_end, egui::FontId::proportional(11.0), dim);
+    p.text(egui::pos2(rect.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, format!("{:.0} cm from the {} to the end, {} {:.0} mm across", len * 100.0 / size_r, if duct && m.kind == Kind::Duduk { "tip of the reed" } else if duct { "tip of the mouthpiece" } else { wd.neck }, far_end, rp[n] * 2000.0 / size_r), egui::FontId::proportional(11.0), dim);
     // ---- diameter along the tube, stretched, against a straight cone through its ends
     // ---- the mouthpiece close up, true proportions: the reed's side flat below, the roof (baffle, then the chamber and the
     // start of the neck) above; the reed stands open at the tip and the lip sits where it presses
@@ -497,19 +501,19 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     let (rect2, _) = ui.allocate_exact_size(egui::vec2(w, 150.0), egui::Sense::hover());
     let p2 = ui.painter_at(rect2);
     p2.rect_filled(rect2, 4.0, egui::Color32::from_gray(14));
-    let dmax = rp[n] * 2000.0 * 1.05;
+    let dmax = rp.iter().cloned().fold(0.0, f64::max) * 2000.0 / size_r * 1.15;   // the widest place (a recorder narrows to the foot)
     let px = |i: usize| rect2.left() + 8.0 + (i as f32 / n as f32) * (rect2.width() - 16.0);
     let py = |dmm: f64| rect2.bottom() - 16.0 - (dmm / dmax) as f32 * (rect2.height() - 28.0);
-    for dmm in [20.0, 40.0, 60.0, 80.0, 100.0] {
-        if dmm < dmax {
+    for dmm in [5.0, 10.0, 20.0, 40.0, 60.0, 80.0, 100.0] {
+        if dmm < dmax && dmm > dmax / 6.0 {
             p2.line_segment([egui::pos2(rect2.left(), py(dmm)), egui::pos2(rect2.right(), py(dmm))], egui::Stroke::new(1.0, egui::Color32::from_gray(40)));
             p2.text(egui::pos2(rect2.left() + 4.0, py(dmm) - 1.0), egui::Align2::LEFT_BOTTOM, format!("{dmm:.0} mm"), egui::FontId::proportional(10.0), dim);
         }
     }
     let straight_end = (n as f64 * 0.8) as usize;                 // a cone through the neck end and a point before the bell
     let slope = (rp[straight_end] - rp[0]) / straight_end as f64;
-    p2.add(egui::Shape::line((0..=n).map(|i| egui::pos2(px(i), py((rp[0] + slope * i as f64) * 2000.0))).collect(), egui::Stroke::new(1.0, egui::Color32::from_gray(90))));
-    p2.add(egui::Shape::line((0..=n).map(|i| egui::pos2(px(i), py(rp[i] * 2000.0))).collect(), egui::Stroke::new(2.0, brass)));
+    p2.add(egui::Shape::line((0..=n).map(|i| egui::pos2(px(i), py((rp[0] + slope * i as f64) * 2000.0 / size_r))).collect(), egui::Stroke::new(1.0, egui::Color32::from_gray(90))));
+    p2.add(egui::Shape::line((0..=n).map(|i| egui::pos2(px(i), py(rp[i] * 2000.0 / size_r))).collect(), egui::Stroke::new(2.0, brass)));
     p2.text(egui::pos2(rect2.right() - 6.0, rect2.bottom() - 3.0), egui::Align2::RIGHT_BOTTOM, wd.straight, egui::FontId::proportional(10.0), dim);
     // ---- numbers
     let (c, _) = air(m.air_c);
@@ -677,7 +681,7 @@ impl eframe::App for App {
                     row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false);
                     sh.listen.store(self.listen, Ordering::Relaxed);
                     if self.model.membrane.is_some() {
-                        row(ui, "membrane buzz (thousandths; 0 = no membrane)", &mut self.buzz, 0..=1000, false);
+                        row(ui, "membrane buzz (0 = none)", &mut self.buzz, 0..=1000, false);
                         sh.buzz.store(self.buzz, Ordering::Relaxed);
                     }
                     // the picture shows what is fingered on the horn: the sounding note less the horn size
