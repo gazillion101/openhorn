@@ -122,7 +122,9 @@ struct Words {
 
 fn words(kind: Kind) -> Words {
     match kind {
-        Kind::Saxophone | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => Words { upper: "Upper register (relative to the lower)", vents: "octave vents", neck: "neck", mouth: "mouthpiece", gap: "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.", straight: "grey: a straight cone",
+        Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => Words { upper: "", vents: "vents (it has none: valves and slide are a change of length)", neck: "leadpipe", mouth: "mouthpiece", gap: "", straight: "grey: a straight cone",
+            about: "A brass instrument as physics: the tube with its mouthpiece cup and its bell, and the player's lips buzzing against it, solved sample by sample. The lips are tuned to the note and the tube answers with its nearest resonance. No reed, no samples, no oscillators." },
+        Kind::Saxophone => Words { upper: "Upper register (relative to the lower)", vents: "octave vents", neck: "neck", mouth: "mouthpiece", gap: "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.", straight: "grey: a straight cone",
             about: "A saxophone as physics: the air column with its tone holes, the mouthpiece and the reed, solved sample by sample. No samples, no oscillators." },
         Kind::Oboe => Words { upper: "Second register (relative to the first)", vents: "octave vents", neck: "staple", mouth: "reed", gap: "Height of the slit between the two blades at the tip.", straight: "grey: a straight cone",
             about: "An oboe as physics: a narrow cone with its tone holes and bell, and a double reed on its staple, solved sample by sample. It overblows the octave. No samples, no oscillators." },
@@ -437,7 +439,7 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
             p.circle_filled(c, if pass { 3.5 } else { 1.8 }, if pass { egui::Color32::from_rgb(120, 200, 255) } else { egui::Color32::from_gray(90) });
         }
     }
-    p.text(rect.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, if duct || m.embouchure.is_some() { wd.mouth } else { "mouthpiece and reed" }, egui::FontId::proportional(11.0), dim);
+    p.text(rect.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, if duct || m.embouchure.is_some() { wd.mouth } else if m.kind.brass() { "mouthpiece and lips" } else { "mouthpiece and reed" }, egui::FontId::proportional(11.0), dim);
     p.text(rect.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, far_end, egui::FontId::proportional(11.0), dim);
     p.text(egui::pos2(rect.center().x, rect.bottom() - 6.0), egui::Align2::CENTER_BOTTOM, format!("{:.0} cm from the {} to the end, {} {:.0} mm across", len * 100.0 / size_r, if duct && m.kind == Kind::Duduk { "tip of the reed" } else if duct { "tip of the mouthpiece" } else { wd.neck }, far_end, rp[n] * 2000.0 / size_r), egui::FontId::proportional(11.0), dim);
     // ---- diameter along the tube, stretched, against a straight cone through its ends
@@ -480,7 +482,7 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
         pm.text(rm.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, "into the body", egui::FontId::proportional(11.0), dim);
         pm.text(egui::pos2(rm.center().x, rm.bottom() - 5.0), egui::Align2::CENTER_BOTTOM,
             format!("side view; slit {:.2} mm high as played, {:.0} mm wide; the two sides of the cane meet to shut it", d.h * 1000.0, par.wid * 1000.0), egui::FontId::proportional(11.0), dim);
-    } else if duct {
+    } else if duct && !m.kind.brass() {
         group(ui, "Mouthpiece, reed and lip");
         let (rm, _) = ui.allocate_exact_size(egui::vec2(w, 150.0), egui::Sense::hover());
         let pm = ui.painter_at(rm);
@@ -560,6 +562,14 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
         ui.label(format!("you blow {:.0} Pa: the jet leaves the lips at {:.0} m/s through a slit {:.1} mm high and {:.0} mm wide", pj, uj, j.h * 1000.0, j.b * 1000.0));
         ui.label(format!("lips to the edge {:.1} mm, crossed in {:.2} of the note's period; aimed {:.1} degrees into the hole, {:.2} mm off the edge", w * 1000.0, if uj > 1.0 { w / (j.conv * uj) * f } else { 0.0 }, j.angle, w * j.angle.to_radians().tan() * 1000.0));
         ui.label(format!("the hole is {:.1} mm across, a quarter under the lip", e.radius * 2000.0));
+        return;
+    }
+    if m.kind.brass() {
+        let l = &par.lips;
+        group(ui, "Lips, at this breath");
+        ui.label(format!("you blow {:.1} kPa at the note the lip mass is set for ({:.0} Hz); more for higher notes, less for lower", d.pm / 1000.0, l.mu_at));
+        ui.label(format!("lips tuned to {:.2} of the note, {:.2} mm open at rest and {:.0} mm wide, quality factor {:.0}", l.ratio, l.h0 * 1000.0, l.width * 1000.0, l.q));
+        ui.label(if l.tongue > 0.0 { format!("the tongue holds them shut below {:.1} kPa and lets go above {:.1} kPa", l.tongue / 2000.0, l.tongue / 1000.0) } else { "no tongue: a note grows from nothing".to_string() });
         return;
     }
     group(ui, "Reed, at this breath");
@@ -859,15 +869,16 @@ impl eframe::App for App {
                 });
 
                 } else {
-                ui.label("The physical model itself: what the player does, the reed, the air in the bore.");
-                group(ui, "Player (what breath does to the reed)");
+                ui.label(if kind.brass() { "The physical model itself: what the player does, the lips, the air in the bore." } else { "The physical model itself: what the player does, the reed, the air in the bore." });
+                group(ui, if kind.brass() { "Player (what breath does to the lips)" } else { "Player (what breath does to the reed)" });
                 let p = &mut self.params;
                 ui.label(if p.g_thr > 0.0 { format!("Three anchors: soft (breath {:.0} %), medium ({:.0} %), full (100 %). The note starts to speak at {:.0} %.", p.b_pp * 100.0, p.b_mf * 100.0, p.b_thr * 100.0) } else { format!("Three anchors: soft (breath {:.0} %), medium ({:.0} %), full (100 %).", p.b_pp * 100.0, p.b_mf * 100.0) });
                 egui::Grid::new("player").show(ui, |ui| {
                     ui.label(""); ui.label("soft"); ui.label("medium"); ui.label("full"); ui.end_row();
-                    ui.label("blowing pressure").on_hover_text(help("blowing pressure"));
+                    ui.label("blowing pressure").on_hover_text(if kind.brass() { "Mouth pressure at soft, medium and full breath, as a part of the blowing pressure under Lips. Higher is louder and brighter." } else { help("blowing pressure") });
                     for v in [&mut p.g_pp, &mut p.g_mf, &mut p.g_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.1..=2.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
+                    if !kind.brass() {
                     ui.label(if kind == Kind::Duduk { "reed slit height (mm)" } else if kind.jet() { "jet travel (1 = as set)" } else { "reed opening (mm)" }).on_hover_text(if kind.jet() { "How long the jet takes from the lips to the edge, against the model's own setting. Longer (lips further back) is flatter and leans to the lower register; shorter is sharper and leans to the upper." } else { wd.gap });
                     for v in [&mut p.H_pp, &mut p.H_mf, &mut p.H_ff] {
                         let mut mm = *v * 1000.0;
@@ -877,11 +888,12 @@ impl eframe::App for App {
                     ui.label("lip damping").on_hover_text(help("lip damping"));
                     for v in [&mut p.qr_pp, &mut p.qr_mf, &mut p.qr_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.02..=3.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
+                    }
                 });
-                if !kind.jet() { params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false); }
+                if !kind.jet() && !kind.brass() { params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false); }
                 if kind == Kind::Duduk { ui.label(egui::RichText::new("The lips cushion the flat end of the cane; there is no mouthpiece and nothing to bite against.").small().color(egui::Color32::from_gray(140))); }
                 if kind == Kind::Saxophone { params_changed |= slider(ui, "lip position on the palm keys x", &mut p.lip_palm, 0.5..=1.2, false); }
-                if kind != Kind::Duduk {                        // a duduk has one register
+                if kind != Kind::Duduk && !kind.brass() {       // a duduk has one register; brass has no register vent
                     group(ui, wd.upper);
                     params_changed |= slider(ui, "blowing pressure x", &mut p.vent_g, 0.5..=2.5, false);
                     params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
@@ -899,6 +911,7 @@ impl eframe::App for App {
                     params_changed |= slider(ui, "pressure rises with the note", &mut p.lips.rise, 0.0..=2.0, false);
                     params_changed |= slider(ui, "level balance (low notes up)", &mut p.lips.balance, 0.0..=2.5, false);
                     params_changed |= slider(ui, "tongue lets go at (Pa; 0 = no tongue)", &mut p.lips.tongue, 0.0..=5000.0, false);
+                    params_changed |= slider(ui, "tongue burst (0 = none)", &mut p.lips.kick, 0.0..=25.0, false);
                 }
                 if kind.jet() {
                     group(ui, "Jet");
@@ -916,7 +929,7 @@ impl eframe::App for App {
                     params_changed |= slider(ui, "lips farther for low notes", &mut p.jet.reach, 0.0..=2.0, false);
                     params_changed |= slider(ui, "level balance (low notes up)", &mut p.jet.balance, 0.0..=1.5, false);
                     ui.label(egui::RichText::new("A flute has no reed. The pressure rises with the note, in proportion to its frequency; the player keeps the jet's travel time a fixed part of the note's period.").small().color(egui::Color32::from_gray(140)));
-                } else {
+                } else if !kind.brass() {
                 group(ui, "Reed (can stop the note!)");
                 params_changed |= slider(ui, "reed resonance (Hz)", &mut p.fr, 400.0..=8000.0, true);
                 if p.k_reed > 0.0 {
@@ -961,7 +974,7 @@ impl eframe::App for App {
                 ui.label("Keyboard");
                 ui.spacing_mut().slider_width = 140.0;
                 ui.add(egui::Slider::new(&mut self.kb_breath, 10.0..=127.0).text("breath for the keys").fixed_decimals(0)).on_hover_text("How hard the keys blow, by mouse or computer keyboard.");
-                ui.label(egui::RichText::new(format!("hold a key and drag up to bite the reed, down to relax   computer keys: A W S E D F T G Y H U J K, Z/X octave ({:+})", self.kb_octave)).small().color(egui::Color32::from_gray(140)));
+                ui.label(egui::RichText::new(format!("hold a key and drag up to tighten the lip, down to relax   computer keys: A W S E D F T G Y H U J K, Z/X octave ({:+})", self.kb_octave)).small().color(egui::Color32::from_gray(140)));
             });
             let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 86.0), egui::Sense::click_and_drag());
             let p = ui.painter_at(rect);

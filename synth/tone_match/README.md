@@ -110,3 +110,12 @@ The built presets hid it (their level range turns soft breath down by 10 to 20 d
 up and falls with the square of the breath below (voice.rs; ours, to confirm): nothing is left at a resting breath of
 0 to 3, and 53 dB or more under the note at 8. Not changed: at a resting breath of 12 and more the fitted horns begin
 to sound (43 to 52 dB under), which is the horn speaking, not noise.
+
+## Brass starts late (owner, 2026-12-07: "Starts late, attack is wrong")
+The tongue held the lips shut until the mouth pressure passed a threshold that sat at breath 18 of 127 (horn 1100 Pa,
+trumpet 2200). The owner plays the brass mostly at breath 20 to 50 with a slow rise: a rise to 20 over 400 ms gave
+silence for 300 ms and then the whole note at once, and below 18 nothing at all. Thresholds now a little under half
+(horn 500, trumpet 1000, trombone 500, tuba 400 Pa). From the breath's start to a tenth of the note's level, mean over
+the range, breaths 12 to 100 and rises of 20 to 400 ms: horn 85 -> 39 ms, trumpet 85 -> 31, trombone 81 -> 35,
+tuba 99 -> 43; no silent notes at breath 12 (were all). Without any tongue the start is far later (190 ms), so it stays.
+Not solved: the level overshoots by 2 to 6 dB at the start (most on low notes); the pitch still takes as long to settle.
