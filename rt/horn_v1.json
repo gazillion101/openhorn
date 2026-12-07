@@ -91,7 +91,7 @@
    "rise": 0.75,
    "narrow": 0.0,
    "balance": 1.1,
-   "tongue": 1100.0, "kick": 14.0, "kick_below": 330.0
+   "tongue": 500.0, "kick": 14.0, "kick_below": 330.0
   }
  },
  "out_lp_hz": 1500.4956336223554,
