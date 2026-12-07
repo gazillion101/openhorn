@@ -64,7 +64,8 @@ struct Preset {
     chain: ChainParams,
     transpose: Option<i32>,
     params: serde_json::Value,
-    /// The horn's own values a preset may set: "out_lp_hz" (how dark it is heard) and "hole_nl" (loss at the holes).
+    /// The horn's own values a preset may set: "out_lp_hz" (how dark it is heard), "hole_nl" (loss at the holes) and
+    /// "note_voicing" (single notes' own embouchure).
     model: serde_json::Value,
     inst: Option<usize>,
 }
@@ -1058,7 +1059,11 @@ impl App {
         let mut model = self.instruments[i].model.clone();
         if let Some(v) = pr.model["out_lp_hz"].as_f64() { model.out_lp_hz = v.clamp(200.0, 20000.0) }
         if let Some(v) = pr.model["hole_nl"].as_f64() { model.hole_nl = v.clamp(0.0, 5.0) }
-        if i != self.inst || model.out_lp_hz != self.model.out_lp_hz || model.hole_nl != self.model.hole_nl {
+        // single notes' own embouchure, fitted for this preset's reed and player (factors kept inside what the loader takes)
+        if let Ok(t) = serde_json::from_value::<Vec<openhorn_rt::engine::NoteEmb>>(pr.model["note_voicing"].clone()) {
+            if t.iter().all(|e| [e.g, e.h, e.qr].iter().all(|f| (0.3..=3.0).contains(f))) { model.note_voicing = t }
+        }
+        if i != self.inst || model.out_lp_hz != self.model.out_lp_hz || model.hole_nl != self.model.hole_nl || model.note_voicing != self.model.note_voicing {
             self.inst = i;
             self.model = model;
             self.model_path = self.instruments[i].path.clone();
