@@ -396,6 +396,9 @@ pub struct Model {
     /// aims the jet at multiples of half of it (spec/WxControl.agda `overtone`). None: not such a horn.
     #[serde(default)]
     pub fundamental_hz: Option<f64>,
+    /// Voicing: decibels added to each note's level, from the lowest note up (measured by playing). Empty: none.
+    #[serde(default)]
+    pub level_db: Vec<f64>,
     /// Bore. Default: the v1-v10 cone (alto.py BORE).
     #[serde(default = "bore0")]
     pub bore: Bore,
@@ -459,6 +462,7 @@ impl Model {
                 return Err(format!("{path}: a membrane must stand inside the bore, with positive radius, resonance, quality factor, mass and slack and an amount from 0 to 1"));
             }
         }
+        if m.level_db.len() > 64 || m.level_db.iter().any(|d| !(d.abs() <= 30.0)) { return Err(format!("{path}: the level table has at most 64 entries of at most 30 dB")) }
         if m.fundamental_hz.map_or(false, |f| !(f > 10.0 && f < 2000.0)) { return Err(format!("{path}: the fundamental must be between 10 and 2000 Hz")) }
         if !(0..=24).contains(&m.oversize) { return Err(format!("{path}: oversize must be 0 to 24 semitones")) }
         Ok(m)
@@ -1014,7 +1018,7 @@ impl Engine {
                 if let Some(vb) = pair_b {
                     // not physics: between two harmonics each drives half of the jet on its own, so that neither puts the other out
                     let eta_b = (j.growth * w / j.h).exp() * (j.h / uj) * vb;
-                    q = 0.8 * q + 0.8 * bw * bj * uj * ((eta_b - w * j.angle.to_radians().tan()) / bj).tanh();
+                    q = 0.6 * q + 0.6 * bw * bj * uj * ((eta_b - w * j.angle.to_radians().tan()) / bj).tanh();
                 }
                 if j.noise > 0.0 {
                     self.rs = (self.rs * 1103515245 + 12345) % 2147483648;

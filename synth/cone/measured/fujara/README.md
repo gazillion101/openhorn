@@ -66,6 +66,18 @@ in tune), one and two above at 95 and 118 (16 of 16, 2 to 7 cents sharp of the e
 (7 of 8: the 1st harmonic does not speak); at 10 the pipe hardly sounds. Legato (`fujara_legato.py`) in tune 44 of
 44 at 45, 62 and 80.
 
+## The chindinkalu "sounds more like a real fujara but at low volume" (owner, by ear, 2026-12-06)
+The two models were the same pipe and jet; they differed in the low keys, which the fujara played on the 2nd and
+3rd harmonics and the chindinkalu, having no notes below G4, on the 4th to 7th of a pipe twice as long. A real
+fujara is played from about the 4th harmonic up. So the fujara now has the chindinkalu's range and chart (G4 to D6,
+below that the pipe an octave longer), and the two are one instrument under two names until something sets them
+apart. The low volume was the weak 4th and 8th harmonics (10 dB under their neighbours): a level table
+(`Model::level_db`, measured by `mkfujara.py`) now brings every note to the same level, 20 of 20 within 1 dB.
+`fujara_tone.py` shows what the tone contains: the note and its own harmonics; the pipe's other harmonics 50 to
+70 dB below. Breath noise in the jet brings those up (at `noise` 0.15 to about -40 dB, at 0.4 to -30 dB), but 0.4
+upset the pitch (legato 37 of 44), so it is 0.15 for now.
+Playing test now: right note 60 of 60 (breaths 45, 62, 80); overblowing 50 of 56 (`fujara_overblow.py`).
+
 ## Not done
 The fujara's own voice: its breathy rustle, the rozfuk (the burst of high overtones falling at the start of a
 phrase), the three holes. Real dimensions. Nothing heard yet.

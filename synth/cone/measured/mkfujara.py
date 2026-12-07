@@ -3,9 +3,9 @@ note; see fujara/README.md): the chindinkalu's pipe and jet (mkchindinkalu.py), 
 harmonic nearest to it (spec/WxControl.agda `overtone`, `scaled`). Measures the tuning table.
 usage (from synth/cone/measured, PYTHONPATH=..:.): python mkfujara.py MODEL_OUT.json [key=value ...]"""
 import sys, json, subprocess, numpy as np, soundfile as sf, clarinet_model as M, mkchindinkalu as C
-CHART = [4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 8, 8, 8, 8, 10, 10, 10, 10, 12, 12, 12, 14, 14, 16, 16, 16, 18, 20, 20, 22, 22, 24]; LOW = 55; NOTES = list(range(LOW, LOW + len(CHART))); CCS = (40, 70, 100, 127)
+CHART = [8, 8, 10, 10, 10, 10, 12, 12, 12, 14, 14, 16, 16, 16, 18, 20, 20, 22, 22, 24]; LOW = 67; NOTES = list(range(LOW, LOW + len(CHART))); CCS = (40, 70, 100, 127)
 def build(tune=(), **g):
-    m = C.build(**g); m.update(kind="fujara", tune=[float(t) for t in tune])
+    m = C.build(**g); m.update(kind="fujara", tune=[float(t) for t in tune]); m["params"]["jet"]["noise"] = 0.15; m["params"]["g_pp"] = 1.0      # the breath in the pipe: see fujara/README.md
     m["note"] = "Fujara, as an overtone flute without fingering: a 28 mm pipe with a low G fundamental, blown through a duct; every note sounds on the nearest harmonic and the pipe's length is changed to bring it in tune. The pipe's dimensions are provisional (not a measured fujara). synth/cone/measured/mkfujara.py."
     return m
 def play(m, ccs=CCS, tag="fu", notes=NOTES):
@@ -27,7 +27,7 @@ def play(m, ccs=CCS, tag="fu", notes=NOTES):
 def show(o, ccs=CCS, notes=NOTES):
     print("right note", sum(v[0] == "=" for v in o.values()), "of", len(o)); print(" harm: " + " ".join("%3d" % (CHART[n - LOW] // 2) for n in notes))
     for cc in ccs: print(f"  {cc:3d}: " + " ".join(("%+3.0f" % o[(n, cc)][1]) if o[(n, cc)][0] == "=" else ("  -" if o[(n, cc)][0] == "-" else "%+2d~" % o[(n, cc)][2]) for n in notes))
-    print("  dB : " + " ".join("%3.0f" % o[(n, 100)][3] for n in notes))
+    print("  dB : " + " ".join("%3.0f" % o[(n, ccs[len(ccs) // 2])][3] for n in notes))
 if __name__ == "__main__":
     g = {}; kind = "fujara"
     for a in sys.argv[2:]:
@@ -36,8 +36,10 @@ if __name__ == "__main__":
         else: g[k] = float(v)
     tag = "fu%d" % (abs(hash(str(sorted(g.items())))) % 99999); tune = [0.0] * len(NOTES); m = build(tune, **g)
     for it in range(2):
-        o = play(m, ccs=(90,), tag=tag); tune = [t + (float(o[(n, 90)][1]) if o[(n, 90)][0] == "=" else 0.0) for t, n in zip(tune, NOTES)]; m = build(tune, **g)
-    o = play(m, tag=tag); show(o); print("tuning table", [round(t) for t in tune]); 
-    if kind == "chindinkalu":  # the same scheme from G4 up (owner, 2026-12-06: "better do a fujara scheme")
-        m.update(kind="chindinkalu", tune=m["tune"][67 - LOW:], note="Chindinkalu flute (fictitious; Star Wars), played by the fujara's scheme: a 28 mm pipe with a low G fundamental, blown through a duct; every note from G4 to D6 on the nearest harmonic, the pipe's length changed to bring it in tune. synth/cone/measured/mkfujara.py kind=chindinkalu.")
+        o = play(m, ccs=(62,), tag=tag); tune = [t + (float(o[(n, 62)][1]) if o[(n, 62)][0] == "=" else 0.0) for t, n in zip(tune, NOTES)]; m = build(tune, **g)
+    # the level table: every note as loud as the loudest less 3 dB, at a middle breath (the 4th and 8th harmonics are weak)
+    lv = [o[(n, 62)][3] for n in NOTES]; top = max(lv) - 3.0; m["level_db"] = [float(np.clip(top - l, -6.0, 18.0)) for l in lv]
+    o = play(m, ccs=(45, 62, 80), tag=tag); show(o, ccs=(45, 62, 80)); print("tuning table", [round(t) for t in tune]); print("level table", [round(l) for l in m["level_db"]])
+    if kind == "chindinkalu":  # the same instrument under its other name (owner, 2026-12-06: "better do a fujara scheme")
+        m.update(kind="chindinkalu", note="Chindinkalu flute (fictitious; Star Wars), played by the fujara's scheme: a 28 mm pipe with a low G fundamental, blown through a duct; every note from G4 to D6 on the nearest harmonic, the pipe's length changed to bring it in tune. synth/cone/measured/mkfujara.py kind=chindinkalu.")
     json.dump(m, open(sys.argv[1], "w"), indent=1)

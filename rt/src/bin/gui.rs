@@ -634,6 +634,10 @@ impl eframe::App for App {
                     self.tuner_at = std::time::Instant::now();
                     let x: Vec<f32> = { let g = sh.scope.lock().unwrap(); let (buf, pos) = &*g; (0..SCOPE).map(|i| buf[(*pos + i) % SCOPE]).collect() };
                     self.tuner_hz = pitch_of(&x, 48000.0);
+                    if self.tuner_hz == 0.0 && note != 255 && sh.breath.load(Ordering::Relaxed) > 0 && self.tuner_log.elapsed().as_millis() >= 250 {
+                        self.tuner_log = std::time::Instant::now();
+                        println!("tuner {} note {} breath {} bend {} no steady pitch (peak {:.4})", self.instruments[self.inst].name, note, sh.breath.load(Ordering::Relaxed), sh.bend.load(Ordering::Relaxed), self.peak_hold);
+                    }
                     if self.tuner_hz > 0.0 && note != 255 && self.tuner_log.elapsed().as_millis() >= 250 {
                         self.tuner_log = std::time::Instant::now();
                         let st = 12.0 * (self.tuner_hz / (440.0 * 2f64.powf((note as f64 - 69.0) / 12.0))).log2();
@@ -904,7 +908,7 @@ impl eframe::App for App {
                     let (mut w0, mut w1) = (p.jet.w_min * 1000.0, p.jet.w_max * 1000.0);
                     if slider(ui, "lips to edge, nearest (mm)", &mut w0, 1.5..=8.0, false) { p.jet.w_min = w0 / 1000.0; params_changed = true }
                     if slider(ui, "lips to edge, farthest (mm)", &mut w1, 6.0..=16.0, false) { p.jet.w_max = w1 / 1000.0; params_changed = true }
-                    params_changed |= slider(ui, "breath noise in the jet", &mut p.jet.noise, 0.0..=0.2, false);
+                    params_changed |= slider(ui, "breath noise in the jet", &mut p.jet.noise, 0.0..=1.0, false);
                     params_changed |= slider(ui, "lips wider for low notes", &mut p.jet.widen, 0.0..=2.0, false);
                     params_changed |= slider(ui, "lips farther for low notes", &mut p.jet.reach, 0.0..=2.0, false);
                     params_changed |= slider(ui, "level balance (low notes up)", &mut p.jet.balance, 0.0..=1.5, false);
@@ -1048,7 +1052,7 @@ impl App {
             sh.transpose.store(self.transpose, Ordering::Relaxed);
             sh.size.store(self.size(), Ordering::Relaxed);
             match build_stream(&sh, &self.model, &self.params, &self.chain, self.bend_range, self.buffer) {
-                Ok(st) => { self._stream = st; if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20); } self.status = format!("instrument: {}", self.instruments[i].name) }
+                Ok(st) => { self._stream = st; if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20); } self.status = format!("instrument: {}", self.instruments[i].name); println!("instrument {}", self.instruments[i].name) }
                 Err(e) => self.status = format!("instrument not started: {e}"),
             }
         } else {

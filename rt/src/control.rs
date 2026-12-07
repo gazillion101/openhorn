@@ -48,7 +48,7 @@ impl Kind {
             Kind::Ganassi => 67,
             Kind::Fistula => 65,
             Kind::Chindinkalu => 67,
-            Kind::Fujara => 55,
+            Kind::Fujara => 67,
         }
     }
     /// Top note of the first register.
@@ -251,7 +251,7 @@ pub fn slide(kind: Kind, on_horn: u8) -> u8 {
 /// Overtone instruments (spec `overtone`): which multiple of half the pipe's fundamental a note on the horn sounds;
 /// an odd one needs the far end stopped (`stopped`). 0 for the other kinds.
 pub fn overtone(kind: Kind, on_horn: u8) -> u8 {
-    const FUJARA: [u8; 32] = [4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 8, 8, 8, 8, 10, 10, 10, 10, 12, 12, 12, 14, 14, 16, 16, 16, 18, 20, 20, 22, 22, 24];
+    const FUJARA: [u8; 20] = [8, 8, 10, 10, 10, 10, 12, 12, 12, 14, 14, 16, 16, 16, 18, 20, 20, 22, 22, 24];
     const CHINDINKALU: [u8; 20] = [8, 8, 10, 10, 10, 10, 12, 12, 12, 14, 14, 16, 16, 16, 18, 20, 20, 22, 22, 24];
     match kind {
         Kind::Chindinkalu => CHINDINKALU.get((on_horn as usize).saturating_sub(kind.low_note() as usize)).copied().unwrap_or(0),
