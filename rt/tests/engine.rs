@@ -448,7 +448,7 @@ fn fujara_plays_every_note_in_tune() {
     use openhorn_rt::control::{overtone, scaled, stopped};
     use openhorn_rt::voice::Voice;
     let m = Model::parse(include_str!("../fujara_v1.json"), "fujara").unwrap();
-    assert_eq!((m.kind, m.holes.len(), m.top(), m.level_db.len()), (Kind::Fujara, 0, 86, 20));
+    assert_eq!((m.kind, m.holes.len(), m.top(), m.harm_db.len()), (Kind::Fujara, 0, 86, 20));
     assert!(scaled(Kind::Fujara) && scaled(Kind::Chindinkalu) && !scaled(Kind::Flute));
     assert_eq!((overtone(Kind::Fujara, 67), overtone(Kind::Fujara, 69), stopped(Kind::Fujara, 69), overtone(Kind::Fujara, 86)), (8, 10, false, 24));
     // G3 (2nd harmonic), A4 (5th, lengthened), E5 (7th, shortened), C6 (11th)

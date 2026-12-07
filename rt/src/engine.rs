@@ -399,6 +399,10 @@ pub struct Model {
     /// Voicing: decibels added to each note's level, from the lowest note up (measured by playing). Empty: none.
     #[serde(default)]
     pub level_db: Vec<f64>,
+    /// The same for an overtone flute, by the harmonic of the pipe that sounds (the 1st first): its harmonics differ in
+    /// strength, and the breath moves among them.
+    #[serde(default)]
+    pub harm_db: Vec<f64>,
     /// Bore. Default: the v1-v10 cone (alto.py BORE).
     #[serde(default = "bore0")]
     pub bore: Bore,
@@ -462,7 +466,7 @@ impl Model {
                 return Err(format!("{path}: a membrane must stand inside the bore, with positive radius, resonance, quality factor, mass and slack and an amount from 0 to 1"));
             }
         }
-        if m.level_db.len() > 64 || m.level_db.iter().any(|d| !(d.abs() <= 30.0)) { return Err(format!("{path}: the level table has at most 64 entries of at most 30 dB")) }
+        if m.level_db.len() > 64 || m.harm_db.len() > 64 || m.level_db.iter().chain(m.harm_db.iter()).any(|d| !(d.abs() <= 30.0)) { return Err(format!("{path}: the level table has at most 64 entries of at most 30 dB")) }
         if m.fundamental_hz.map_or(false, |f| !(f > 10.0 && f < 2000.0)) { return Err(format!("{path}: the fundamental must be between 10 and 2000 Hz")) }
         if !(0..=24).contains(&m.oversize) { return Err(format!("{path}: oversize must be 0 to 24 semitones")) }
         Ok(m)

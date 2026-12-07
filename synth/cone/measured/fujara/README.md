@@ -78,6 +78,13 @@ apart. The low volume was the weak 4th and 8th harmonics (10 dB under their neig
 upset the pitch (legato 37 of 44), so it is 0.15 for now.
 Playing test now: right note 60 of 60 (breaths 45, 62, 80); overblowing 50 of 56 (`fujara_overblow.py`).
 
+## "Too much noise. Fujara's sound does not vary in volume that much" (owner, by ear, 2026-12-06)
+The app's log of the owner's playing showed peaks of 0.07 to 0.12 at breath 56 and 0.5 at breath 90: the level
+table went by the fingered note, while the breath moved the sound to other harmonics of other strengths, and the
+effects add 10 dB from no breath to full. Now the table goes by the harmonic that sounds (`Model::harm_db`: every
+4th harmonic gets 9 to 13 dB), and the app sets the effects' "louder with breath" to 2 dB for the fujara as built.
+Measured: 20 notes at breaths 62, 95 and 118 all between -8 and -15 dB (before: -3 to -22). Breath noise back to 0.05.
+
 ## Not done
 The fujara's own voice: its breathy rustle, the rozfuk (the burst of high overtones falling at the start of a
 phrase), the three holes. Real dimensions. Nothing heard yet.

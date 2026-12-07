@@ -1036,6 +1036,8 @@ impl App {
         self.preset = j;
         let pr = self.presets[j].clone();
         self.chain = ChainParams { enabled: self.chain.enabled, ..pr.chain };
+        // a fujara's loudness hardly follows the breath (owner, 2026-12-06): as built, 2 dB instead of the effects' 10
+        if j == 0 && matches!(self.instruments[i].model.kind, Kind::Fujara | Kind::Chindinkalu) { self.chain.dyn_db = self.chain.dyn_db.min(2.0) }
         self.transpose = pr.transpose.unwrap_or(self.instruments[i].transpose);
         self.resize = 0;
         if i != self.inst {
