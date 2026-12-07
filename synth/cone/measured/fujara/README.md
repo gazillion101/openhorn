@@ -47,6 +47,16 @@ rests within 1 step of a boundary. An attack runs through the boundaries without
 70, then 100): one harmonic at each steady breath (the other 45 dB or more below); in the 0.3 s after the change both,
 2nd/3rd and 6th/7th within 4 dB of each other.
 
+## "Fujara does not tune at all" (owner, playing, 2026-12-06)
+Tongued tests at breath 70 had hidden two faults. The overblowing boundaries (45 and 90) lay inside an ordinary
+breath, so most of what was blown sounded a neighbouring, untempered harmonic. And below a breath of about 50 the
+blowing pressure fell to 0.6 of its middle value, at which the pipe left the harmonic aimed at.
+Now the fingered note holds from 24 to 111 of 127 and the harmonics move only at the extremes (up from 112, 119,
+124; down below 24, 14, 7), and the pressure no longer falls below its middle value (`g_pp` 1; soft notes are then
+no softer at the pipe). `fujara_legato.py` (44 notes slurred, four phrases): in tune (within 30 cents; nearly all
+within 2) 44 of 44 at breaths 40, 50, 70 and 108, 40 of 44 at 28.
+The overblowing and passing tests above were made with the old boundaries.
+
 ## Not done
 The fujara's own voice: its breathy rustle, the rozfuk (the burst of high overtones falling at the start of a
 phrase), the three holes. Real dimensions. Nothing heard yet.

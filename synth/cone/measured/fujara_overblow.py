@@ -1,5 +1,5 @@
 import json, numpy as np, mkfujara as F
-m = json.load(open("../../../rt/fujara_v1.json")); ccs = (10, 25, 38, 60, 95, 108, 127); off = (-3, -2, -1, 0, 1, 2, 3)
+m = json.load(open("../../../rt/fujara_v1.json")); ccs = (3, 10, 19, 60, 115, 121, 127); off = (-3, -2, -1, 0, 1, 2, 3)
 notes = [55, 59, 62, 67, 69, 74, 79, 86]; o = F.play(m, ccs=ccs, tag="ob", notes=notes); ok = 0; tot = 0
 print(" key harm | sounding harmonic (cents off it) at breath", ccs)
 for n in notes:
