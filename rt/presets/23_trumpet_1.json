@@ -48,6 +48,6 @@
  "rev_size": 0.6,
  "rev_damp": 0.4,
  "name": "Trumpet 1 (plain, a little room)",
- "transpose": 0,
+ "transpose": 12,
  "instrument": "trumpet"
 }
