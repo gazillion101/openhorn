@@ -254,6 +254,20 @@ pub fn overtone(kind: Kind, on_horn: u8) -> u8 {
     }
 }
 
+/// Overblowing a scaled overtone flute (spec `blown`): the harmonic sounding when harmonic `h` is fingered at breath `b`
+/// (0 to 127): the pipe's next harmonics one at a time when blown harder, the ones below when blown softer.
+pub fn blown(h: u32, b: u32) -> u32 {
+    match b {
+        0..=18 => h.saturating_sub(3).max(1),
+        19..=31 => h.saturating_sub(2).max(1),
+        32..=44 => h.saturating_sub(1).max(1),
+        45..=89 => h,
+        90..=101 => h + 1,
+        102..=114 => h + 2,
+        _ => h + 3,
+    }
+}
+
 /// Whether the pipe's length is changed so that the overtone sounds the tempered note (spec `scaled`).
 pub fn scaled(kind: Kind) -> bool {
     matches!(kind, Kind::Fujara | Kind::Chindinkalu)

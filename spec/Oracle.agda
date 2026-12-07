@@ -307,11 +307,13 @@ run wxChartOp ws with natsP ws
 ...   | just kind = "{\"closed\":" ++ NS.show (closed kind n) ++ ",\"half\":" ++ NS.show (halved kind n) ++ "}"
 ...   | nothing   = bad
 run wxChartOp ws | _ = bad
+-- wx.overtone HARMONIC BREATH 0: {"blown":the harmonic sounding at that breath}
 -- wx.overtone KIND NOTE: {"k":multiple of half the fundamental,"stopped":bool,"scaled":bool}
 run wxOvertoneOp ws with natsP ws
 ... | just (k ∷ n ∷ []) with kindP k
 ...   | just kind = "{\"k\":" ++ NS.show (overtone kind n) ++ ",\"stopped\":" ++ (if stopped kind n then "true" else "false") ++ ",\"scaled\":" ++ (if scaled kind then "true" else "false") ++ "}"
 ...   | nothing   = bad
+run wxOvertoneOp ws | just (h ∷ b ∷ zero ∷ []) = "{\"blown\":" ++ NS.show (blown h b) ++ "}"
 run wxOvertoneOp ws | _ = bad
 -- wx.slide KIND NOTE
 run wxSlideOp ws with natsP ws

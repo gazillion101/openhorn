@@ -152,6 +152,11 @@ proptest! {
     }
 
     #[test]
+    fn blown_matches(h in 0u32..40, b in 0u32..200) {
+        if let Some(v) = ask(&format!("wx.overtone {h} {b} 0")) { prop_assert_eq!(v["blown"].as_u64().unwrap(), blown(h, b) as u64); }
+    }
+
+    #[test]
     fn vent_matches(k in 0usize..KINDS.len(), n in 0u8..128) {
         if let Some(v) = ask(&format!("wx.vent {k} {n}")) { prop_assert_eq!(v["v"].as_bool().unwrap(), vent(KINDS[k].0, n)); }
     }

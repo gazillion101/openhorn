@@ -1,6 +1,6 @@
 //! One playable voice at 48 kHz: controller values in, sound out. Used by `play` (live) and `replay` (offline).
 use crate::chain::{Chain, ChainParams};
-use crate::control::{chart, half, holes, lip_up, overtone, place, scaled, slide, stopped, vent, Kind};
+use crate::control::{chart, half, holes, lip_up, blown, overtone, place, scaled, slide, stopped, vent, Kind};
 use crate::engine::{Engine, Model, Params, Player};
 
 pub const OUT_SCALE: f64 = 1.0 / 60.0;       // model units -> roughly ±0.3 at full breath
@@ -31,6 +31,11 @@ pub struct Voice {
     fine_breaths: Vec<f64>,
     fine_cents: Vec<Vec<f64>>,
     fine_note: usize,
+    /// An overtone flute that overblows: the harmonic fingered (0: not such a flute), the one sounding, and the breath
+    /// (0 to 127) at which that was last settled.
+    harm: u32,
+    harm_now: u32,
+    harm_breath: u32,
     /// Horn size in semitones (0 = the alto-sized horn as designed; -5 = a tenor-sized one; +7 soprano; -12 baritone).
     /// The fingering is taken for `note - size`, and the whole horn is scaled to sound `size` semitones higher.
     pub size: i32,
@@ -49,7 +54,7 @@ pub struct Voice {
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
+                harm: 0, harm_now: 0, harm_breath: 64, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -85,6 +90,9 @@ impl Voice {
                 if let (Some(f), true) = (self.fundamental, ot > 0) {
                     self.eng.set_stop(stopped(k, pl.on_horn), self.cur_note.is_none());        // an overtone flute: the end, and the jet aimed at the overtone itself
                     self.eng.set_jet_note(f * ot as f64 / 2.0);
+                    self.harm = if scaled(k) { (ot / 2) as u32 } else { 0 };
+                    self.harm_now = self.harm;
+                    self.harm_breath = 64;
                 } else
                 { self.eng.set_jet_note(440.0 * 2f64.powf((pl.on_horn as f64 + slide(k, pl.on_horn) as f64 - 69.0 + self.pitch as f64) / 12.0)) }    // a flute player aims the jet at the note
                 self.player.set_palm(k.palm(pl.on_horn));       // a saxophone above its second register: the palm keys
@@ -123,6 +131,18 @@ impl Voice {
     /// One 48 kHz stereo sample (echo and reverb are stereo).
     #[inline]
     pub fn sample_stereo(&mut self, breath: f64, lip: f64) -> (f64, f64) {
+        if self.harm > 0 {
+            // overblowing: the breath chooses among the pipe's harmonics (spec `blown`), held 3 breath steps past a boundary
+            let b = (breath * 127.0).round().clamp(0.0, 127.0) as u32;
+            if b.abs_diff(self.harm_breath) > 3 {
+                let h = blown(self.harm, b);
+                if h != self.harm_now && blown(self.harm, b + 3) != self.harm_now && blown(self.harm, b.saturating_sub(3)) != self.harm_now {
+                    self.harm_now = h;
+                    if let Some(f) = self.fundamental { self.eng.set_jet_note(f * h as f64) }
+                }
+                if h == self.harm_now { self.harm_breath = b }
+            }
+        }
         let target = if self.fine { self.tune_oct - self.fine_at(breath) / 1200.0 } else { self.tune_oct };
         self.tune_s += 0.01 * (target - self.tune_s);          // glide the correction over ~2 ms
         let ratio = 2f64.powf(self.oct + self.tune_s + ((self.size - self.pitch) as f64 + lip * self.bend_range) / 12.0);
