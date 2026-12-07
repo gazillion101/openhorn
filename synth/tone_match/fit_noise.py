@@ -17,12 +17,12 @@ def floor(X, df, f0):
     return float(np.median(out)) if len(out) >= 20 else None
 if __name__ == "__main__":
     recording, recp, model, bestp, W, presetp = sys.argv[1:7]; o = dict(a.split("=") for a in sys.argv[7:]); cap = float(o.get("cap", 0.1))
-    rec = json.load(open(recp)); J = O.Job(recording, rec, model, W, float(o.get("secs", 22))); base = json.load(open(presetp)); J.voicing = base.get("model", {}).get("note_voicing")
+    rec = json.load(open(recp)); J = O.Job(recording, rec, model, W, float(o.get("secs", 22)), int(o.get("low", 49)), int(o.get("high", 80))); base = json.load(open(presetp)); J.voicing = base.get("model", {}).get("note_voicing")
     m, b = J.build(np.array(json.load(open(bestp))["x"])); ev = J.events(b); json.dump(m, open(W + "/nz_model.json", "w")); json.dump(ev, open(W + "/nz_ev.json", "w")); known = M.known(J.sub, ev)
     x, fs = sf.read(recording); x = x.mean(1) if x.ndim > 1 else x; X, df = A.frames(x, fs); i0 = int(round(J.t0 / J.dt)); want = floor(X[i0:i0 + J.n], df, J.rec_f0)
     def run(a):
         i, nz = a; cp, wp = f"{W}/nz{i}.json", f"{W}/nz{i}.wav"; json.dump({**base, "enabled": True, "noise": nz, "echo_mix": 0.0, "rev_mix": 0.0}, open(cp, "w"))
-        subprocess.run([M.RT + "/target/release/replay", W + "/nz_model.json", W + "/nz_ev.json", wp, "--chain", cp, "--volume", "0.5"], check=True, capture_output=True, timeout=180)
+        subprocess.run([M.RT + "/target/release/replay", W + "/nz_model.json", W + "/nz_ev.json", wp, "--chain", cp, "--volume", "0.5"] + M.SIZE, check=True, capture_output=True, timeout=180)
         y, fs = sf.read(wp); Y, df = A.frames(y, fs); f0, lev = A.follow(Y, df, known[:len(Y)]); return floor(Y, df, f0)
     with ThreadPoolExecutor(7) as ex: got = list(ex.map(run, enumerate(TRY)))
     print("recording: floor between the harmonics", None if want is None else round(want, 1), "dB under them; ours by noise amount:", {t: None if g is None else round(g, 1) for t, g in zip(TRY, got)})

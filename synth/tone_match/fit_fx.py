@@ -21,12 +21,12 @@ def chain(base, x):
     p["eq"] = eq; p["filt_hi_hz"] = max(p["filt_hi_hz"], p["filt_lo_hz"]); return p, use
 if __name__ == "__main__":
     recording, recp, model, bestp, W, presetp = sys.argv[1:7]; o = dict(a.split("=") for a in sys.argv[7:]); gens, pop = int(o.get("gens", 40)), int(o.get("pop", 20))
-    rec = json.load(open(recp)); J = O.Job(recording, rec, model, W, float(o.get("secs", 22))); J.voicing = json.load(open(presetp)).get("model", {}).get("note_voicing"); m, b = J.build(np.array(json.load(open(bestp))["x"])); ev = J.events(b)
+    rec = json.load(open(recp)); J = O.Job(recording, rec, model, W, float(o.get("secs", 22)), int(o.get("low", 49)), int(o.get("high", 80))); J.voicing = json.load(open(presetp)).get("model", {}).get("note_voicing"); m, b = J.build(np.array(json.load(open(bestp))["x"])); ev = J.events(b)
     json.dump(m, open(W + "/fx_model.json", "w")); json.dump(ev, open(W + "/fx_ev.json", "w")); base = json.load(open(presetp)); known = M.known(J.sub, ev)
     on = J.rec_f0 > 0; med = np.median(J.rec_lev[on]); rec_dyn = float(J.rec_lev[on & (J.rec_lev > med)].mean() - J.rec_lev[on & (J.rec_lev <= med)].mean())
     def run(x, tag):
         p, use = chain(base, x); p["enabled"] = True; cp, wp = f"{W}/fx{tag}.json", f"{W}/fx{tag}.wav"; json.dump({**p, "echo_mix": 0.0, "rev_mix": 0.0}, open(cp, "w"))
-        try: subprocess.run([M.RT + "/target/release/replay", W + "/fx_model.json", W + "/fx_ev.json", wp, "--chain", cp, "--volume", "0.5"], check=True, capture_output=True, timeout=120)
+        try: subprocess.run([M.RT + "/target/release/replay", W + "/fx_model.json", W + "/fx_ev.json", wp, "--chain", cp, "--volume", "0.5"] + M.SIZE, check=True, capture_output=True, timeout=120)
         except Exception: return 60.0, {}
         y, fs = sf.read(wp); X, df = A.frames(y, fs); f0, lev = A.follow(X, df, known[:len(X)]); k = min(len(f0), J.n); f0, lev = f0[:k], lev[:k]
         if not np.isfinite(y).all() or (f0 > 0).sum() < 20: return 50.0, {}

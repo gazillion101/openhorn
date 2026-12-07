@@ -13,6 +13,8 @@ p = json.load(open(os.path.join(M.RT, "presets/01_alto_1.json"))); p.pop("size",
 p.update(name=name, instrument=inst, enh_drive=0.0, enh_drive_breath=0.0, enh_wet=0.0, filt_lo_hz=20000.0, filt_hi_hz=20000.0, filt_q=0.707, noise=0.0, hpf_hz=20.0, eq=[[f, 0.0, 1.0] for f in (200, 600, 1800, 3200, 6500)],
          res_wet=0.0, dyn_db=0.0, echo_mix=0.0, rev_mix=0.0, gain=1.0,
          params={k: app(k, m["params"][k]) for k, w, _, _ in O.SPACE if w == "p"}, model={k: m[k] for k, w, _, _ in O.SPACE if w == "m"})
+if M.SIZE: p["resize"] = int(M.SIZE[1]) - m0.get("pitch", 0)      # the app scales the horn by this (gui.rs)
+if "jet" in m["params"]: p["params"]["jet"] = m["params"]["jet"]      # the app takes the jet whole
 # single notes get their own embouchure where the fitted one does not make them speak (the vent changeover)
 import embouchure as E
 m["note_voicing"] = []; table, before, after = E.fit(m, LOW, HIGH, W); p["model"]["note_voicing"] = table; json.dump(p, open(outp, "w"), indent=1)
