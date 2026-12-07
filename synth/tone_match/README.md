@@ -91,3 +91,13 @@ thrown open, so the note starts near its size. Until within a quarter tone for g
 trumpet 50 -> 27 ms (kick 8), trombone 83 -> 53 (10), tuba 140 -> 82 (10), horn 218 -> 168 (14, below 330 Hz only:
 above that the horn's resonances lie close and a burst sets off the wrong one; its low notes 150..310 -> 70..100 ms).
 Not solved: the horn's 67 and above never settle, burst or not; the growing note is still sharp for those tens of ms.
+
+## Breath noise (owner, 2026-12-07: "why such zero noise in the horns?!")
+Cause: the costs in optimise.py and fit_fx.py read levels on the line's harmonics only, so noise is invisible to them,
+and fit_fx.py's cost of use drove the chain's noise to 0.0005..0.01 (the built presets have 0.02).
+`fit_noise.py` reads the floor between the harmonics (1 to 5 kHz) in the recording and in our render and matches it.
+It is a weak measure: a band behind the horn raises the recording's floor (Parry: matches at 0.053), a separated stem
+has had its noise removed (Kenny G: 0.008), and on Rollins our render's floor is -19 dB with no noise at all (not
+understood). Rule for now, ours, to confirm: noise = the match, not under the built presets' 0.02, not over 0.04.
+Not looked at: the chain's noise goes with breath squared, so soft notes get almost none; a real soft sax note is the
+breathiest. The horn's own reed_noise is fitted blind for the same reason (0.01 to 0.09 across the presets).
