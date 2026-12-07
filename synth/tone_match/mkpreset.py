@@ -14,7 +14,9 @@ p.update(name=name, instrument=inst, enh_drive=0.0, enh_drive_breath=0.0, enh_we
          res_wet=0.0, dyn_db=0.0, echo_mix=0.0, rev_mix=0.0, gain=1.0,
          params={k: app(k, m["params"][k]) for k, w, _, _ in O.SPACE if w == "p"}, model={k: m[k] for k, w, _, _ in O.SPACE if w == "m"})
 if M.SIZE: p["resize"] = int(M.SIZE[1]) - m0.get("pitch", 0)      # the app scales the horn by this (gui.rs)
-if "jet" in m["params"]: p["params"]["jet"] = m["params"]["jet"]      # the app takes the jet whole
+for where, sub in (("j", "jet"), ("l", "lips")):      # the fitted values only: the app lays them over the horn's own jet or lips
+    ks = [kk for k, w, _, _ in O.SPACE if w == where for kk in (("w_min", "w_max") if k == "w" else (k,))]
+    if ks: p["params"][sub] = {k: m["params"][sub][k] for k in ks}
 # single notes get their own embouchure where the fitted one does not make them speak (the vent changeover)
 import embouchure as E
 m["note_voicing"] = []; table, before, after = E.fit(m, LOW, HIGH, W); p["model"]["note_voicing"] = table; json.dump(p, open(outp, "w"), indent=1)

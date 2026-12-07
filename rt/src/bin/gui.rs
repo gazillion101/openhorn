@@ -1114,7 +1114,11 @@ impl App {
                     Some(f) if k == "fr" || k == "k_reed" => serde_json::json!(f * r),
                     _ => x.clone(),
                 };
-                m.insert(k.clone(), x);
+                // a group (the jet, the lips): the preset's values over the horn's own, the rest stay
+                match (m.get_mut(k).and_then(|h| h.as_object_mut()), x.as_object()) {
+                    (Some(h), Some(o)) => { for (kk, xx) in o { h.insert(kk.clone(), xx.clone()); } }
+                    _ => { m.insert(k.clone(), x); }
+                }
             }
         }
         if let Ok(p) = serde_json::from_value::<Params>(v) { self.params = p }

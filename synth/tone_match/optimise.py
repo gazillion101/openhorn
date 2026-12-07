@@ -14,6 +14,10 @@ SPACE = [("fr", "p", .6, 1.7), ("pM", "p", .6, 1.7), ("wid", "p", .6, 1.7), ("a_
 JET_SPACE = [("pM", "p", .6, 1.7), ("g_pp", "p", .7, 1.5), ("g_mf", "p", .7, 1.5), ("g_ff", "p", .7, 1.5), ("H_pp", "p", .7, 1.4), ("H_mf", "p", .7, 1.4), ("H_ff", "p", .7, 1.4), ("vent_h", "p", .7, 1.4), ("vent_g", "p", .8, 1.25),
              ("h", "j", .6, 1.7), ("w", "j", .7, 1.4), ("phase", "j", .7, 1.4), ("conv", "j", .7, 1.4), ("growth", "j", .6, 1.7), ("cut", "j", .4, 2.5), ("angle", "j", .25, 3), ("delta", "j", .6, 1.7), ("vena", "j", .7, 1.4),
              ("noise", "j", .3, 4), ("balance", "j", .5, 1.5), ("out_lp_hz", "m", .5, 8), ("hole_nl", "m", .3, 3), ("breath_lo", "b", .7, 1.3), ("breath_span", "b", .4, 1.6)]
+# A brass instrument: the lips ("l": in params.lips) and the player's pressure. The tongue and its burst are left as built.
+# Ours, to confirm (2026-12-07).
+LIPS_SPACE = [("pM", "p", .6, 1.7), ("g_pp", "p", .7, 1.5), ("g_mf", "p", .7, 1.5), ("g_ff", "p", .7, 1.5), ("ratio", "l", .93, 1.1), ("q", "l", .5, 2), ("mu", "l", .5, 2), ("width", "l", .6, 1.7), ("h0", "l", .5, 2),
+              ("rise", "l", .7, 1.3), ("balance", "l", .5, 1.5), ("out_lp_hz", "m", .5, 8), ("breath_lo", "b", .7, 1.3), ("breath_span", "b", .4, 1.6)]
 def envelopes(X, df, f0, lev):
     """-> the envelope of the softer and of the louder half of the frames where the line sounds."""
     on = np.nonzero(f0)[0]; med = np.median(lev[on]); out = []
@@ -27,7 +31,9 @@ def dist(e, r, bands):
 class Job:
     def __init__(s, recording, rec, model, W, secs, low=49, high=80):
         global SPACE
-        if "jet" in json.load(open(model))["params"] and SPACE is not JET_SPACE: SPACE = JET_SPACE
+        mp = json.load(open(model))["params"]
+        if "lips" in mp: SPACE = LIPS_SPACE
+        elif "jet" in mp: SPACE = JET_SPACE
         s.W = W; s.low, s.high = low, high; s.step, s.ccs, s.wfail, s.want = 2, None, 0.6, None; s.voicing = None; s.model = json.load(open(model)); s.bands = rec["bands"]; dt = rec["hop"] / rec["fs"]; f0 = np.array(rec["f0"]); n = int(secs / dt)
         dens = np.convolve(f0 > 0, np.ones(n), "valid"); i0 = int(dens.argmax()); s.t0 = i0 * dt; s.n = n                  # the stretch where the line sounds most
         x, fs = sf.read(recording); x = x.mean(1) if x.ndim > 1 else x; assert fs == 48000, "resample the recording to 48 kHz first: our render's frames are compared with its frames one for one"; X, df = A.frames(x, fs); lev = np.array(rec["level"])
@@ -55,8 +61,8 @@ class Job:
         for (k, where, lo, hi), v in zip(SPACE, x):
             f = float(np.exp(np.clip(v, 0, 1) * np.log(hi / lo)) * lo)
             if where == "p": m["params"][k] *= f
-            elif where == "j":
-                for kk in (("w_min", "w_max") if k == "w" else (k,)): m["params"]["jet"][kk] *= f
+            elif where in "jl":
+                for kk in (("w_min", "w_max") if k == "w" else (k,)): m["params"]["jet" if where == "j" else "lips"][kk] *= f
             elif where == "m": m[k] = min(m[k] * f, 20000.0) if k == "out_lp_hz" else m[k] * f
             else: b[k] = f
         if s.voicing is not None: m["note_voicing"] = s.voicing      # single notes' own embouchure (embouchure.py), once fitted
