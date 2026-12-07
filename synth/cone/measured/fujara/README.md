@@ -85,6 +85,13 @@ effects add 10 dB from no breath to full. Now the table goes by the harmonic tha
 4th harmonic gets 9 to 13 dB), and the app sets the effects' "louder with breath" to 2 dB for the fujara as built.
 Measured: 20 notes at breaths 62, 95 and 118 all between -8 and -15 dB (before: -3 to -22). Breath noise back to 0.05.
 
+## "The loudness with overblowing is way too high... cosmic, not harsh" (owner, by ear, 2026-12-06)
+The renders above are made without the app's effects, and those are a saxophone's: an exciter whose drive rises
+with the breath (to 40), a low-pass the breath opens from 350 Hz to 18 kHz, and an EQ with +6 and +7 dB at 3.2 and
+6.5 kHz. Overblowing means a hard breath, so it met all three. In the app the fujara and the chindinkalu, as built,
+now get no exciter, a filter that hardly moves (5 to 6.5 kHz), a flat EQ, 2 dB of level from the breath, and a
+large room (reverb 0.4 of size 0.9, a soft echo). Not measured: the effects are not in the offline test.
+
 ## Not done
 The fujara's own voice: its breathy rustle, the rozfuk (the burst of high overtones falling at the start of a
 phrase), the three holes. Real dimensions. Nothing heard yet.
