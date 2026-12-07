@@ -125,9 +125,10 @@
 -- Oboe (owner, 2026-12-06: "lets add oboe"). Ours, to confirm (2026-12-06):
 --  * `oboe`: a narrow cone with a double reed, which overblows the octave. Lowest note B flat 3 (58); the bell note
 --    and 15 holes, one per semitone, give the first register up to C sharp 5 (73); the second register, D5 (74) to
---    C sharp 6 (85), is the same fingerings an octave up with an octave vent open. No half holes, no forked
---    fingerings, no third register: above 85 the horn is scaled by octaves as for the other kinds (a real oboe
---    goes on to about G6 on its third register).
+--    B flat 5 (82), is the same fingerings an octave up with an octave vent open. No half holes, no forked
+--    fingerings, no third register. B5 to C sharp 6 would be second-register notes too, but our model does not
+--    sound them yet, so the top is 82 and above it the horn is scaled by octaves as for the other kinds (a real
+--    oboe goes on to about G6).
 module WxControl where
 
 open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
@@ -193,7 +194,7 @@ register fujara      = 12
 topNote : Kind → (toneHoles : ℕ) → ℕ
 topNote saxophone h = 61 + h
 topNote clarinet  h = 82
-topNote oboe       h = 85
+topNote oboe       h = 82
 topNote duduk     h = 66
 topNote flute     h = 85
 topNote kaval     h = 85
@@ -416,8 +417,8 @@ clarinet-registers : (holes clarinet 50 ≡ᵇ 0) ∧ (holes clarinet 68 ≡ᵇ 
 clarinet-registers = refl
 
 -- Oboe: 15 holes in the first register, the second an octave above with the vent.
-oboe-registers : (holes oboe 58 ≡ᵇ 0) ∧ (holes oboe 73 ≡ᵇ 15) ∧ not (vent oboe 73) ∧ (holes oboe 74 ≡ᵇ 4) ∧ vent oboe 74 ∧ (holes oboe 85 ≡ᵇ 15)
-               ∧ inRange oboe 85 ∧ (Place.onHorn (place oboe 85 86) ≡ᵇ 74) ≡ true
+oboe-registers : (holes oboe 58 ≡ᵇ 0) ∧ (holes oboe 73 ≡ᵇ 15) ∧ not (vent oboe 73) ∧ (holes oboe 74 ≡ᵇ 4) ∧ vent oboe 74 ∧ (holes oboe 82 ≡ᵇ 12)
+               ∧ inRange oboe 82 ∧ (Place.onHorn (place oboe 82 83) ≡ᵇ 71) ≡ true
 oboe-registers = refl
 
 -- One octave above the clarinet's top note: the same fingering as an octave below, on a horn half the size.
