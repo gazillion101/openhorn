@@ -119,3 +119,12 @@ silence for 300 ms and then the whole note at once, and below 18 nothing at all.
 the range, breaths 12 to 100 and rises of 20 to 400 ms: horn 85 -> 39 ms, trumpet 85 -> 31, trombone 81 -> 35,
 tuba 99 -> 43; no silent notes at breath 12 (were all). Without any tongue the start is far later (190 ms), so it stays.
 Not solved: the level overshoots by 2 to 6 dB at the start (most on low notes); the pitch still takes as long to settle.
+
+## Brass chokes on a slur (owner, 2026-12-07: "note 50 is choking on trumpet")
+Not the note: the change into it. Where a slur changes the tube's length (another harmonic, other valves) the tube
+jumped at once while the lips took 20 ms to move to the new note (`jet_ms`, made for the flutes' knock). In between
+the lips fit neither tube, the sound collapsed by about 20 dB and grew again from nothing, a semitone sharp, for 100
+to 300 ms (longest at soft breath). With the lips moving at once (jet_ms 0 for the four brass), mean over slurs of 2
+to 7 semitones through the range at breaths 25, 35, 60, time under half level: trumpet 54 -> 11 ms, trombone 56 -> 14,
+horn 109 -> 59, tuba 111 -> 54. Not solved: horn slurs around 60 to 63 (its unsteady top) still collapse for up to
+0.6 s; and a real slur is the lips and the valve moving together over some ms, which this is not.
