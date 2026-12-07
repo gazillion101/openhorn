@@ -621,9 +621,10 @@ chindinkalu-chart : (overtone chindinkalu 67 ≡ᵇ 8) ∧ not (stopped chindink
 chindinkalu-chart = refl
 
 -- Overblowing (owner, 2026-12-06: "does fujara overblow? It must!", "overblow into not octaves"). Ours, to confirm
--- (2026-12-06): on a scaled overtone flute the key sets the pipe's length and the harmonic that speaks at a middle
--- breath (45 to 89 of 127); blowing harder moves up the harmonics of that pipe one at a time (from 90, 102, 115),
--- blowing softer moves down (below 45, 32, 19), never below the 1st. So the steps are the pipe's natural series
+-- (2026-12-06): on a scaled overtone flute the key sets the pipe's length and the harmonic that speaks over the
+-- playing range of the breath (24 to 111 of 127); only blowing very hard moves up the harmonics of that pipe, one
+-- at a time (from 112, 119, 124), and very softly moves down (below 24, 14, 7), never below the 1st. (First
+-- thresholds, 45 and 90: the owner, playing, "fujara does not tune at all": an ordinary breath was already overblown.) So the steps are the pipe's natural series
 -- (from the 4th harmonic: a major third, a fifth, a flat seventh above), not octaves. `blown h b`: the harmonic
 -- sounding when harmonic `h` is fingered at breath `b`. The other kinds do not overblow by this rule.
 atLeast1 : ℕ → ℕ
@@ -631,10 +632,10 @@ atLeast1 zero    = 1
 atLeast1 (suc n) = suc n
 
 blown : ℕ → ℕ → ℕ
-blown h b = if b <ᵇ 19 then atLeast1 (h ∸ 3) else if b <ᵇ 32 then atLeast1 (h ∸ 2) else if b <ᵇ 45 then atLeast1 (h ∸ 1)
-            else if b <ᵇ 90 then h else if b <ᵇ 102 then h + 1 else if b <ᵇ 115 then h + 2 else h + 3
+blown h b = if b <ᵇ 7 then atLeast1 (h ∸ 3) else if b <ᵇ 14 then atLeast1 (h ∸ 2) else if b <ᵇ 24 then atLeast1 (h ∸ 1)
+            else if b <ᵇ 112 then h else if b <ᵇ 119 then h + 1 else if b <ᵇ 124 then h + 2 else h + 3
 
-blown-ex : (blown 4 60 ≡ᵇ 4) ∧ (blown 4 95 ≡ᵇ 5) ∧ (blown 4 127 ≡ᵇ 7) ∧ (blown 4 40 ≡ᵇ 3) ∧ (blown 2 0 ≡ᵇ 1) ∧ (blown 12 110 ≡ᵇ 14) ≡ true
+blown-ex : (blown 4 60 ≡ᵇ 4) ∧ (blown 4 30 ≡ᵇ 4) ∧ (blown 4 111 ≡ᵇ 4) ∧ (blown 4 115 ≡ᵇ 5) ∧ (blown 4 127 ≡ᵇ 7) ∧ (blown 4 20 ≡ᵇ 3) ∧ (blown 2 0 ≡ᵇ 1) ∧ (blown 12 120 ≡ᵇ 14) ≡ true
 blown-ex = refl
 
 -- Both harmonics at once (owner, 2026-12-06: "real fujara has this wonderful mode when both harmonics are playing";
@@ -648,9 +649,9 @@ near : ℕ → ℕ → Bool
 near t b = (t <ᵇ b + 2) ∧ (b <ᵇ t + 2)
 
 between : ℕ → Bool
-between b = near 19 b ∨ near 32 b ∨ near 45 b ∨ near 90 b ∨ near 102 b ∨ near 115 b
+between b = near 7 b ∨ near 14 b ∨ near 24 b ∨ near 112 b ∨ near 119 b ∨ near 124 b
 
-between-ex : not (between 88) ∧ between 89 ∧ between 90 ∧ between 91 ∧ not (between 92) ∧ not (between 60) ∧ between 18 ∧ not (between 127) ≡ true
+between-ex : not (between 110) ∧ between 111 ∧ between 112 ∧ between 113 ∧ not (between 114) ∧ not (between 60) ∧ between 13 ∧ not (between 127) ≡ true
 between-ex = refl
 
 -- Gnus fistula: the baroque chart.
