@@ -5,7 +5,7 @@ usage (from synth/cone/measured, PYTHONPATH=..:.): python mkfujara.py MODEL_OUT.
 import sys, json, subprocess, numpy as np, soundfile as sf, clarinet_model as M, mkchindinkalu as C
 CHART = [8, 8, 10, 10, 10, 10, 12, 12, 12, 14, 14, 16, 16, 16, 18, 20, 20, 22, 22, 24]; LOW = 67; NOTES = list(range(LOW, LOW + len(CHART))); CCS = (40, 70, 100, 127)
 def build(tune=(), **g):
-    m = C.build(**g); m.update(kind="fujara", tune=[float(t) for t in tune]); m["params"]["jet"]["noise"] = 0.15; m["params"]["g_pp"] = 1.0      # the breath in the pipe: see fujara/README.md
+    m = C.build(**g); m.update(kind="fujara", tune=[float(t) for t in tune]); m["params"]["jet"]["noise"] = 0.05; m["params"]["g_pp"] = 1.0      # the breath in the pipe: see fujara/README.md
     m["note"] = "Fujara, as an overtone flute without fingering: a 28 mm pipe with a low G fundamental, blown through a duct; every note sounds on the nearest harmonic and the pipe's length is changed to bring it in tune. The pipe's dimensions are provisional (not a measured fujara). synth/cone/measured/mkfujara.py."
     return m
 def play(m, ccs=CCS, tag="fu", notes=NOTES):
@@ -37,9 +37,16 @@ if __name__ == "__main__":
     tag = "fu%d" % (abs(hash(str(sorted(g.items())))) % 99999); tune = [0.0] * len(NOTES); m = build(tune, **g)
     for it in range(2):
         o = play(m, ccs=(62,), tag=tag); tune = [t + (float(o[(n, 62)][1]) if o[(n, 62)][0] == "=" else 0.0) for t, n in zip(tune, NOTES)]; m = build(tune, **g)
-    # the level table: every note as loud as the loudest less 3 dB, at a middle breath (the 4th and 8th harmonics are weak)
-    lv = [o[(n, 62)][3] for n in NOTES]; top = max(lv) - 3.0; m["level_db"] = [float(np.clip(top - l, -6.0, 18.0)) for l in lv]
-    o = play(m, ccs=(45, 62, 80), tag=tag); show(o, ccs=(45, 62, 80)); print("tuning table", [round(t) for t in tune]); print("level table", [round(l) for l in m["level_db"]])
+    # the level table, by the pipe's harmonic that sounds: all as loud as the loudest less 3 dB (every 4th harmonic is weak)
+    HC = (30, 62, 95, 118); o = play(m, ccs=HC, tag=tag); by = {}
+    for n in NOTES:
+        for c in HC:
+            v = o[(n, c)]
+            if v[0] != "-": by.setdefault(int(round(CHART[n - LOW] / 2 * 2 ** (v[1] / 1200))), []).append(v[3])
+    lv = {h: float(np.mean(x)) for h, x in by.items() if 1 <= h <= 20 and len(x) >= 2}; top = max(lv.values()) - 3.0
+    m["harm_db"] = [float(np.clip(top - lv[h], -6.0, 18.0)) if h in lv else 0.0 for h in range(1, 21)]
+    o = play(m, ccs=(45, 62, 80, 95, 118), tag=tag); show(o, ccs=(45, 62, 80)); print("tuning table", [round(t) for t in tune]); print("level by harmonic", [round(l) for l in m["harm_db"]])
+    for c in (62, 95, 118): print(f"  dB at breath {c}: " + " ".join("%3.0f" % o[(n, c)][3] for n in NOTES))
     if kind == "chindinkalu":  # the same instrument under its other name (owner, 2026-12-06: "better do a fujara scheme")
         m.update(kind="chindinkalu", note="Chindinkalu flute (fictitious; Star Wars), played by the fujara's scheme: a 28 mm pipe with a low G fundamental, blown through a duct; every note from G4 to D6 on the nearest harmonic, the pipe's length changed to bring it in tune. synth/cone/measured/mkfujara.py kind=chindinkalu.")
     json.dump(m, open(sys.argv[1], "w"), indent=1)

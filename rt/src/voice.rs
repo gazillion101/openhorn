@@ -33,6 +33,7 @@ pub struct Voice {
     fine_note: usize,
     /// The level table (Model::level_db) as factors, the factor of the note sounding and its smoothed value.
     level: Vec<f64>,
+    harm_lv: Vec<f64>,
     lvl: f64,
     lvl_s: f64,
     /// An overtone flute that overblows: the harmonic fingered (0: not such a flute), the one aimed at, and the breath
@@ -62,7 +63,7 @@ pub struct Voice {
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
+                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -100,6 +101,7 @@ impl Voice {
                     self.eng.set_jet_note(f * ot as f64 / 2.0);
                     self.harm = if scaled(k) { (ot / 2) as u32 } else { 0 };
                     self.harm_now = self.harm;
+                    if self.harm > 0 { self.lvl = self.hlv(self.harm) }
                     self.since = 0;
                     self.pair_left = 0;
                     self.on_edge = false;
@@ -121,6 +123,9 @@ impl Voice {
             }
         }
     }
+
+    /// The level factor of a harmonic of the pipe (Model::harm_db); 1 without a table.
+    fn hlv(&self, h: u32) -> f64 { self.harm_lv.get((h as usize).saturating_sub(1)).copied().unwrap_or(1.0) }
 
     /// Cents the current note sounds off at this breath, from the horn's fine-tuning table (0 without one).
     fn fine_at(&self, breath: f64) -> f64 {
@@ -166,6 +171,7 @@ impl Voice {
                         self.on_edge = true;
                         self.eng.jet_pair = Some((f * lo as f64, f * hi as f64));
                         self.eng.set_jet_note(f * (lo + hi) as f64 / 2.0);
+                        self.lvl = 0.5 * (self.hlv(lo) + self.hlv(hi));
                     }
                 } else {
                     let h = blown(self.harm, b);
@@ -178,6 +184,7 @@ impl Voice {
                         } else if self.pair_left == 0 { self.eng.jet_pair = None }
                         if h != self.harm_now { self.since = 0 }
                         self.harm_now = h;
+                        self.lvl = self.hlv(h);
                         self.eng.set_jet_note(f * h as f64);
                     }
                 }
