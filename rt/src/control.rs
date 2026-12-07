@@ -274,9 +274,9 @@ pub fn blown(h: u32, b: u32) -> u32 {
     }
 }
 
-/// Between two harmonics (spec `between`): within 4 breath steps of a boundary of `blown` both neighbours sound.
+/// Between two harmonics (spec `between`): within 1 breath step of a boundary of `blown` both neighbours sound.
 pub fn between(b: u32) -> bool {
-    [19u32, 32, 45, 90, 102, 115].iter().any(|t| b + 4 >= *t && b < *t + 4)
+    [19u32, 32, 45, 90, 102, 115].iter().any(|t| b + 1 >= *t && b <= *t + 1)
 }
 
 /// Whether the pipe's length is changed so that the overtone sounds the tempered note (spec `scaled`).

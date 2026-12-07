@@ -40,6 +40,13 @@ through a resonance narrow enough to keep its neighbour out (`Engine::jet_pair`)
 with 7th within 3 dB of each other; pairs with the 4th or 8th harmonic have that one 15 to 20 dB down (those
 harmonics are weak on this pipe anyway). The zone is narrow: 8 breath steps of 127.
 
+## Two harmonics only in passing (2026-12-06: "a transient. Now you are always sounding two. Not good")
+The band above covered more than a third of the breath's range. Now two harmonics sound together only for a
+quarter of a second after a harmonic that had sounded for 150 ms gives way to its neighbour, and while the breath
+rests within 1 step of a boundary. An attack runs through the boundaries without them. `fujara_passing.py` (breath
+70, then 100): one harmonic at each steady breath (the other 45 dB or more below); in the 0.3 s after the change both,
+2nd/3rd and 6th/7th within 4 dB of each other.
+
 ## Not done
 The fujara's own voice: its breathy rustle, the rozfuk (the burst of high overtones falling at the start of a
 phrase), the three holes. Real dimensions. Nothing heard yet.
