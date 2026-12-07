@@ -17,7 +17,7 @@ JET_SPACE = [("pM", "p", .6, 1.7), ("g_pp", "p", .7, 1.5), ("g_mf", "p", .7, 1.5
 # A brass instrument: the lips ("l": in params.lips) and the player's pressure. The tongue and its burst are left as built.
 # Ours, to confirm (2026-12-07).
 LIPS_SPACE = [("pM", "p", .6, 1.7), ("g_pp", "p", .7, 1.5), ("g_mf", "p", .7, 1.5), ("g_ff", "p", .7, 1.5), ("ratio", "l", .93, 1.1), ("q", "l", .5, 2), ("mu", "l", .5, 2), ("width", "l", .6, 1.7), ("h0", "l", .5, 2),
-              ("rise", "l", .7, 1.3), ("balance", "l", .5, 1.5), ("out_lp_hz", "m", .5, 8), ("breath_lo", "b", .7, 1.3), ("breath_span", "b", .4, 1.6)]
+              ("rise", "l", .7, 1.3), ("balance", "l", .5, 1.5), ("brassy", "l", .25, 3), ("out_lp_hz", "m", .5, 8), ("breath_lo", "b", .7, 1.3), ("breath_span", "b", .4, 1.6)]
 def envelopes(X, df, f0, lev):
     """-> the envelope of the softer and of the louder half of the frames where the line sounds."""
     on = np.nonzero(f0)[0]; med = np.median(lev[on]); out = []

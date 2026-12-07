@@ -10,6 +10,9 @@ pub const C: f64 = 343.0;
 pub const FS: f64 = 96000.0;
 pub const DT: f64 = 1.0 / FS;
 pub const DX: f64 = C * DT / 0.9;
+/// Brassiness: samples kept, and the delay (samples) around which the sound leaving the bell is moved.
+const BZ_N: usize = 2048;
+const BZ_T0: f64 = 48.0;
 
 /// Number type of the air column's state (pressures, flows, loss sections): double precision by default, so that the
 /// engine matches the Python reference to rounding; single precision with the `single` feature, which is twice as
@@ -187,6 +190,14 @@ pub struct Lips {
     /// The burst is for notes below this frequency (Hz), fading in over the octave under it. 0: all notes.
     #[serde(default)]
     pub kick_below: f64,
+    /// Brassiness: a loud wave steepens on its way down the tube, because its crests travel faster than its troughs
+    /// (the speed of a point of the wave is c + (gamma + 1) / 2 times the air's own speed there), and the tone gains
+    /// high harmonics with level: the "brassy" sound of a loud trumpet or trombone (Hirschberg and others 1996).
+    /// Here the sound leaving the bell is moved in time by what the forward wave at the start of the bell has gained
+    /// over the tube before it: a crest of p Pa arrives L (gamma + 1) p / (2 gamma P0 c) early. What steepening sends
+    /// back into the tube is left out. 1: as the physics gives; 0: off (a linear tube). Ours, to confirm (2026-12-07).
+    #[serde(default)]
+    pub brassy: f64,
 }
 
 fn twelve() -> f64 {
@@ -195,7 +206,7 @@ fn twelve() -> f64 {
 
 impl Default for Lips {
     fn default() -> Self {
-        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0, tongue: 0.0, attack: 0.0, attack_periods: 12.0, kick: 0.0, kick_below: 0.0 }
+        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0, tongue: 0.0, attack: 0.0, attack_periods: 12.0, kick: 0.0, kick_below: 0.0, brassy: 0.0 }
     }
 }
 
@@ -600,6 +611,15 @@ pub struct Engine {
     emb: Option<Embouchure>,
     lips: Lips,
     brass: bool,
+    /// Brassiness (Lips::brassy): node where the bell begins, seconds a Pa of forward wave gains over the tube before
+    /// it, samples from there to the end; what left the bell and the forward wave there, kept to be read moved in time.
+    bz_j: usize,
+    bz_k: f64,
+    bz_tf: f64,
+    bz_rad: Vec<f64>,
+    bz_p: Vec<f64>,
+    bz_t: i64,
+    bz_s: f64,
     ly: f64,
     lv: f64,
     /// How far open the far end is, 1 open to 0 stopped by a finger, and where it is going.
@@ -740,6 +760,7 @@ impl Engine {
             emb: m.embouchure.clone(),
             lips: m.params.lips.clone(),
             brass: m.kind.brass(),
+            bz_j: 0, bz_k: 0.0, bz_tf: 0.0, bz_rad: vec![0.0; BZ_N], bz_p: vec![0.0; BZ_N], bz_t: 0, bz_s: -BZ_T0,
             ly: m.params.lips.h0,
             lv: 0.0,
             end_open: 1.0,
@@ -776,6 +797,15 @@ impl Engine {
             e.kcap[i] = (DT * rho * c * c / e.cap[i]) as Fl;
         }
         e.set_listen(m.listen_deg);
+        if e.brass {
+            // the bell begins where the tube, going towards the end, is last no wider than 1.5 times its usual width
+            let mut r: Vec<f64> = e.rh.clone();
+            r.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let med = r[r.len() / 2];
+            e.bz_j = (0..n).rev().find(|&i| e.rh[i] <= 1.5 * med).unwrap_or(0).min(n - 1);
+            e.bz_k = e.bz_j as f64 * DX * 2.4 / (2.0 * 1.4 * 101325.0 * c);
+            e.bz_tf = (n - e.bz_j) as f64 * DX / c / DT;
+        }
         e
     }
 
@@ -1158,6 +1188,7 @@ impl Engine {
             self.ring[self.rpos] = 0.0;
             self.rpos = (self.rpos + 1) % self.ring.len();
         }
+        if self.brass && self.lips.brassy > 0.0 { rad = self.steepen(rad) }
         let out = (rad - self.last) / DT;
         self.last = rad;
         if !out.is_finite() {
@@ -1165,6 +1196,28 @@ impl Engine {
             return 0.0;
         }
         out
+    }
+
+    /// Brassiness (Lips::brassy): `rad`, what leaves the bell now, goes in; out comes what left it a little earlier or
+    /// later, by the pressure of the forward wave that carried it (crests early, troughs late), BZ_T0 samples behind.
+    fn steepen(&mut self, rad: f64) -> f64 {
+        let j = self.bz_j;
+        let pf = 0.5 * (self.p[j] as f64 + self.rho * self.c / self.sh[j] * self.u[j] as f64);
+        let m = BZ_N as i64;
+        self.bz_rad[(self.bz_t % m) as usize] = rad;
+        self.bz_p[(self.bz_t % m) as usize] = pf;
+        let at = |b: &[f64], x: f64| { let i = x.floor(); let f = x - i; let i = i as i64; let a = b[i.rem_euclid(m) as usize]; a + f * (b[(i + 1).rem_euclid(m) as usize] - a) };
+        let k = self.lips.brassy * self.bz_k / DT;                       // samples a Pa gains
+        let t = self.bz_t as f64;
+        let tf = self.bz_tf + if self.ring.is_empty() { 0.0 } else { self.ldel.last().map_or(0.0, |d| d.0 as f64 + d.1) };
+        // the sound that left at s arrives at s + T0 - k p(s): find the s that arrives now
+        let mut s = self.bz_s + 1.0;
+        for _ in 0..3 { s = t - BZ_T0 + (k * at(&self.bz_p, s - tf)).clamp(-0.8 * BZ_T0, 0.8 * BZ_T0) }
+        // a crest that has caught up with the trough before it is a shock: time does not run backwards through it
+        s = s.max(self.bz_s + 0.02).min(t);
+        self.bz_s = s;
+        self.bz_t += 1;
+        at(&self.bz_rad, s)
     }
 
     /// Change reed and loss settings while running (GUI).
@@ -1236,6 +1289,9 @@ impl Engine {
         self.y = 0.0;
         self.ly = self.lips.h0;
         self.lv = 0.0;
+        self.bz_rad.iter_mut().for_each(|x| *x = 0.0);
+        self.bz_p.iter_mut().for_each(|x| *x = 0.0);
+        self.bz_s = self.bz_t as f64 - BZ_T0;
         self.mx = 0.0;
         self.mv = 0.0;
         self.mu_flow = 0.0;

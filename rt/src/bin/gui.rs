@@ -915,6 +915,7 @@ impl eframe::App for App {
                     params_changed |= slider(ui, "level balance (low notes up)", &mut p.lips.balance, 0.0..=2.5, false);
                     params_changed |= slider(ui, "tongue lets go at (Pa; 0 = no tongue)", &mut p.lips.tongue, 0.0..=5000.0, false);
                     params_changed |= slider(ui, "tongue burst (0 = none)", &mut p.lips.kick, 0.0..=25.0, false);
+                    params_changed |= slider(ui, "brassiness (0 = none, 1 = as the physics gives)", &mut p.lips.brassy, 0.0..=4.0, false);
                 }
                 if kind.jet() {
                     group(ui, "Jet");
