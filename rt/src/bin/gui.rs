@@ -1037,7 +1037,17 @@ impl App {
         let pr = self.presets[j].clone();
         self.chain = ChainParams { enabled: self.chain.enabled, ..pr.chain };
         // a fujara's loudness hardly follows the breath (owner, 2026-12-06): as built, 2 dB instead of the effects' 10
-        if j == 0 && matches!(self.instruments[i].model.kind, Kind::Fujara | Kind::Chindinkalu) { self.chain.dyn_db = self.chain.dyn_db.min(2.0) }
+        // (and the effects the app starts with are a saxophone's: an exciter driven by the breath, a filter the breath opens
+        // and a treble lift, which made the overblown fujara loud and harsh; a fujara as built gets none of them, and a large room)
+        if j == 0 && matches!(self.instruments[i].model.kind, Kind::Fujara | Kind::Chindinkalu) {
+            let c = &mut self.chain;
+            c.dyn_db = 2.0;
+            (c.enh_drive, c.enh_drive_breath, c.enh_wet, c.noise) = (0.0, 0.0, 0.0, 0.0);
+            (c.filt_lo_hz, c.filt_hi_hz) = (5000.0, 6500.0);
+            for band in c.eq.iter_mut() { band[1] = 0.0 }
+            (c.echo_mix, c.echo_ms, c.echo_fb) = (0.15, 420.0, 0.35);
+            (c.rev_mix, c.rev_size, c.rev_damp) = (0.4, 0.9, 0.3);
+        }
         self.transpose = pr.transpose.unwrap_or(self.instruments[i].transpose);
         self.resize = 0;
         if i != self.inst {
