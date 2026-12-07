@@ -31,6 +31,10 @@ pub struct Voice {
     fine_breaths: Vec<f64>,
     fine_cents: Vec<Vec<f64>>,
     fine_note: usize,
+    /// The level table (Model::level_db) as factors, the factor of the note sounding and its smoothed value.
+    level: Vec<f64>,
+    lvl: f64,
+    lvl_s: f64,
     /// An overtone flute that overblows: the harmonic fingered (0: not such a flute), the one aimed at, and the breath
     /// (0 to 127) at which that was last settled.
     harm: u32,
@@ -58,7 +62,7 @@ pub struct Voice {
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
+                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -112,6 +116,7 @@ impl Voice {
                     self.tune_oct += (440.0 * 2f64.powf((pl.on_horn as f64 - 69.0) / 12.0) / (f * ot as f64 / 2.0)).log2();
                 }
                 self.fine_note = (pl.on_horn as usize).saturating_sub(k.low_note() as usize);
+                self.lvl = self.level.get(self.fine_note).copied().unwrap_or(1.0);
                 self.cur_note = Some(n);
             }
         }
@@ -204,7 +209,8 @@ impl Voice {
             self.cur = 0.0;
         }
         self.bal += 0.002 * (self.eng.balance() - self.bal);       // about 10 ms: no step in level on a slur
-        let (l, r) = self.chain.process_stereo(self.lp2 * OUT_SCALE * self.out_gain * self.bal, breath);
+        self.lvl_s += 0.002 * (self.lvl - self.lvl_s);
+        let (l, r) = self.chain.process_stereo(self.lp2 * OUT_SCALE * self.out_gain * self.bal * self.lvl_s, breath);
         if !(l.abs() < 1e3 && r.abs() < 1e3) {
             self.chain = self.chain.cleared();
             return (0.0, 0.0);

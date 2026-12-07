@@ -155,7 +155,7 @@ lowNote  recorder  = 65
 lowNote  ganassi   = 67
 lowNote  fistula   = 65
 lowNote  chindinkalu = 67
-lowNote  fujara      = 55
+lowNote  fujara      = 67
 firstTop saxophone = 64      -- top of the first register
 firstTop clarinet  = 68
 firstTop oboe       = 73
@@ -580,7 +580,7 @@ overtoneChart recorder    = []
 overtoneChart ganassi     = []
 overtoneChart fistula     = []
 overtoneChart chindinkalu = 8 ∷ 8 ∷ 10 ∷ 10 ∷ 10 ∷ 10 ∷ 12 ∷ 12 ∷ 12 ∷ 14 ∷ 14 ∷ 16 ∷ 16 ∷ 16 ∷ 18 ∷ 20 ∷ 20 ∷ 22 ∷ 22 ∷ 24 ∷ []
-overtoneChart fujara      = 4 ∷ 4 ∷ 4 ∷ 4 ∷ 6 ∷ 6 ∷ 6 ∷ 6 ∷ 6 ∷ 6 ∷ 8 ∷ 8 ∷ 8 ∷ 8 ∷ 10 ∷ 10 ∷ 10 ∷ 10 ∷ 12 ∷ 12 ∷ 12 ∷ 14 ∷ 14 ∷ 16 ∷ 16 ∷ 16 ∷ 18 ∷ 20 ∷ 20 ∷ 22 ∷ 22 ∷ 24 ∷ []
+overtoneChart fujara      = 8 ∷ 8 ∷ 10 ∷ 10 ∷ 10 ∷ 10 ∷ 12 ∷ 12 ∷ 12 ∷ 14 ∷ 14 ∷ 16 ∷ 16 ∷ 16 ∷ 18 ∷ 20 ∷ 20 ∷ 22 ∷ 22 ∷ 24 ∷ []
 
 overtone : Kind → ℕ → ℕ
 overtone k m = nth (overtoneChart k) (m ∸ lowNote k)
@@ -610,8 +610,8 @@ scaled chindinkalu = true
 scaled fujara      = true
 
 -- Fujara: G3 on the 2nd harmonic, G4 on the 4th, A4 on the 5th (lengthened), D6 on the 12th; never stopped.
-fujara-chart : (overtone fujara 55 ≡ᵇ 4) ∧ (overtone fujara 67 ≡ᵇ 8) ∧ (overtone fujara 69 ≡ᵇ 10) ∧ (overtone fujara 86 ≡ᵇ 24) ∧ not (stopped fujara 69)
-             ∧ (Data.List.Base.length (overtoneChart fujara) ≡ᵇ 32) ∧ scaled fujara ∧ scaled chindinkalu ∧ not (scaled flute) ∧ not (vent fujara 86) ∧ inRange fujara 86 ∧ (holes fujara 70 ≡ᵇ 0) ≡ true
+fujara-chart : (Place.onHorn (place fujara 86 55) ≡ᵇ 67) ∧ (overtone fujara 67 ≡ᵇ 8) ∧ (overtone fujara 69 ≡ᵇ 10) ∧ (overtone fujara 86 ≡ᵇ 24) ∧ not (stopped fujara 69)
+             ∧ (Data.List.Base.length (overtoneChart fujara) ≡ᵇ 20) ∧ scaled fujara ∧ scaled chindinkalu ∧ not (scaled flute) ∧ not (vent fujara 86) ∧ inRange fujara 86 ∧ (holes fujara 70 ≡ᵇ 0) ≡ true
 fujara-chart = refl
 
 -- G4 is the 4th harmonic of the open pipe, A4 the 9th multiple with the end stopped, G5 the 8th harmonic, D6 the 12th.
@@ -659,6 +659,12 @@ between-ex = refl
 -- chooses the harmonic over its whole range, in five bands: below 20 two harmonics under the fingered one, 20 to 39
 -- one under, 40 to 84 the fingered one (in tune), 85 to 105 one above, from 106 two above. This replaces the
 -- numbers in the notes above.
+
+-- Fujara's range (owner, 2026-12-06, comparing the two by ear: "the chindinkalu sounds more like a real fujara").
+-- Ours, to confirm (2026-12-06): the difference was the low keys, which the fujara played on the 2nd and 3rd
+-- harmonics of its pipe and the chindinkalu, having no notes below 67, on the 4th to 7th of a pipe twice as long
+-- (the octave scaling of `place`). A real fujara is played from the 4th harmonic up. So the fujara's own notes are
+-- now 67 to 86 as well, with the same chart; below 67 the pipe is scaled an octave.
 
 -- Gnus fistula: the baroque chart.
 fistula-chart : (closed fistula 65 ≡ᵇ 255) ∧ (closed fistula 67 ≡ᵇ 254) ∧ (closed fistula 81 ≡ᵇ 124) ∧ (halved fistula 81 ≡ᵇ 128)

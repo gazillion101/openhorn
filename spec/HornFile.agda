@@ -65,6 +65,7 @@
 --    membrane (inside the bore, positive size and stiffness, amount 0 to 1) and an `oversize` (0 to 24 semitones:
 --    the tube is drawn that much larger than the horn and played that much faster). The gnus fistula uses both.
 --    An overtone flute's file gives the open pipe's fundamental in Hz (10 to 2000), which the player aims by.
+--    A file may carry a level table (decibels per note, at most 64 entries of at most 30 dB): loader-checked too.
 --  * A recorder (WxControl: recorder, ganassi, fistula) has exactly 8 tone holes, the thumb hole the last (nearest the head).
 --    Its window is in the file as an embouchure hole and judged as the flute's is.
 -- Not decided here: limits on radii, hole sizes, the mouthpiece; the engine takes what the file says.
