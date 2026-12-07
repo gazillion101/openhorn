@@ -596,6 +596,24 @@ chindinkalu-chart : (overtone chindinkalu 67 ≡ᵇ 8) ∧ not (stopped chindink
                   ∧ (overtone flute 70 ≡ᵇ 0) ∧ not (stopped flute 70) ∧ not (vent chindinkalu 86) ∧ inRange chindinkalu 86 ∧ (holes chindinkalu 70 ≡ᵇ 0) ≡ true
 chindinkalu-chart = refl
 
+-- Overblowing (owner, 2026-12-06: "does fujara overblow? It must!", "overblow into not octaves"). Ours, to confirm
+-- (2026-12-06): on a scaled overtone flute the key sets the pipe's length and the harmonic that speaks at a middle
+-- breath (45 to 89 of 127); blowing harder moves up the harmonics of that pipe one at a time (from 90, 102, 115),
+-- blowing softer moves down (below 45, 32, 19), never below the 1st. So the steps are the pipe's natural series
+-- (from the 4th harmonic: a major third, a fifth, a flat seventh above), not octaves. `blown h b`: the harmonic
+-- sounding when harmonic `h` is fingered at breath `b`. The player may hold a harmonic 3 breath steps past a
+-- boundary before it moves (not a rule here). The other kinds do not overblow by this rule.
+atLeast1 : ℕ → ℕ
+atLeast1 zero    = 1
+atLeast1 (suc n) = suc n
+
+blown : ℕ → ℕ → ℕ
+blown h b = if b <ᵇ 19 then atLeast1 (h ∸ 3) else if b <ᵇ 32 then atLeast1 (h ∸ 2) else if b <ᵇ 45 then atLeast1 (h ∸ 1)
+            else if b <ᵇ 90 then h else if b <ᵇ 102 then h + 1 else if b <ᵇ 115 then h + 2 else h + 3
+
+blown-ex : (blown 4 60 ≡ᵇ 4) ∧ (blown 4 95 ≡ᵇ 5) ∧ (blown 4 127 ≡ᵇ 7) ∧ (blown 4 40 ≡ᵇ 3) ∧ (blown 2 0 ≡ᵇ 1) ∧ (blown 12 110 ≡ᵇ 14) ≡ true
+blown-ex = refl
+
 -- Gnus fistula: the baroque chart.
 fistula-chart : (closed fistula 65 ≡ᵇ 255) ∧ (closed fistula 67 ≡ᵇ 254) ∧ (closed fistula 81 ≡ᵇ 124) ∧ (halved fistula 81 ≡ᵇ 128)
               ∧ (Data.List.Base.length (closedChart fistula) ≡ᵇ 25) ∧ (Data.List.Base.length (halvedChart fistula) ≡ᵇ 25)

@@ -20,6 +20,18 @@ wave (quality factor 6): full gain and no delay at the note itself, less and out
 Right note 126 of 128, within 1 cent; the two misses are the top two notes at the softest breath. Levels differ by
 harmonic by up to 11 dB (the 4th and 8th harmonics are the quietest); not evened out yet.
 
+## Overblowing (2026-12-06: "does fujara overblow? It must!", "overblow into not octaves")
+The key sets the pipe's length and the harmonic that speaks at a middle breath (45 to 89 of 127). Blowing harder
+moves the player's aim up the harmonics of that pipe one at a time (from 90, 102, 115), softer moves it down
+(spec/WxControl.agda `blown`); the voice holds a harmonic 3 breath steps past a boundary. The steps are the pipe's
+natural series, untempered. The chindinkalu does the same.
+
+Test (`fujara_overblow.py`, 8 keys, 7 breaths): upward all 24 right, 2 to 9 cents sharp of the exact harmonic.
+At the middle breath all 8. Downward 7 of 24: one step down mostly works from the 4th harmonic up; below that, and
+at the two softest breaths, the pipe does not follow (the 1st to 3rd harmonics speak poorly in this model, and the
+measurement of such quiet notes is doubtful). The playing test above (`mkfujara.py`) blows at 40, 70, 100 and 127,
+so since this change only its 70 row means "the fingered note".
+
 ## Not done
 The fujara's own voice: its breathy rustle, the rozfuk (the burst of high overtones falling at the start of a
 phrase), the three holes. Real dimensions. Nothing heard yet.
