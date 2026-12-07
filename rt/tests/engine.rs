@@ -436,7 +436,7 @@ fn fujara_plays_every_note_in_tune() {
     for note in [55u8, 69, 76, 84] {
         let mut v = Voice::new(&m, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
         v.set_note(Some(note));
-        let x: Vec<f64> = (0..48000).map(|_| v.sample(0.7, 0.0)).collect();
+        let x: Vec<f64> = (0..48000).map(|_| v.sample(0.55, 0.0)).collect();
         let s = &x[28000..];
         assert!(s.iter().map(|a: &f64| a * a).sum::<f64>() > 1e-4, "note {note} is silent");
         // the wave repeats after the tempered note's period, and not after that of a note a semitone away
@@ -450,7 +450,7 @@ fn fujara_plays_every_note_in_tune() {
     for note in [67u8, 69, 76, 86] {
         let mut v = Voice::new(&m, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
         v.set_note(Some(note));
-        let x: Vec<f64> = (0..48000).map(|_| v.sample(0.7, 0.0)).collect();
+        let x: Vec<f64> = (0..48000).map(|_| v.sample(0.55, 0.0)).collect();
         let s = &x[28000..];
         assert!(s.iter().map(|a: &f64| a * a).sum::<f64>() > 1e-4, "note {note} is silent");
         // the wave repeats after the tempered note's period, and not after that of a note a semitone away

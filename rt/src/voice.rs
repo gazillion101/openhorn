@@ -1,6 +1,6 @@
 //! One playable voice at 48 kHz: controller values in, sound out. Used by `play` (live) and `replay` (offline).
 use crate::chain::{Chain, ChainParams};
-use crate::control::{chart, half, holes, lip_up, blown, overtone, place, scaled, slide, stopped, vent, Kind};
+use crate::control::{chart, half, holes, lip_up, between, blown, overtone, place, scaled, slide, stopped, vent, Kind};
 use crate::engine::{Engine, Model, Params, Player};
 
 pub const OUT_SCALE: f64 = 1.0 / 60.0;       // model units -> roughly ±0.3 at full breath
@@ -31,7 +31,7 @@ pub struct Voice {
     fine_breaths: Vec<f64>,
     fine_cents: Vec<Vec<f64>>,
     fine_note: usize,
-    /// An overtone flute that overblows: the harmonic fingered (0: not such a flute), the one sounding, and the breath
+    /// An overtone flute that overblows: the harmonic fingered (0: not such a flute), twice the one aimed at, and the breath
     /// (0 to 127) at which that was last settled.
     harm: u32,
     harm_now: u32,
@@ -91,7 +91,8 @@ impl Voice {
                     self.eng.set_stop(stopped(k, pl.on_horn), self.cur_note.is_none());        // an overtone flute: the end, and the jet aimed at the overtone itself
                     self.eng.set_jet_note(f * ot as f64 / 2.0);
                     self.harm = if scaled(k) { (ot / 2) as u32 } else { 0 };
-                    self.harm_now = self.harm;
+                    self.harm_now = 2 * self.harm;
+                    self.eng.jet_pair = None;
                     self.harm_breath = 64;
                 } else
                 { self.eng.set_jet_note(440.0 * 2f64.powf((pl.on_horn as f64 + slide(k, pl.on_horn) as f64 - 69.0 + self.pitch as f64) / 12.0)) }    // a flute player aims the jet at the note
@@ -132,15 +133,20 @@ impl Voice {
     #[inline]
     pub fn sample_stereo(&mut self, breath: f64, lip: f64) -> (f64, f64) {
         if self.harm > 0 {
-            // overblowing: the breath chooses among the pipe's harmonics (spec `blown`), held 3 breath steps past a boundary
+            // overblowing: the breath chooses among the pipe's harmonics (spec `blown`, `between`)
             let b = (breath * 127.0).round().clamp(0.0, 127.0) as u32;
-            if b.abs_diff(self.harm_breath) > 3 {
-                let h = blown(self.harm, b);
-                if h != self.harm_now && blown(self.harm, b + 3) != self.harm_now && blown(self.harm, b.saturating_sub(3)) != self.harm_now {
-                    self.harm_now = h;
-                    if let Some(f) = self.fundamental { self.eng.set_jet_note(f * h as f64) }
+            if b.abs_diff(self.harm_breath) > 1 {
+                // twice the harmonic aimed at: near a boundary the player aims between the two neighbours and both sound
+                self.harm_breath = b;
+                let h2 = if between(b) { blown(self.harm, b.saturating_sub(4)) + blown(self.harm, b + 4) } else { 2 * blown(self.harm, b) };
+                if h2 != self.harm_now {
+                    self.harm_now = h2;
+                    if let Some(f) = self.fundamental {
+                        let (lo, hi) = (blown(self.harm, b.saturating_sub(4)), blown(self.harm, b + 4));
+                        self.eng.jet_pair = if between(b) && lo != hi { Some((f * lo as f64, f * hi as f64)) } else { None };
+                        self.eng.set_jet_note(f * h2 as f64 / 2.0);
+                    }
                 }
-                if h == self.harm_now { self.harm_breath = b }
             }
         }
         let target = if self.fine { self.tune_oct - self.fine_at(breath) / 1200.0 } else { self.tune_oct };

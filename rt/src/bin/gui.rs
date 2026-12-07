@@ -86,6 +86,7 @@ impl Panel {
         match kind {
             Kind::Saxophone => &[(Panel::Player, "Player"), (Panel::Horn, "Horn"), (Panel::Tuning, "Tuning")],
             Kind::Clarinet => &[(Panel::Player, "Player"), (Panel::Horn, "Clarinet"), (Panel::Tuning, "Tuning")],
+            Kind::Oboe => &[(Panel::Player, "Player"), (Panel::Horn, "Oboe"), (Panel::Tuning, "Tuning")],
             Kind::Duduk => &[(Panel::Player, "Player"), (Panel::Horn, "Duduk"), (Panel::Tuning, "Tuning")],
             Kind::Flute => &[(Panel::Player, "Player"), (Panel::Horn, "Flute"), (Panel::Tuning, "Tuning")],
             Kind::Kaval => &[(Panel::Player, "Player"), (Panel::Horn, "Kaval"), (Panel::Tuning, "Tuning")],
@@ -120,6 +121,8 @@ fn words(kind: Kind) -> Words {
     match kind {
         Kind::Saxophone | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => Words { upper: "Upper register (relative to the lower)", vents: "octave vents", neck: "neck", mouth: "mouthpiece", gap: "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.", straight: "grey: a straight cone",
             about: "A saxophone as physics: the air column with its tone holes, the mouthpiece and the reed, solved sample by sample. No samples, no oscillators." },
+        Kind::Oboe => Words { upper: "Second register (relative to the first)", vents: "octave vents", neck: "staple", mouth: "reed", gap: "Height of the slit between the two blades at the tip.", straight: "grey: a straight cone",
+            about: "An oboe as physics: a narrow cone with its tone holes and bell, and a double reed on its staple, solved sample by sample. It overblows the octave. No samples, no oscillators." },
         Kind::Clarinet => Words { upper: "Clarion register (relative to the chalumeau)", vents: "register vent", neck: "barrel", mouth: "mouthpiece", gap: "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.", straight: "grey: a straight tube",
             about: "A clarinet as physics: a cylinder with its tone holes and bell, the mouthpiece and the reed, solved sample by sample. It overblows a twelfth because the tube is closed at the reed. No samples, no oscillators." },
         Kind::Duduk => Words { upper: "", vents: "register vents", neck: "body", mouth: "reed", gap: "Height of the slit at the flattened end of the cane, as the lips and the bridle hold it. A wet reed stands about 2 mm open by itself; the lips press it nearly shut. A looser lip opens it: louder and flatter.", straight: "grey: a straight tube",
@@ -1107,6 +1110,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let m = Model::load(&model_path)?;
         let (name, id, transpose) = match (m.kind, m.pitch) {
             (Kind::Clarinet, _) => ("Clarinet", "clarinet", 10 + m.pitch),
+            (Kind::Oboe, _) => ("Oboe", "oboe", 12 + m.pitch),
             (Kind::Duduk, _) => ("Duduk", "duduk", 9 + m.pitch),
             (Kind::Flute, _) => ("Flute", "flute", 12 + m.pitch),
             (Kind::Kaval, _) => ("Kaval", "kaval", 12 + m.pitch),
