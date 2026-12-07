@@ -585,6 +585,9 @@ pub struct Engine {
     k_reed: f64,
     lay: f64,
     reed_noise: f64,
+    /// How much of the reed noise sounds now (1: all). The voice lowers it at the bottom of the breath: the hiss of air
+    /// grows much faster than the flow, and a controller at rest (breath not quite 0) would hiss on between notes.
+    pub noise_gain: f64,
     rs: i64,
     lay_c: f64,
     tip_open: f64,
@@ -725,6 +728,7 @@ impl Engine {
             k_reed: m.params.k_reed,
             lay: m.params.lay,
             reed_noise: m.params.reed_noise,
+            noise_gain: 1.0,
             rs: 12345,
             lay_c: m.params.lay_c,
             tip_open: m.params.tip_open,
@@ -950,7 +954,7 @@ impl Engine {
         }
         if self.reed_noise > 0.0 {
             self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
-            ur *= 1.0 + self.reed_noise * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
+            ur *= 1.0 + self.reed_noise * self.noise_gain * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
         }
         // flows (u_new = s1*u - s2*(p[i+1]-p[i]) - DT*a_phys*acc/r, acc from the 5 loss sections on the old u)
         if self.a_phys > 0.0 {
@@ -1268,7 +1272,7 @@ pub struct Player {
     /// The note's own embouchure (Model::note_voicing): factors on pressure, opening, damping; and their smoothed values.
     emb: [f64; 3],
     embv: [f64; 3],
-    breath: f64,
+    pub breath: f64,
     lip: f64,
     smooth: f64,
     voicing: f64,

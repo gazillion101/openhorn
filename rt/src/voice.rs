@@ -201,6 +201,9 @@ impl Voice {
         let mut sum = 0.0;
         for _ in 0..k {
             let d = self.player.next(breath, lip, self.vented, self.low);
+            // full from breath 0.15 (19 of 127) up, falling with its square below (owner, 2026-12-07: noise stayed after stopping)
+            let nb = (self.player.breath / 0.15).clamp(0.0, 1.0);
+            self.eng.noise_gain = nb * nb;
             let x = self.eng.step(d);
             self.prev = self.cur;
             self.cur = x;
