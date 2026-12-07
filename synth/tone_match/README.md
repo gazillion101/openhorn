@@ -26,3 +26,24 @@ Tenor 3 6.0, Tenor 4 5.6, Tenor 5 6.0, Tenor 6 6.7. Fitted (`rt/presets/32_tenor
 Against the Parry recording this one has its peak at 500 to 630 Hz and 10 dB more at 1 to 2 kHz.
 The same limits apply (piano, bass and drums are in the measurement; long-term envelope only; not judged by ear).
 The Parry recording read again with the new tracker: the line in 51% of it instead of 32%; Tenor 6 was not refitted.
+
+## The horn first, the effects after (owner, 2026-12-06: "that won't do... use all parameters... ideally the effects are not needed")
+Tenor 6 and 7 above are EQ curves on an unchanged horn; superseded by this method, not yet redone.
+`optimise.py` fits the instrument with the effects off: 24 values (reed resonance and stiffness, opening, facing, lip
+position and damping, blowing pressure at three dynamics, register voicing, reed noise, hole loss, `out_lp_hz`, and how
+the recording's level maps to breath), by CMA-ES, against the envelope of the soft and of the loud notes apart. The
+cost also asks that the line's notes speak in tune, that every second note of the horn at three breaths still speaks
+on pitch, and that nothing clips (a first run without the last two reached 3.4 dB by clipping and lost 20 notes).
+`mkpreset.py` writes the preset (a preset may now carry `"model": {"out_lp_hz", "hole_nl"}` beside `"params"`) with
+every effect at nothing and checks every note at six breaths. `fit_fx.py` then fits the effects to what is left: each
+starts at nothing and costs a little to use; echo and reverb are left off (a mix hides the solo's tail).
+
+### Alto 6 (after a Porcupine Tree solo): `rt/presets/33_alto_6.json`
+52 s supplied by the owner (not in the repository); the line in 56% of it, concert F#3 to F5.
+Whole line, effects off: as built 9.5 dB, fitted horn 5.1 dB. With the fitted effects 3.9 dB (on the 22 s stretch used
+for fitting, where the horn alone is 5.5): no exciter, the filter open, EQ -8 dB at 1.6 kHz and +6 dB at 3.2 kHz,
+the body resonator at 0.48, 8 dB of level from the breath (the recording's loud notes are only 1.8 dB above its soft
+ones: compressed). The horn moved most in the reed's resonance (x1.64), `out_lp_hz` (x1.56), the opening when loud
+(x0.52), reed noise (x2.5).
+Cost to the horn: notes speaking on pitch over 49..80 at six breaths 166 of 192 (as built 177): the top note 80 at
+five breaths, 77 to 80 at the softest, 74 when loud. Not judged by ear. The band is in the measurement.
