@@ -334,9 +334,13 @@ fn eq_graph(ui: &mut egui::Ui, eq: &mut [[f64; 3]; 5]) -> bool {
 /// The instrument as it is in the model: the bore to scale with its tone holes (open ones light, following the
 /// fingered note), the octave vents, the mouthpiece as its volume, and the reed at the opening the breath sets now.
 /// Instruments that exist only in books: they get a menu of their own.
-/// The menu's "Open end" group.
-fn open_end(kind: Kind) -> bool {
-    matches!(kind, Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi)
+/// The menu's families: recorders; the flutes blown across the open end of the tube.
+fn family(kind: Kind) -> Option<&'static str> {
+    match kind {
+        Kind::Recorder | Kind::Ganassi => Some("Recorders"),
+        Kind::Kaval | Kind::Ney => Some("End-blown flutes"),
+        _ => None,
+    }
 }
 
 fn fictitious(kind: Kind) -> bool {
@@ -631,16 +635,16 @@ impl eframe::App for App {
                                 }
                             });
                         };
-                        let mut grouped = false;
+                        // families with a menu of their own (owner, 2026-12-06), each where its first member stands
+                        let mut done: Vec<&str> = Vec::new();
                         for (i, ins) in self.instruments.iter().enumerate() {
-                            if open_end(ins.model.kind) {
-                                // recorders, kaval and ney together, where the first of them stands (owner, 2026-12-06)
-                                if grouped { continue }
-                                grouped = true;
-                                let on = open_end(self.instruments[inst].model.kind);
-                                ui.menu_button(if on { egui::RichText::new("Open end").color(ACCENT) } else { egui::RichText::new("Open end") }, |ui| {
+                            if let Some(g) = family(ins.model.kind) {
+                                if done.contains(&g) { continue }
+                                done.push(g);
+                                let on = family(self.instruments[inst].model.kind) == Some(g);
+                                ui.menu_button(if on { egui::RichText::new(g).color(ACCENT) } else { egui::RichText::new(g) }, |ui| {
                                     for (i, ins) in self.instruments.iter().enumerate() {
-                                        if open_end(ins.model.kind) { entry(ui, i, ins.name) }
+                                        if family(ins.model.kind) == Some(g) { entry(ui, i, ins.name) }
                                     }
                                 });
                             } else if !fictitious(ins.model.kind) { entry(ui, i, ins.name) }
