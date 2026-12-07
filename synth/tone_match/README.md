@@ -149,3 +149,14 @@ as its horn size. A scaled baroque alto is not a measured tenor. Ours, to confir
 
 `fit_fx.py` and `fit_noise.py` take `low=` and `high=` (they used the alto saxophone's 49..80 for every horn, so notes
 above 80 of a soprano recording were left out of the effects fit).
+
+## Brass (2026-12-07)
+With `params.lips` the search is `LIPS_SPACE`: the lips (tuning, damping, mass, width, rest opening, pressure rise,
+balance, brassiness) and the player's pressure; the tongue and its burst stay as built. Ranges ours, to confirm.
+
+Brassiness (`Lips::brassy`, engine.rs `steepen`): the sound leaving the bell is moved in time by the pressure of the
+forward wave at the start of the bell (a crest of p Pa arrives L (gamma + 1) p / (2 gamma P0 c) early, L the tube before
+the bell). At 1, trumpet notes at four breaths gain 3 to 10 dB above 3 kHz, more the louder and the higher; the pitch
+does not move. It also brightens soft notes (3 to 9 dB at breath 40), more than a played trumpet's: the model's soft
+blowing pressure is about 3 kPa, a player's about 1. Left out: what steepening sends back into the tube, the wall's
+losses against it, the longer tube of a valved note. Ours, to confirm.
