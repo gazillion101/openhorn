@@ -334,6 +334,11 @@ fn eq_graph(ui: &mut egui::Ui, eq: &mut [[f64; 3]; 5]) -> bool {
 /// The instrument as it is in the model: the bore to scale with its tone holes (open ones light, following the
 /// fingered note), the octave vents, the mouthpiece as its volume, and the reed at the opening the breath sets now.
 /// Instruments that exist only in books: they get a menu of their own.
+/// The menu's "Open end" group.
+fn open_end(kind: Kind) -> bool {
+    matches!(kind, Kind::Kaval | Kind::Ney | Kind::Recorder | Kind::Ganassi)
+}
+
 fn fictitious(kind: Kind) -> bool {
     matches!(kind, Kind::Fistula | Kind::Chindinkalu)
 }
@@ -626,8 +631,19 @@ impl eframe::App for App {
                                 }
                             });
                         };
+                        let mut grouped = false;
                         for (i, ins) in self.instruments.iter().enumerate() {
-                            if !fictitious(ins.model.kind) { entry(ui, i, ins.name) }
+                            if open_end(ins.model.kind) {
+                                // recorders, kaval and ney together, where the first of them stands (owner, 2026-12-06)
+                                if grouped { continue }
+                                grouped = true;
+                                let on = open_end(self.instruments[inst].model.kind);
+                                ui.menu_button(if on { egui::RichText::new("Open end").color(ACCENT) } else { egui::RichText::new("Open end") }, |ui| {
+                                    for (i, ins) in self.instruments.iter().enumerate() {
+                                        if open_end(ins.model.kind) { entry(ui, i, ins.name) }
+                                    }
+                                });
+                            } else if !fictitious(ins.model.kind) { entry(ui, i, ins.name) }
                         }
                         if self.instruments.iter().any(|ins| fictitious(ins.model.kind)) {
                             ui.separator();
