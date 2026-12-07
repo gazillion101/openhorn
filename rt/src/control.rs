@@ -264,19 +264,17 @@ pub fn overtone(kind: Kind, on_horn: u8) -> u8 {
 /// (0 to 127): the pipe's next harmonics one at a time when blown harder, the ones below when blown softer.
 pub fn blown(h: u32, b: u32) -> u32 {
     match b {
-        0..=6 => h.saturating_sub(3).max(1),
-        7..=13 => h.saturating_sub(2).max(1),
-        14..=23 => h.saturating_sub(1).max(1),
-        24..=111 => h,
-        112..=118 => h + 1,
-        119..=123 => h + 2,
-        _ => h + 3,
+        0..=19 => h.saturating_sub(2).max(1),
+        20..=39 => h.saturating_sub(1).max(1),
+        40..=84 => h,
+        85..=105 => h + 1,
+        _ => h + 2,
     }
 }
 
 /// Between two harmonics (spec `between`): within 1 breath step of a boundary of `blown` both neighbours sound.
 pub fn between(b: u32) -> bool {
-    [7u32, 14, 24, 112, 119, 124].iter().any(|t| b + 1 >= *t && b <= *t + 1)
+    [20u32, 40, 85, 106].iter().any(|t| b + 1 >= *t && b <= *t + 1)
 }
 
 /// Whether the pipe's length is changed so that the overtone sounds the tempered note (spec `scaled`).
