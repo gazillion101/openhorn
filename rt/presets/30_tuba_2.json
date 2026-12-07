@@ -48,6 +48,6 @@
  "rev_size": 0.8,
  "rev_damp": 0.4,
  "name": "Tuba 2 (hall)",
- "transpose": -24,
+ "transpose": -12,
  "instrument": "tuba"
 }

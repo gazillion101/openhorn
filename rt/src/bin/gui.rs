@@ -1213,10 +1213,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (Kind::Fistula, _) => ("Flûtiau bourru", "fistula", 12 + m.pitch),
             (Kind::Chindinkalu, _) => ("Chindinkalu flute", "chindinkalu", 12 + m.pitch),
             (Kind::Fujara, _) => ("Fujara", "fujara", 12 + m.pitch),
-            (Kind::Trumpet, _) => ("Trumpet", "trumpet", m.pitch),
-            (Kind::Trombone, _) => ("Trombone", "trombone", -12 + m.pitch),
-            (Kind::Horn, _) => ("French horn", "horn", -12 + m.pitch),
-            (Kind::Tuba, _) => ("Tuba", "tuba", -24 + m.pitch),
+            (Kind::Trumpet, _) => ("Trumpet", "trumpet", 12 + m.pitch),
+            (Kind::Trombone, _) => ("Trombone", "trombone", m.pitch),
+            (Kind::Horn, _) => ("French horn", "horn", m.pitch),
+            (Kind::Tuba, _) => ("Tuba", "tuba", -12 + m.pitch),
             (Kind::Saxophone, 7) => ("Soprano saxophone", "soprano", 10),
             (Kind::Saxophone, -5) => ("Tenor saxophone", "tenor", -2),
             (Kind::Saxophone, -12) => ("Baritone saxophone", "baritone", -9),
@@ -1239,10 +1239,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               built_in("Fujara", "fujara", include_str!("../../fujara_v1.json"), 12)?,
               built_in("Flûtiau bourru", "fistula", include_str!("../../fistula_v1.json"), 19)?,
               built_in("Chindinkalu flute", "chindinkalu", include_str!("../../chindinkalu_v1.json"), 12)?,
-              built_in("Trumpet", "trumpet", include_str!("../../trumpet_v1.json"), 0)?,
-              built_in("Trombone", "trombone", include_str!("../../trombone_v1.json"), -12)?,
-              built_in("French horn", "horn", include_str!("../../horn_v1.json"), -12)?,
-              built_in("Tuba", "tuba", include_str!("../../tuba_v1.json"), -24)?], 1)
+              built_in("Trumpet", "trumpet", include_str!("../../trumpet_v1.json"), 12)?,
+              built_in("Trombone", "trombone", include_str!("../../trombone_v1.json"), 0)?,
+              built_in("French horn", "horn", include_str!("../../horn_v1.json"), 0)?,
+              built_in("Tuba", "tuba", include_str!("../../tuba_v1.json"), -12)?], 1)
     };
     let (model, model_path) = (instruments[start].model.clone(), instruments[start].path.clone());
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may

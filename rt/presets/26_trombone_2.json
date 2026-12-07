@@ -48,6 +48,6 @@
  "rev_size": 0.8,
  "rev_damp": 0.4,
  "name": "Trombone 2 (hall)",
- "transpose": -12,
+ "transpose": 0,
  "instrument": "trombone"
 }
