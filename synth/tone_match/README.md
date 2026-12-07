@@ -64,3 +64,15 @@ level from the breath: the recording's loud notes are 12 dB above its soft ones)
 at six breaths: as built 162 of 192, Parry's horn 166, Rollins's 160. Fitted before `low_g` went to 0.8.
 `tools/warbl_send.swift`: sends the WARBL its configuration messages (CC 102 on channel 7; 126 connect, 60 to 62 the
 preset, 85 make it the power-on preset, 104 disconnect), read from the configuration tool's own script.
+
+## Single notes get their own embouchure (owner, 2026-12-07: "67, 68 on sonny rollins don't talk properly, you need to adjust the embouchure")
+On the tenor the notes at the changeover between the two register vents (sounding 64 to 68) dropped an octave on a
+plain start: as built 175 of 192 starts (44..75 at six breaths) spoke on pitch, 65 at none of the six. A "repair"
+search over the shared settings (optimise.py `start=`) made 68 speak, left 67 dropping, cost 2.5 dB of the match and
+bent the loudness curve: not used. Each note does have a setting that works, but not the same one, so the horn file
+may now carry `note_voicing`: per note on the horn, factors on blowing pressure, reed opening and lip damping
+(`Model::note_voicing`, applied by the player, smoothed like the breath). `embouchure.py` fits it: a grid of 89
+settings tried on the failing notes only. Tenor as built: 190 of 192 with six notes set (`rt/tenor_v5.json`).
+`mkpreset.py` fits the table for each fitted horn and writes it in the preset (`"model": {"note_voicing": ...}`);
+the repair stage is no longer part of the pipeline. The earlier pass/fail check in optimise.py (`scale`) cannot see an
+octave drop when the lower fundamental is weak; `embouchure.py` uses an autocorrelation that can.

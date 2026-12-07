@@ -21,15 +21,16 @@ def dist(e, r, bands):
     return float(np.sqrt(np.mean(np.concatenate(d) ** 2))) if all(len(v) > 6 for v in d) else 40.0
 class Job:
     def __init__(s, recording, rec, model, W, secs, low=49, high=80):
-        s.W = W; s.low, s.high = low, high; s.model = json.load(open(model)); s.bands = rec["bands"]; dt = rec["hop"] / rec["fs"]; f0 = np.array(rec["f0"]); n = int(secs / dt)
+        s.W = W; s.low, s.high = low, high; s.step, s.ccs, s.wfail, s.want = 2, None, 0.6, None; s.voicing = None; s.model = json.load(open(model)); s.bands = rec["bands"]; dt = rec["hop"] / rec["fs"]; f0 = np.array(rec["f0"]); n = int(secs / dt)
         dens = np.convolve(f0 > 0, np.ones(n), "valid"); i0 = int(dens.argmax()); s.t0 = i0 * dt; s.n = n                  # the stretch where the line sounds most
-        x, fs = sf.read(recording); x = x.mean(1) if x.ndim > 1 else x; X, df = A.frames(x, fs); lev = np.array(rec["level"])
+        x, fs = sf.read(recording); x = x.mean(1) if x.ndim > 1 else x; assert fs == 48000, "resample the recording to 48 kHz first: our render's frames are compared with its frames one for one"; X, df = A.frames(x, fs); lev = np.array(rec["level"])
+        mid = np.where(f0 > 0, 69 + 12 * np.log2(np.maximum(f0, 1) / 440), 0); f0 = np.where((mid > low - 0.5) & (mid < high + 0.5), f0, 0.0)     # notes our horn does not have are left out
         s.rec_f0 = f0[i0:i0 + n]; s.rec_lev = lev[i0:i0 + n]; s.target = envelopes(X[i0:i0 + n], df, s.rec_f0, s.rec_lev)
         sub = dict(rec, f0=list(s.rec_f0), level=list(s.rec_lev)); s.sub = sub; s.dt = dt
         json.dump({**json.load(open(os.path.join(M.RT, "presets/01_alto_1.json"))), "enabled": False, "gain": 1.0}, open(W + "/bare.json", "w")); s.scale0 = 0; s.scale0 = s.scale(s.model, "base0")
     def scale(s, m, tag, notes=None, ccs=(50, 80, 115), full=False):
         """The rest of the horn must still play: every second note at three breaths -> how many speak on their own pitch."""
-        notes = notes or list(range(s.low, s.high + 1, 2)); ev = []; t = 0.2; want = []
+        notes = notes or list(range(s.low, s.high + 1, s.step)); ccs = s.ccs if not full and s.ccs else ccs; ev = []; t = 0.2; want = []
         for c in ccs:
             for n in notes: ev += [[t, 0x90, n, 100], [t, 0xB0, 2, c], [t + 0.36, 0xB0, 2, 0], [t + 0.38, 0x80, n, 0]]; want.append((t, n, c)); t += 0.5
         mp, ep, wp = (f"{s.W}/s{tag}.{e}" for e in ("json", "ev.json", "wav")); json.dump(m, open(mp, "w")); json.dump(ev, open(ep, "w"))
@@ -47,8 +48,9 @@ class Job:
         for (k, where, lo, hi), v in zip(SPACE, x):
             f = float(np.exp(np.clip(v, 0, 1) * np.log(hi / lo)) * lo)
             if where == "p": m["params"][k] *= f
-            elif where == "m": m[k] *= f
+            elif where == "m": m[k] = min(m[k] * f, 20000.0) if k == "out_lp_hz" else m[k] * f
             else: b[k] = f
+        if s.voicing is not None: m["note_voicing"] = s.voicing      # single notes' own embouchure (embouchure.py), once fitted
         return m, b
     def events(s, b):
         ev = M.line(s.sub)
@@ -67,13 +69,15 @@ class Job:
         # a note that jumped a register has lost its fundamental: its share of the harmonics' power
         P = X[:k] ** 2; fund = float(np.median([P[i, int(round(f0[i] / df)) - 1:int(round(f0[i] / df)) + 2].sum() / (P[i, int(100 / df):].sum() + 1e-20) for i in np.nonzero(on)[0]]))
         clip = float(np.abs(y).max()) > 0.98
-        cost = d + 25 * max(0.0, 0.92 - speak) + 0.15 * max(0.0, cents - 8) + 30 * max(0.0, 0.03 - fund) + 0.6 * max(0, s.scale0 - sc) + 10 * clip
+        cost = d + 25 * max(0.0, 0.92 - speak) + 0.15 * max(0.0, cents - 8) + 30 * max(0.0, 0.03 - fund) + s.wfail * max(0, (s.want if s.want is not None else s.scale0) - sc) + 10 * clip
         return cost, dict(dist=d, speak=speak, cents=cents, fund=fund, scale=sc)
 if __name__ == "__main__":
     recording, recp, model, W, outp = sys.argv[1:6]; o = dict(a.split("=") for a in sys.argv[6:]); low, high = int(o.get("low", 49)), int(o.get("high", 80)); gens, pop, secs = int(o.get("gens", 40)), int(o.get("pop", 20)), float(o.get("secs", 22))
     J = Job(recording, json.load(open(recp)), model, W, secs, low, high); x0 = np.array([np.log(1 / lo) / np.log(hi / lo) for _, _, lo, hi in SPACE])
+    if "start" in o:      # repair: from an earlier result, every note of the horn at four breaths must speak (owner, 2026-12-07: "67, 68 don't talk properly")
+        x0 = np.array(json.load(open(o["start"]))["x"]); J.step, J.ccs, J.wfail = 1, (55, 75, 95, 115), float(o.get("wfail", 1.0)); J.want = (J.high - J.low + 1) * 4
     t = time.time(); c0, i0 = J.run(x0, "base"); print(f"stretch from {J.t0:.1f} s, {secs:.0f} s; one render {time.time() - t:.1f} s; as built: cost {c0:.2f} {i0}", flush=True)
-    es = cma.CMAEvolutionStrategy(x0, 0.12, dict(bounds=[0, 1], popsize=pop, verbose=-9, seed=1)); best = (c0, x0, i0)
+    es = cma.CMAEvolutionStrategy(np.clip(x0, 0.001, 0.999), float(o.get("sigma", 0.12)), dict(bounds=[0, 1], popsize=pop, verbose=-9, seed=1)); best = (c0, x0, i0)
     with ThreadPoolExecutor(10) as ex:
         for g in range(gens):
             xs = es.ask(); rs = list(ex.map(lambda a: J.run(a[1], a[0]), enumerate(xs))); es.tell(xs, [r[0] for r in rs]); j = int(np.argmin([r[0] for r in rs]))

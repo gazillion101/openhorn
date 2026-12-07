@@ -399,6 +399,10 @@ pub struct Model {
     /// Voicing: decibels added to each note's level, from the lowest note up (measured by playing). Empty: none.
     #[serde(default)]
     pub level_db: Vec<f64>,
+    /// The player's embouchure for single notes on the horn, where the shared one fails (the changeover between two
+    /// register vents): factors on blowing pressure, reed opening and lip damping. Notes not named get 1.
+    #[serde(default)]
+    pub note_voicing: Vec<NoteEmb>,
     /// The same for an overtone flute, by the harmonic of the pipe that sounds (the 1st first): its harmonics differ in
     /// strength, and the breath moves among them.
     #[serde(default)]
@@ -466,6 +470,7 @@ impl Model {
                 return Err(format!("{path}: a membrane must stand inside the bore, with positive radius, resonance, quality factor, mass and slack and an amount from 0 to 1"));
             }
         }
+        if m.note_voicing.len() > 128 || m.note_voicing.iter().any(|e| ![e.g, e.h, e.qr].iter().all(|f| (0.3..=3.0).contains(f))) { return Err(format!("{path}: a note's embouchure factors lie between 0.3 and 3")) }
         if m.level_db.len() > 64 || m.harm_db.len() > 64 || m.level_db.iter().chain(m.harm_db.iter()).any(|d| !(d.abs() <= 30.0)) { return Err(format!("{path}: the level table has at most 64 entries of at most 30 dB")) }
         if m.fundamental_hz.map_or(false, |f| !(f > 10.0 && f < 2000.0)) { return Err(format!("{path}: the fundamental must be between 10 and 2000 Hz")) }
         if !(0..=24).contains(&m.oversize) { return Err(format!("{path}: oversize must be 0 to 24 semitones")) }
@@ -1213,8 +1218,23 @@ impl Engine {
 
 /// Turns controller values (breath 0..1, lip -1..1) into the reed drive, using the three fitted player
 /// settings (pp, mf, ff) as anchors, and smooths them (the WX5 sends 7-bit steps).
+/// One note's embouchure (Model::note_voicing).
+#[derive(Debug, Clone, Copy, serde::Serialize, Deserialize, PartialEq)]
+pub struct NoteEmb {
+    pub note: u8,
+    #[serde(default = "one")]
+    pub g: f64,
+    #[serde(default = "one")]
+    pub h: f64,
+    #[serde(default = "one")]
+    pub qr: f64,
+}
+
 pub struct Player {
     par: Params,
+    /// The note's own embouchure (Model::note_voicing): factors on pressure, opening, damping; and their smoothed values.
+    emb: [f64; 3],
+    embv: [f64; 3],
     breath: f64,
     lip: f64,
     smooth: f64,
@@ -1228,7 +1248,7 @@ pub struct Player {
 
 impl Player {
     pub fn new(par: &Params) -> Player {
-        Player { par: par.clone(), breath: 0.0, lip: 0.0, smooth: 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp(), voicing: 0.0, lowv: 0.0, settle: 0.0, palm: false, palmv: 0.0 }
+        Player { par: par.clone(), breath: 0.0, lip: 0.0, smooth: 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp(), voicing: 0.0, lowv: 0.0, settle: 0.0, palm: false, palmv: 0.0, emb: [1.0; 3], embv: [1.0; 3] }
     }
 
     /// Breath b in 0..1: below 0.2 the pressure rises to the pp setting; 0.2 → pp, 0.6 → mf, 1.0 → ff.
@@ -1281,6 +1301,11 @@ impl Player {
         self.palm = palm;
     }
 
+    /// The embouchure of the note fingered: factors on blowing pressure, reed opening and lip damping.
+    pub fn set_emb(&mut self, g: f64, h: f64, qr: f64) {
+        self.emb = [g, h, qr];
+    }
+
     pub fn next(&mut self, breath_target: f64, lip_target: f64, vented: bool, low: bool) -> Drive {
         self.breath += self.smooth * (breath_target - self.breath);
         self.lip += self.smooth * (lip_target - self.lip);
@@ -1305,6 +1330,8 @@ impl Player {
         self.palmv += self.smooth * ((if self.palm { 1.0 } else { 0.0 }) - self.palmv);
         let lf = 1.0 + (self.par.lip_palm - 1.0) * self.palmv;
         let (lpos, lpm) = if lf == 1.0 { (a.lip_pos, 1.0) } else { ((a.lip_pos * lf).clamp(0.4, 1.6), 1.0 / (lf * lf)) };
-        Drive { pm: (a.pm + (b.pm - a.pm) * v) * lg * lpm, h: (a.h + (b.h - a.h) * v) * lh, qr: (a.qr + (b.qr - a.qr) * v) * lq, lip_pos: lpos }
+        for i in 0..3 { self.embv[i] += self.smooth * (self.emb[i] - self.embv[i]) }
+        let e = self.embv;
+        Drive { pm: (a.pm + (b.pm - a.pm) * v) * lg * lpm * e[0], h: (a.h + (b.h - a.h) * v) * lh * e[1], qr: (a.qr + (b.qr - a.qr) * v) * lq * e[2], lip_pos: lpos }
     }
 }
