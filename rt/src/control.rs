@@ -154,7 +154,7 @@ pub fn top_note(kind: Kind, tone_holes: usize) -> u8 {
     match kind {
         Kind::Saxophone => (61 + tone_holes) as u8,
         Kind::Clarinet => 82,
-        Kind::Oboe => 85,
+        Kind::Oboe => 82,
         Kind::Duduk => 66,
         Kind::Flute => 85,
         Kind::Kaval => 85,

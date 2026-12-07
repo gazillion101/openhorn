@@ -1136,6 +1136,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v6.json"), 10)?, alto,
               built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v5.json"), -2)?, built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v2.json"), -9)?,
               built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?,
+              built_in("Oboe", "oboe", include_str!("../../oboe_v1.json"), 12)?,
               built_in("Duduk in A", "duduk", include_str!("../../duduk_v1.json"), 9)?,
               built_in("Flute", "flute", include_str!("../../flute_v1.json"), 12)?,
               built_in("Kaval", "kaval", include_str!("../../kaval_v1.json"), 12)?,

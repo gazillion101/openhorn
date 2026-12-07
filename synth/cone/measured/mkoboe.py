@@ -8,7 +8,7 @@ The tube's length is ours to find: the lowest note (B flat 3) is brought to pitc
 usage (from synth/cone/measured, PYTHONPATH=..:.): python mkoboe.py GEOM_OUT.json [quick]"""
 import sys, json, os, subprocess, numpy as np, soundfile as sf
 import alto as A, clarinet_model as M
-LOW = 58; TOP1 = 73; TOP = 85; NOTES = range(LOW, TOP + 1); RADII = [float(r) for r in np.linspace(4.0e-3, 1.5e-3, 15)]
+LOW = 58; TOP1 = 73; TOP = 82; NOTES = range(LOW, TOP + 1); RADII = [float(r) for r in np.linspace(4.0e-3, 1.5e-3, 15)]
 def setup(): A.FIRST = list(range(LOW, TOP1 + 1)); A.PITCH = 0
 def bore(length=0.64, vmp=0.2e-6, t_hole=6.0e-3, t_closed=4.0e-3, span=6):
     tip = float(np.sqrt(7e-3 * 0.4e-3 / np.pi)); lb = length - 0.06
@@ -53,7 +53,7 @@ def play(m, notes=NOTES, ccs=(60, 100), tag=""):
 def show(out, ccs=(60, 100)):
     print(f"right note {sum(v[0] == '=' for v in out.values())} of {len(out)}")
     for cc in ccs:
-        for lbl, rng in (("58..73", range(LOW, TOP1 + 1)), ("74..85", range(TOP1 + 1, TOP + 1))):
+        for lbl, rng in (("first ", range(LOW, TOP1 + 1)), ("second", range(TOP1 + 1, TOP + 1))):
             print(f"  breath {cc:3d}  {lbl}: " + " ".join(f"{out[(n, cc)][1]:+4.0f}" if out[(n, cc)][0] == "=" else f"   {out[(n, cc)][0]}" for n in rng))
 if __name__ == "__main__":
     b, N, order = build(quick=len(sys.argv) > 2)

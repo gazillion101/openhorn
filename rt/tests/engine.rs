@@ -421,6 +421,25 @@ fn fistula_buzzes() {
     assert!(with > 2.0 * without, "the membrane should add upper harmonics: {with} against {without}");
 }
 
+/// The oboe: 15 holes, two octave vents; a note of each register sounds at its pitch.
+#[test]
+fn oboe_plays_both_registers() {
+    use openhorn_rt::chain::ChainParams;
+    use openhorn_rt::voice::Voice;
+    let m = Model::parse(include_str!("../oboe_v1.json"), "oboe").unwrap();
+    assert_eq!((m.kind, m.holes.len(), m.vents.len(), m.top()), (Kind::Oboe, 15, 2, 82));
+    for note in [58u8, 69, 79] {
+        let mut v = Voice::new(&m, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
+        v.set_note(Some(note));
+        let x: Vec<f64> = (0..48000).map(|_| v.sample(0.7, 0.0)).collect();
+        let s = &x[28000..];
+        assert!(s.iter().map(|a: &f64| a * a).sum::<f64>() > 1e-4, "note {note} is silent");
+        let want = 440.0 * 2f64.powf((note as f64 - 69.0) / 12.0);
+        let corr = |hz: f64| { let l = (48000.0 / hz).round() as usize; (0..s.len() - 1000).map(|i| s[i] * s[i + l]).sum::<f64>() / (0..s.len() - 1000).map(|i| s[i] * s[i]).sum::<f64>() };
+        assert!(corr(want) > 0.7 && corr(want) > corr(want * 1.06) && corr(want) > corr(want / 1.06), "note {note}: {} at its period, {} and {} a semitone away", corr(want), corr(want * 1.06), corr(want / 1.06));
+    }
+}
+
 /// The fujara as we play it: no fingering; every note sounds in tune on the harmonic nearest to it, the pipe's
 /// length changed for the remainder.
 #[test]
