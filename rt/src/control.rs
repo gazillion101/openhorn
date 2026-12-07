@@ -246,7 +246,7 @@ pub fn slide(kind: Kind, on_horn: u8) -> u8 {
 /// an odd one needs the far end stopped (`stopped`). 0 for the other kinds.
 pub fn overtone(kind: Kind, on_horn: u8) -> u8 {
     const FUJARA: [u8; 32] = [4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 8, 8, 8, 8, 10, 10, 10, 10, 12, 12, 12, 14, 14, 16, 16, 16, 18, 20, 20, 22, 22, 24];
-    const CHINDINKALU: [u8; 20] = [8, 8, 9, 10, 10, 11, 11, 12, 13, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24];
+    const CHINDINKALU: [u8; 20] = [8, 8, 10, 10, 10, 10, 12, 12, 12, 14, 14, 16, 16, 16, 18, 20, 20, 22, 22, 24];
     match kind {
         Kind::Chindinkalu => CHINDINKALU.get((on_horn as usize).saturating_sub(kind.low_note() as usize)).copied().unwrap_or(0),
         Kind::Fujara => FUJARA.get((on_horn as usize).saturating_sub(kind.low_note() as usize)).copied().unwrap_or(0),
@@ -256,7 +256,7 @@ pub fn overtone(kind: Kind, on_horn: u8) -> u8 {
 
 /// Whether the pipe's length is changed so that the overtone sounds the tempered note (spec `scaled`).
 pub fn scaled(kind: Kind) -> bool {
-    kind == Kind::Fujara
+    matches!(kind, Kind::Fujara | Kind::Chindinkalu)
 }
 
 /// The far end stopped by a finger (spec `stopped`).

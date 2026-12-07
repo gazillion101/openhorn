@@ -29,10 +29,15 @@ def show(o, ccs=CCS, notes=NOTES):
     for cc in ccs: print(f"  {cc:3d}: " + " ".join(("%+3.0f" % o[(n, cc)][1]) if o[(n, cc)][0] == "=" else ("  -" if o[(n, cc)][0] == "-" else "%+2d~" % o[(n, cc)][2]) for n in notes))
     print("  dB : " + " ".join("%3.0f" % o[(n, 100)][3] for n in notes))
 if __name__ == "__main__":
-    g = {}
+    g = {}; kind = "fujara"
     for a in sys.argv[2:]:
-        k, v = a.split("="); g[k] = float(v)
+        k, v = a.split("=")
+        if k == "kind": kind = v
+        else: g[k] = float(v)
     tag = "fu%d" % (abs(hash(str(sorted(g.items())))) % 99999); tune = [0.0] * len(NOTES); m = build(tune, **g)
     for it in range(2):
         o = play(m, ccs=(90,), tag=tag); tune = [t + (float(o[(n, 90)][1]) if o[(n, 90)][0] == "=" else 0.0) for t, n in zip(tune, NOTES)]; m = build(tune, **g)
-    o = play(m, tag=tag); show(o); print("tuning table", [round(t) for t in tune]); json.dump(m, open(sys.argv[1], "w"), indent=1)
+    o = play(m, tag=tag); show(o); print("tuning table", [round(t) for t in tune]); 
+    if kind == "chindinkalu":  # the same scheme from G4 up (owner, 2026-12-06: "better do a fujara scheme")
+        m.update(kind="chindinkalu", tune=m["tune"][67 - LOW:], note="Chindinkalu flute (fictitious; Star Wars), played by the fujara's scheme: a 28 mm pipe with a low G fundamental, blown through a duct; every note from G4 to D6 on the nearest harmonic, the pipe's length changed to bring it in tune. synth/cone/measured/mkfujara.py kind=chindinkalu.")
+    json.dump(m, open(sys.argv[1], "w"), indent=1)

@@ -107,14 +107,12 @@
 -- instrument of the Star Wars films, of which only "a long straight pipe" is told). Owner's choices (2026-12-06):
 -- each fingered note sounds the nearest natural overtone; blown through a duct, like a fujara; a low G pipe with
 -- the melody from G4 to D6. Ours, to confirm (2026-12-06):
---  * `chindinkalu`: a pipe with no finger holes whose far end a finger can stop. Its fundamental is G2 (43). Open,
---    it sounds the multiples of the fundamental; stopped, the odd multiples of half the fundamental (an octave
---    lower). `overtone` gives, for a note on the horn, which multiple of HALF the fundamental sounds: an even
---    number is the open pipe, an odd one needs the end stopped (`stopped`). 0 for the other kinds.
---  * The table is the nearest overtone to each note from 67 (G4, the 4th harmonic) to 86 (D6, the 12th), the open
---    pipe where two are equally near. The notes are the pipe's own: untempered (the 7th harmonic at F5 is a third
---    of a semitone flat), and two keys can share an overtone (G4 and G sharp 4). Outside 67 to 86 the horn is
---    scaled by octaves as for the other kinds. No register vent, no holes.
+--  * First reading (natural overtones, a stoppable end, untempered) played badly: owner, 2026-12-06, "hardly
+--    playable", then "yeah better do a fujara scheme". So `chindinkalu` now follows the fujara's rule below over
+--    its own range, 67 (G4) to 86 (D6): fundamental G2 (43), no holes, the end always open, every note on the
+--    nearest harmonic (`overtone`, even numbers only) with the pipe's length changed to bring it in tune (`scaled`).
+--  * `overtone` gives, for a note on the horn, which multiple of HALF the fundamental sounds; an odd number would
+--    need the far end stopped (`stopped`), which no kind uses now. 0 for the kinds that are not overtone flutes.
 -- Fujara (owner, 2026-12-06: "Our Fujara should just be an overtone scalable thing. No good fingering exists, so
 -- we should modify the length"). Ours, to confirm (2026-12-06):
 --  * `fujara`: an overtone flute with a G2 (43) fundamental and no fingering: no holes are used and the end stays
@@ -558,7 +556,7 @@ overtoneChart tuba        = []
 overtoneChart recorder    = []
 overtoneChart ganassi     = []
 overtoneChart fistula     = []
-overtoneChart chindinkalu = 8 ∷ 8 ∷ 9 ∷ 10 ∷ 10 ∷ 11 ∷ 11 ∷ 12 ∷ 13 ∷ 13 ∷ 14 ∷ 15 ∷ 16 ∷ 17 ∷ 18 ∷ 19 ∷ 20 ∷ 21 ∷ 23 ∷ 24 ∷ []
+overtoneChart chindinkalu = 8 ∷ 8 ∷ 10 ∷ 10 ∷ 10 ∷ 10 ∷ 12 ∷ 12 ∷ 12 ∷ 14 ∷ 14 ∷ 16 ∷ 16 ∷ 16 ∷ 18 ∷ 20 ∷ 20 ∷ 22 ∷ 22 ∷ 24 ∷ []
 overtoneChart fujara      = 4 ∷ 4 ∷ 4 ∷ 4 ∷ 6 ∷ 6 ∷ 6 ∷ 6 ∷ 6 ∷ 6 ∷ 8 ∷ 8 ∷ 8 ∷ 8 ∷ 10 ∷ 10 ∷ 10 ∷ 10 ∷ 12 ∷ 12 ∷ 12 ∷ 14 ∷ 14 ∷ 16 ∷ 16 ∷ 16 ∷ 18 ∷ 20 ∷ 20 ∷ 22 ∷ 22 ∷ 24 ∷ []
 
 overtone : Kind → ℕ → ℕ
@@ -568,8 +566,8 @@ overtone k m = nth (overtoneChart k) (m ∸ lowNote k)
 stopped : Kind → ℕ → Bool
 stopped k m = (overtone k m) % 2 ≡ᵇ 1
 
--- Whether the pipe's length is changed so that the overtone sounds the tempered note (a fujara as we play it), or the
--- overtone sounds as the pipe gives it (a chindinkalu).
+-- Whether the pipe's length is changed so that the overtone sounds the tempered note (the fujara and the chindinkalu as we play them), or
+-- the overtone sounds as the pipe gives it (no kind now).
 scaled : Kind → Bool
 scaled saxophone   = false
 scaled clarinet    = false
@@ -584,16 +582,16 @@ scaled tuba        = false
 scaled recorder    = false
 scaled ganassi     = false
 scaled fistula     = false
-scaled chindinkalu = false
+scaled chindinkalu = true
 scaled fujara      = true
 
 -- Fujara: G3 on the 2nd harmonic, G4 on the 4th, A4 on the 5th (lengthened), D6 on the 12th; never stopped.
 fujara-chart : (overtone fujara 55 ≡ᵇ 4) ∧ (overtone fujara 67 ≡ᵇ 8) ∧ (overtone fujara 69 ≡ᵇ 10) ∧ (overtone fujara 86 ≡ᵇ 24) ∧ not (stopped fujara 69)
-             ∧ (Data.List.Base.length (overtoneChart fujara) ≡ᵇ 32) ∧ scaled fujara ∧ not (scaled chindinkalu) ∧ not (vent fujara 86) ∧ inRange fujara 86 ∧ (holes fujara 70 ≡ᵇ 0) ≡ true
+             ∧ (Data.List.Base.length (overtoneChart fujara) ≡ᵇ 32) ∧ scaled fujara ∧ scaled chindinkalu ∧ not (scaled flute) ∧ not (vent fujara 86) ∧ inRange fujara 86 ∧ (holes fujara 70 ≡ᵇ 0) ≡ true
 fujara-chart = refl
 
 -- G4 is the 4th harmonic of the open pipe, A4 the 9th multiple with the end stopped, G5 the 8th harmonic, D6 the 12th.
-chindinkalu-chart : (overtone chindinkalu 67 ≡ᵇ 8) ∧ not (stopped chindinkalu 67) ∧ (overtone chindinkalu 69 ≡ᵇ 9) ∧ stopped chindinkalu 69
+chindinkalu-chart : (overtone chindinkalu 67 ≡ᵇ 8) ∧ not (stopped chindinkalu 67) ∧ (overtone chindinkalu 69 ≡ᵇ 10) ∧ not (stopped chindinkalu 69)
                   ∧ (overtone chindinkalu 79 ≡ᵇ 16) ∧ (overtone chindinkalu 86 ≡ᵇ 24) ∧ (Data.List.Base.length (overtoneChart chindinkalu) ≡ᵇ 20)
                   ∧ (overtone flute 70 ≡ᵇ 0) ∧ not (stopped flute 70) ∧ not (vent chindinkalu 86) ∧ inRange chindinkalu 86 ∧ (holes chindinkalu 70 ≡ᵇ 0) ≡ true
 chindinkalu-chart = refl

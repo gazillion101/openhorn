@@ -421,33 +421,6 @@ fn fistula_buzzes() {
     assert!(with > 2.0 * without, "the membrane should add upper harmonics: {with} against {without}");
 }
 
-/// The chindinkalu (a fictitious overtone flute): no holes; a note sounds the overtone of its chart, the open pipe's
-/// for an even multiple of half the fundamental and the stopped pipe's for an odd one.
-#[test]
-fn chindinkalu_sounds_its_overtones() {
-    use openhorn_rt::chain::ChainParams;
-    use openhorn_rt::control::{overtone, stopped};
-    use openhorn_rt::voice::Voice;
-    let m = Model::parse(include_str!("../chindinkalu_v1.json"), "chindinkalu").unwrap();
-    assert_eq!((m.kind, m.holes.len(), m.vents.len(), m.top()), (Kind::Chindinkalu, 0, 0, 86));
-    let half = m.fundamental_hz.unwrap() / 2.0;
-    assert!((half - 49.0).abs() < 1.5, "a low G pipe");
-    assert_eq!((overtone(Kind::Chindinkalu, 67), stopped(Kind::Chindinkalu, 67), overtone(Kind::Chindinkalu, 69), stopped(Kind::Chindinkalu, 69)), (8, false, 9, true));
-    // the period by autocorrelation: G4 (open, 8), A4 (stopped, 9), G5 (open, 16)
-    for (note, k) in [(67u8, 8.0), (69, 9.0), (79, 16.0)] {
-        let mut v = Voice::new(&m, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
-        v.set_note(Some(note));
-        let x: Vec<f64> = (0..48000).map(|_| v.sample(0.7, 0.0)).collect();
-        let s = &x[28000..];
-        assert!(s.iter().map(|a: &f64| a * a).sum::<f64>() > 1e-4, "note {note} is silent");
-        let want = 48000.0 / (half * k);
-        let corr = |lag: f64| { let l = lag.round() as usize; (0..s.len() - 400).map(|i| s[i] * s[i + l]).sum::<f64>() };
-        // the wanted period fits the wave better than its neighbours in the same series (two multiples away)
-        let (here, below, above) = (corr(want), corr(48000.0 / (half * (k - 2.0))), corr(48000.0 / (half * (k + 2.0))));
-        assert!(here > 0.0 && here > below && here > above, "note {note} sounds another overtone: {here} against {below} and {above}");
-    }
-}
-
 /// The fujara as we play it: no fingering; every note sounds in tune on the harmonic nearest to it, the pipe's
 /// length changed for the remainder.
 #[test]
@@ -457,10 +430,24 @@ fn fujara_plays_every_note_in_tune() {
     use openhorn_rt::voice::Voice;
     let m = Model::parse(include_str!("../fujara_v1.json"), "fujara").unwrap();
     assert_eq!((m.kind, m.holes.len(), m.top()), (Kind::Fujara, 0, 86));
-    assert!(scaled(Kind::Fujara) && !scaled(Kind::Chindinkalu));
+    assert!(scaled(Kind::Fujara) && scaled(Kind::Chindinkalu) && !scaled(Kind::Flute));
     assert_eq!((overtone(Kind::Fujara, 55), overtone(Kind::Fujara, 69), stopped(Kind::Fujara, 69), overtone(Kind::Fujara, 86)), (4, 10, false, 24));
     // G3 (2nd harmonic), A4 (5th, lengthened), E5 (7th, shortened), C6 (11th)
     for note in [55u8, 69, 76, 84] {
+        let mut v = Voice::new(&m, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
+        v.set_note(Some(note));
+        let x: Vec<f64> = (0..48000).map(|_| v.sample(0.7, 0.0)).collect();
+        let s = &x[28000..];
+        assert!(s.iter().map(|a: &f64| a * a).sum::<f64>() > 1e-4, "note {note} is silent");
+        // the wave repeats after the tempered note's period, and not after that of a note a semitone away
+        let want = 440.0 * 2f64.powf((note as f64 - 69.0) / 12.0);
+        let corr = |hz: f64| { let l = (48000.0 / hz).round() as usize; (0..s.len() - 1000).map(|i| s[i] * s[i + l]).sum::<f64>() / (0..s.len() - 1000).map(|i| s[i] * s[i]).sum::<f64>() };
+        assert!(corr(want) > 0.7 && corr(want) > corr(want * 1.06) && corr(want) > corr(want / 1.06), "note {note}: {} at its period, {} and {} a semitone away", corr(want), corr(want * 1.06), corr(want / 1.06));
+    }
+    // the chindinkalu follows the same scheme from G4 up
+    let m = Model::parse(include_str!("../chindinkalu_v1.json"), "chindinkalu").unwrap();
+    assert_eq!((m.kind, m.holes.len(), m.top(), overtone(Kind::Chindinkalu, 67), overtone(Kind::Chindinkalu, 69), stopped(Kind::Chindinkalu, 69)), (Kind::Chindinkalu, 0, 86, 8, 10, false));
+    for note in [67u8, 69, 76, 86] {
         let mut v = Voice::new(&m, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
         v.set_note(Some(note));
         let x: Vec<f64> = (0..48000).map(|_| v.sample(0.7, 0.0)).collect();

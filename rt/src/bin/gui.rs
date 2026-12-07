@@ -94,7 +94,10 @@ impl Panel {
             Kind::Trombone => &[(Panel::Player, "Player"), (Panel::Horn, "Trombone"), (Panel::Tuning, "Tuning")],
             Kind::Horn => &[(Panel::Player, "Player"), (Panel::Horn, "French horn"), (Panel::Tuning, "Tuning")],
             Kind::Tuba => &[(Panel::Player, "Player"), (Panel::Horn, "Tuba"), (Panel::Tuning, "Tuning")],
-            Kind::Recorder | Kind::Ganassi | Kind::Fistula | Kind::Chindinkalu | Kind::Fujara => &[(Panel::Player, "Player"), (Panel::Horn, "Recorder"), (Panel::Tuning, "Tuning")],
+            Kind::Recorder | Kind::Ganassi => &[(Panel::Player, "Player"), (Panel::Horn, "Recorder"), (Panel::Tuning, "Tuning")],
+            Kind::Fistula => &[(Panel::Player, "Player"), (Panel::Horn, "Flûtiau"), (Panel::Tuning, "Tuning")],
+            Kind::Chindinkalu => &[(Panel::Player, "Player"), (Panel::Horn, "Chindinkalu"), (Panel::Tuning, "Tuning")],
+            Kind::Fujara => &[(Panel::Player, "Player"), (Panel::Horn, "Fujara"), (Panel::Tuning, "Tuning")],
         }
     }
     /// The panels every instrument is followed by.
@@ -385,9 +388,19 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     // tone holes (bell upward in the file) and vents, on the top wall
     for (j, h) in m.holes.iter().enumerate() {
         let c = egui::pos2((x0 + h.node as f64 * DX * sc) as f32, (cy - rp[h.node.min(n)] * sc * wide) as f32);
-        let open = j < n_open;
+        // a recorder's chart names each hole (bit j from the foot): closed, half closed or open; else holes open in order
+        let shade = match on_horn.and_then(|k| openhorn_rt::control::chart(m.kind, k)) {
+            Some((closed, half)) => if half >> j & 1 == 1 { 150 } else if closed >> j & 1 == 1 { 70 } else { 240 },
+            None => if j < n_open && openhorn_rt::control::chart(m.kind, 0).is_none() { 240 } else { 70 },
+        };
         let r = (h.radius * sc).max(1.5) as f32;
-        p.rect_filled(egui::Rect::from_center_size(c, egui::vec2(2.0 * r, 4.0)), 1.0, if open { egui::Color32::from_gray(240) } else { egui::Color32::from_gray(70) });
+        p.rect_filled(egui::Rect::from_center_size(c, egui::vec2(2.0 * r, 4.0)), 1.0, egui::Color32::from_gray(shade));
+    }
+    // the buzzing membrane over its side hole, on the far wall
+    if let Some(mb) = &m.membrane {
+        let c = egui::pos2((x0 + mb.node as f64 * DX * sc) as f32, (cy + rp[mb.node.min(n)] * sc * wide) as f32);
+        p.rect_filled(egui::Rect::from_center_size(c, egui::vec2((2.0 * mb.radius * sc).max(5.0) as f32, 4.0)), 1.0, egui::Color32::from_rgb(230, 170, 90));
+        p.text(c + egui::vec2(0.0, 6.0), egui::Align2::CENTER_TOP, "membrane", egui::FontId::proportional(10.0), dim);
     }
     // each vent hole once (several notes may name the same hole): shut ones first, then the open one on top
     let mut places: Vec<usize> = m.vents.iter().map(|v| v.node).collect();
@@ -505,6 +518,14 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     ui.label(format!("{}", match &m.bore { Bore::Cone([r0, tan, _]) => format!("straight cone: {:.1} mm at the neck, widening {:.1} mm per 10 cm", r0 * 2000.0, tan * 200.0), Bore::Profile { .. } => "free profile (a radius at every cell)".to_string() }));
     if m.embouchure.is_none() { ui.label(format!("{} {:.1} cc; open-hole length {:.0} mm; bell end correction {:.2}", if m.kind == Kind::Duduk { "reed compliance as a volume" } else { "mouthpiece volume" }, vmp * 1e6, t_hole * 1000.0, m.end_corr)); } else { ui.label(format!("no reed: the end at the cork is stopped; open-hole length {:.0} mm; end correction {:.2}", t_hole * 1000.0, m.end_corr)); }
     ui.label(format!("air at {:.0} °C: sound travels at {:.0} m/s", m.air_c, c));
+    if m.oversize != 0 { ui.label(format!("drawn {} semitones larger than the instrument: it is {:.0} mm long", m.oversize, len * 1000.0 / 2f64.powf(m.oversize as f64 / 12.0))); }
+    if let (Some(f0), Some(k)) = (m.fundamental_hz, on_horn) {
+        let ot = openhorn_rt::control::overtone(m.kind, k);
+        if ot > 0 && openhorn_rt::control::scaled(m.kind) {
+            let ratio = f0 * ot as f64 / 2.0 / (440.0 * 2f64.powf((k as f64 - 69.0) / 12.0));
+            ui.label(format!("harmonic {} of the pipe, its length changed to {:.2} m ({:+.1} semitones)", ot / 2, len * ratio, -12.0 * ratio.log2()));
+        }
+    }
     if let Some(e) = &m.embouchure {
         // the jet as the engine sets it for the note fingered (rt/src/engine.rs)
         let f = on_horn.map_or(440.0, |k| 440.0 * 2f64.powf((k as f64 - 69.0 + m.pitch as f64) / 12.0));
