@@ -76,3 +76,18 @@ settings tried on the failing notes only. Tenor as built: 190 of 192 with six no
 `mkpreset.py` fits the table for each fitted horn and writes it in the preset (`"model": {"note_voicing": ...}`);
 the repair stage is no longer part of the pipeline. The earlier pass/fail check in optimise.py (`scale`) cannot see an
 octave drop when the lower fundamental is weak; `embouchure.py` uses an autocorrelation that can.
+
+### The built horns' own tables (2026-12-07)
+`embouchure.py` on each reed horn as built, starts speaking on pitch (every note at six breaths) before and after:
+tenor 175 -> 190 of 192, alto 167 -> 190, baritone 171 -> 188, soprano 148 -> 170 (its top, 82 to 86, still fails),
+clarinet 193 -> 213 of 222, oboe 141 -> 146 of 150. The tables are in the horn files.
+
+## Brass: the start of a tongued note (owner, 2026-12-07: "pretty much all the brass the attack is wrong, like french horn")
+Measured (`brass_attack.py`, and note by note with a zero-crossing pitch trace): while a note grows from nothing the
+model sounds about a semitone above it (more at hard breath, with lighter lips) and snaps down when it is full; on a
+horn's low notes that is 150 to 310 ms. Slacker lips at the start (`Lips::attack`) lower it a little and make the upper
+notes slip to a neighbouring resonance: left off. A burst does it (`Lips::kick`): when the tongue lets go the lips are
+thrown open, so the note starts near its size. Until within a quarter tone for good, mean over 8 notes and 3 breaths:
+trumpet 50 -> 27 ms (kick 8), trombone 83 -> 53 (10), tuba 140 -> 82 (10), horn 218 -> 168 (14, below 330 Hz only:
+above that the horn's resonances lie close and a burst sets off the wrong one; its low notes 150..310 -> 70..100 ms).
+Not solved: the horn's 67 and above never settle, burst or not; the growing note is still sharp for those tens of ms.

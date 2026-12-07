@@ -170,11 +170,32 @@ pub struct Lips {
     /// a note starts with a kick instead of growing from nothing. It closes again below half of it. 0: no tongue.
     #[serde(default)]
     pub tongue: f64,
+    /// The start of a tongued note: the lips' resonance begins at this part of its value and reaches it over
+    /// `attack_periods` periods of the note. Lips let go at their full tension buzz at their own pitch, well above the
+    /// note, until the wave coming back from the horn pulls them down (measured: 1 to 3 semitones sharp for 40 to
+    /// 150 ms); a player starts slacker. 0 or 1: off.
+    #[serde(default)]
+    pub attack: f64,
+    #[serde(default = "twelve")]
+    pub attack_periods: f64,
+    /// The burst of a tongued note: when the tongue lets go, the lips are thrown open at the speed of an oscillation
+    /// of this many rest openings, so the note starts at its size instead of growing into it. While it grows the
+    /// model sounds a semitone above the note and snaps down when it is full (130 to 200 ms on a horn's low notes).
+    /// Scaled by the square root of `mu_at` over the note's frequency: the low notes grow slowest. 0: off.
+    #[serde(default)]
+    pub kick: f64,
+    /// The burst is for notes below this frequency (Hz), fading in over the octave under it. 0: all notes.
+    #[serde(default)]
+    pub kick_below: f64,
+}
+
+fn twelve() -> f64 {
+    12.0
 }
 
 impl Default for Lips {
     fn default() -> Self {
-        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0, tongue: 0.0 }
+        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0, tongue: 0.0, attack: 0.0, attack_periods: 12.0, kick: 0.0, kick_below: 0.0 }
     }
 }
 
@@ -588,6 +609,8 @@ pub struct Engine {
     mu_flow: f64,
     /// The tongue is holding the lips shut.
     held: bool,
+    /// Seconds since the tongue let go (Lips::attack).
+    since_tongue: f64,
     jet_goal: f64,
     jet_glide: f64,
     jet_first: bool,
@@ -722,6 +745,7 @@ impl Engine {
             mv: 0.0,
             mu_flow: 0.0,
             held: false,
+            since_tongue: 1.0,
             jet_goal: 440.0,
             jet_glide: if m.jet_ms > 0.0 { DT / (m.jet_ms / 1000.0) } else { 0.0 },
             jet_first: true,
@@ -900,16 +924,25 @@ impl Engine {
         if self.brass {
             // lips instead of a reed: pushed open by the mouth pressure, tuned by the player to the note
             let l = &self.lips;
-            let wl = 2.0 * PI * l.ratio * self.jet_f / lp;
+            let slack = if l.attack > 0.0 && l.attack < 1.0 { 1.0 - (1.0 - l.attack) * (-self.since_tongue * self.jet_f / l.attack_periods.max(0.5)).exp() } else { 1.0 };
+            let wl = 2.0 * PI * l.ratio * slack * self.jet_f / lp;
             let mu = if l.mass_low == 0.0 { l.mu } else { l.mu * (l.mu_at / self.jet_f).powf(l.mass_low) };
             let rel = self.jet_f / l.mu_at;
             let dpl = d.pm * rel.powf(l.rise) - p_reed;
             let h0 = if l.narrow == 0.0 { l.h0 } else { l.h0 / rel.powf(l.narrow) };
+            let was_held = self.held;
             self.held = l.tongue > 0.0 && d.pm < if self.held { l.tongue } else { 0.5 * l.tongue };
+            if was_held && !self.held && l.kick > 0.0 {
+                // low notes grow slowest and get the most; where the horn's resonances lie close together a burst sets off the wrong one
+                let below = if l.kick_below > 0.0 { (l.kick_below / self.jet_f).log2().clamp(0.0, 1.0) } else { 1.0 };
+                self.lv = l.kick * below * (1.0 / rel).sqrt().min(1.5) * h0 * wl;
+            }
             if self.held {
+                self.since_tongue = 0.0;
                 self.ly = 0.0;
                 self.lv = 0.0;
             } else {
+                self.since_tongue += DT;
                 self.lv += DT * (dpl / mu - wl / l.q * self.lv - wl * wl * (self.ly - h0));
                 self.ly += DT * self.lv;
             }
