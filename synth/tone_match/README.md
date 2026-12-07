@@ -47,3 +47,20 @@ ones: compressed). The horn moved most in the reed's resonance (x1.64), `out_lp_
 (x0.52), reed noise (x2.5).
 Cost to the horn: notes speaking on pitch over 49..80 at six breaths 166 of 192 (as built 177): the top note 80 at
 five breaths, 77 to 80 at the softest, 74 when loud. Not judged by ear. The band is in the measurement.
+
+## Not a preset's fault: the tenor's low notes jumped register (owner, 2026-12-07)
+"Sonny Rollins 54, 56 are off... thrown into the high register", from the on-screen keyboard. The preset then in
+the app was the EQ-only one, so it was the horn: with an instant attack, notes 44 to 59 at five breaths with the lip
+neutral and slightly bitten (1500 of 8191), 20 of 160 jumped an octave (47, 48, 51, 54, 59). `low_g` 0.8 (less
+blowing pressure on the lowest notes) in `rt/tenor_v5.json`: 2 of 160 (59 at breath 60; 54 at 105 bitten), level
+-1 dB, tuning unchanged (11 cents mean). The on-screen keys also bit the reed on the slightest vertical drag; the
+first sixth of the drag now does nothing. Scratch test: lowreg.py (not kept).
+
+### Tenor 6 and Tenor 7 redone the same way (2026-12-07)
+Whole line, effects off: Parry as built 7.4 dB, fitted horn 6.0; Rollins 7.6 and 4.4. With the fitted effects, on the
+22 s fitting stretch: Parry 2.4 dB (horn alone there 5.6), Rollins 2.2 dB (horn alone there 4.3; EQ -12 dB at 1.8 kHz, +10 at 2.8 kHz, -8 at 8 kHz; 4.5 dB of level from the breath).
+Parry's horn explains little; the effects carry it (EQ -8 dB at 1.2 and 1.6 kHz, +10 at 3.1 kHz, the full 30 dB of
+level from the breath: the recording's loud notes are 12 dB above its soft ones). Notes speaking on pitch over 44..75
+at six breaths: as built 162 of 192, Parry's horn 166, Rollins's 160. Fitted before `low_g` went to 0.8.
+`tools/warbl_send.swift`: sends the WARBL its configuration messages (CC 102 on channel 7; 126 connect, 60 to 62 the
+preset, 85 make it the power-on preset, 104 disconnect), read from the configuration tool's own script.
