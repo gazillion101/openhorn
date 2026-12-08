@@ -47,7 +47,7 @@
  "rev_mix": 0.3,
  "rev_size": 0.8,
  "rev_damp": 0.4,
- "name": "Trumpet 2 (hall)",
+ "name": "Hall",
  "transpose": 12,
  "instrument": "trumpet"
 }

@@ -47,7 +47,7 @@
  "rev_mix": 0.15,
  "rev_size": 0.6,
  "rev_damp": 0.4,
- "name": "Ney 1 (plain, a little room)",
+ "name": "Plain",
  "transpose": 12,
  "instrument": "ney"
 }
