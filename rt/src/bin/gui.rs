@@ -186,6 +186,11 @@ struct App {
     kb_breath: f64,
     kb_octave: i32,
     kb_on: bool,
+    /// Saving presets: the folder saved presets live in (read again at the next start), and the name typed for "Save as".
+    user_dir: String,
+    save_name: String,
+    /// The instrument and preset chosen when the app was last used, to be taken in the first frame.
+    restore: Option<(usize, usize)>,
     /// Audio buffer in frames (48 kHz); the stream is reopened when it changes.
     buffer: u32,
     fft: Arc<dyn rustfft::Fft<f32>>,
@@ -735,8 +740,10 @@ impl eframe::App for App {
                             });
                         }
                     }).response.on_hover_text("Choose an instrument, then one of its presets. A preset is a starting position for the same knobs: every knob keeps working from it.");
+                    if pick.is_none() { pick = self.restore.take() }
                     if let Some((i, j)) = pick {
                         self.choose(i, j);
+                        self.remember();
                         top_chain_changed = true;
                     }
                                         ui.label("Instrument:");
@@ -871,7 +878,7 @@ impl eframe::App for App {
                 chain_changed |= slider(ui, "echo feedback", &mut c.echo_fb, 0.0..=0.9, false);
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("Save chain").on_hover_text("Write effects, EQ and room settings to the chain file.").clicked() {
+                    if ui.button("Save chain file").on_hover_text("Write effects, EQ and room settings to the chain file the app was started with. To keep a preset, use Save preset below.").clicked() {
                         self.status = match serde_json::to_string_pretty(&*c).map_err(|e| e.to_string()).and_then(|s| std::fs::write(&self.chain_path, s).map_err(|e| e.to_string())) {
                             Ok(()) => format!("saved {}", self.chain_path),
                             Err(e) => format!("save failed: {e}"),
@@ -976,6 +983,20 @@ impl eframe::App for App {
                 });
                 }
                 ui.separator();
+                // A preset, whole: effects, EQ, room and echo, the player and reed (or lips, or jet), how dark the horn is
+                // heard, transposition, size and breath sensitivity. Written to the presets folder, read at every start.
+                ui.horizontal(|ui| {
+                    if ui.add_enabled(self.preset != 0, egui::Button::new("Save preset")).on_hover_text("Write everything as it is now to this preset: effects, EQ, room, player and horn settings, transposition.").clicked() {
+                        let n = self.presets[self.preset].name.clone();
+                        self.status = self.save_preset(&n);
+                    }
+                    ui.add(egui::TextEdit::singleline(&mut self.save_name).hint_text("name for a new preset").desired_width(200.0));
+                    if ui.add_enabled(!self.save_name.trim().is_empty(), egui::Button::new("Save as")).on_hover_text("Write everything as it is now to a new preset of this instrument, under the name typed.").clicked() {
+                        let n = self.save_name.trim().to_string();
+                        self.status = self.save_preset(&n);
+                        self.save_name.clear();
+                    }
+                });
                 ui.label(&self.status);
 
             });
@@ -1016,13 +1037,14 @@ impl eframe::App for App {
             }
             if want.is_none() && !ctx.wants_keyboard_input() {
                 use egui::Key::*;
-                ctx.input(|inp| {
+                let typing = ctx.wants_keyboard_input();      // a name is being typed: the letters are not notes
+                if !typing { ctx.input(|inp| {
                     if inp.key_pressed(Z) { self.kb_octave = (self.kb_octave - 1).max(-2) }
                     if inp.key_pressed(X) { self.kb_octave = (self.kb_octave + 1).min(2) }
                     for (i, k) in [A, W, S, E, D, F, T, G, Y, H, U, J, K].iter().enumerate() {
                         if inp.key_down(*k) { want = Some(((60 + 12 * self.kb_octave + i as i32) as u32, self.kb_breath)) }
                     }
-                });
+                }) }
             }
             match want {
                 Some((k, b)) => { sh.key.store(k, Ordering::Relaxed); sh.breath.store(b as u32, Ordering::Relaxed); sh.bend.store(lip, Ordering::Relaxed); self.kb_on = true }
@@ -1118,6 +1140,50 @@ impl App {
 
     /// The player and reed of the horn in use, with the chosen preset's own values on top. A preset writes lengths
     /// (reed opening, slit width) and the reed's stiffness and resonance for the alto; they are scaled to this horn.
+    /// Write the whole of what is set now as preset `name` of this instrument, into the presets folder, and take it
+    /// (in place of the preset of that name, if this instrument has one). The reed's lengths, stiffness and resonance
+    /// are written for the alto, as `preset_params` reads them.
+    /// Note the instrument and preset in use, for the next start.
+    fn remember(&self) {
+        let v = serde_json::json!({ "instrument": self.instruments[self.inst].id, "preset": if self.preset == 0 { "" } else { self.presets[self.preset].name.as_str() } });
+        let _ = std::fs::create_dir_all(format!("{}/..", self.user_dir)).and_then(|_| std::fs::write(format!("{}/../last.json", self.user_dir), v.to_string()));
+    }
+
+    fn save_preset(&mut self, name: &str) -> String {
+        let r = 2f64.powf(self.model.pitch as f64 / 12.0);
+        let mut params = serde_json::to_value(&self.params).unwrap_or_default();
+        if let Some(o) = params.as_object_mut() {
+            for (k, x) in o.iter_mut() {
+                if let Some(f) = x.as_f64() {
+                    if k.starts_with("H_") || k == "wid" { *x = serde_json::json!(f * r) } else if k == "fr" || k == "k_reed" { *x = serde_json::json!(f / r) }
+                }
+            }
+        }
+        let model = serde_json::json!({ "out_lp_hz": self.model.out_lp_hz, "hole_nl": self.model.hole_nl, "note_voicing": self.model.note_voicing });
+        let mut v = match serde_json::to_value(&self.chain) { Ok(v) => v, Err(e) => return format!("save failed: {e}") };
+        let id = self.instruments[self.inst].id;
+        v["name"] = serde_json::json!(name);
+        v["instrument"] = serde_json::json!(id);
+        v["transpose"] = serde_json::json!(self.transpose);
+        v["resize"] = serde_json::json!(self.resize);
+        v["breath_gain"] = serde_json::json!(self.breath_pct as f64 / 100.0);
+        v["params"] = params.clone();
+        v["model"] = model.clone();
+        let file: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect();
+        let path = format!("{}/{}_{}.json", self.user_dir, id, file);
+        let w = std::fs::create_dir_all(&self.user_dir).map_err(|e| e.to_string())
+            .and_then(|_| serde_json::to_string_pretty(&v).map_err(|e| e.to_string()))
+            .and_then(|s| std::fs::write(&path, s).map_err(|e| e.to_string()));
+        if let Err(e) = w { return format!("save failed: {path}: {e}") }
+        let pr = Preset { name: name.to_string(), chain: self.chain.clone(), transpose: Some(self.transpose), resize: self.resize, breath_pct: self.breath_pct, params, model, inst: Some(self.inst) };
+        match (1..self.presets.len()).find(|&j| self.presets[j].name == name && self.presets[j].inst == Some(self.inst)) {
+            Some(j) => { self.presets[j] = pr; self.preset = j }
+            None => { self.presets.push(pr); self.preset = self.presets.len() - 1 }
+        }
+        self.remember();
+        format!("saved {path}")
+    }
+
     fn preset_params(&mut self) {
         let r = 2f64.powf(self.model.pitch as f64 / 12.0);
         let mut v = serde_json::to_value(&self.params0).unwrap_or_default();
@@ -1272,12 +1338,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), resize: v["resize"].as_i64().unwrap_or(0).clamp(-12, 12) as i32, breath_pct: (v["breath_gain"].as_f64().unwrap_or(1.0) * 100.0).round().clamp(50.0, 250.0) as i32, params: v["params"].clone(), model: v["model"].clone(), inst }) }
         Ok(())
     };
-    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/33_alto_6.json"), include_str!("../../presets/34_tenor_8.json"), include_str!("../../presets/35_soprano_3.json"), include_str!("../../presets/36_soprano_4.json"), include_str!("../../presets/37_soprano_5.json"), include_str!("../../presets/38_baritone_1.json"), include_str!("../../presets/39_baritone_2.json"), include_str!("../../presets/40_clarinet_3.json"), include_str!("../../presets/41_oboe_1.json"), include_str!("../../presets/42_recorder_3.json"), include_str!("../../presets/43_recorder_4.json"), include_str!("../../presets/44_recorder_5.json"), include_str!("../../presets/45_recorder_6.json"), include_str!("../../presets/46_trumpet_3.json"), include_str!("../../presets/47_horn_3.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/31_tenor_6.json"), include_str!("../../presets/32_tenor_7.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/17_flute_1.json"), include_str!("../../presets/18_flute_2.json"), include_str!("../../presets/19_kaval_1.json"), include_str!("../../presets/20_kaval_2.json"), include_str!("../../presets/21_ney_1.json"), include_str!("../../presets/22_ney_2.json"), include_str!("../../presets/23_trumpet_1.json"), include_str!("../../presets/24_trumpet_2.json"), include_str!("../../presets/25_trombone_1.json"), include_str!("../../presets/26_trombone_2.json"), include_str!("../../presets/27_horn_1.json"), include_str!("../../presets/28_horn_2.json"), include_str!("../../presets/29_tuba_1.json"), include_str!("../../presets/30_tuba_2.json"), include_str!("../../presets/31_recorder_1.json"), include_str!("../../presets/32_recorder_2.json"), include_str!("../../presets/33_ganassi_1.json"), include_str!("../../presets/34_ganassi_2.json")] { add(t, "preset")? }
+    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/33_alto_6.json"), include_str!("../../presets/34_tenor_8.json"), include_str!("../../presets/35_soprano_3.json"), include_str!("../../presets/36_soprano_4.json"), include_str!("../../presets/37_soprano_5.json"), include_str!("../../presets/38_baritone_1.json"), include_str!("../../presets/39_baritone_2.json"), include_str!("../../presets/40_clarinet_3.json"), include_str!("../../presets/41_oboe_1.json"), include_str!("../../presets/42_recorder_3.json"), include_str!("../../presets/43_recorder_4.json"), include_str!("../../presets/44_recorder_5.json"), include_str!("../../presets/45_recorder_6.json"), include_str!("../../presets/46_trumpet_3.json"), include_str!("../../presets/47_horn_3.json"), include_str!("../../presets/48_trombone_3.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/31_tenor_6.json"), include_str!("../../presets/32_tenor_7.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/17_flute_1.json"), include_str!("../../presets/18_flute_2.json"), include_str!("../../presets/19_kaval_1.json"), include_str!("../../presets/20_kaval_2.json"), include_str!("../../presets/21_ney_1.json"), include_str!("../../presets/22_ney_2.json"), include_str!("../../presets/23_trumpet_1.json"), include_str!("../../presets/24_trumpet_2.json"), include_str!("../../presets/25_trombone_1.json"), include_str!("../../presets/26_trombone_2.json"), include_str!("../../presets/27_horn_1.json"), include_str!("../../presets/28_horn_2.json"), include_str!("../../presets/29_tuba_1.json"), include_str!("../../presets/30_tuba_2.json"), include_str!("../../presets/31_recorder_1.json"), include_str!("../../presets/32_recorder_2.json"), include_str!("../../presets/33_ganassi_1.json"), include_str!("../../presets/34_ganassi_2.json")] { add(t, "preset")? }
     if let Some(dir) = arg(&args, "--presets") {
         let mut files: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "json")).collect();
         files.sort();
         for f in files { add(&std::fs::read_to_string(&f)?, &f.file_stem().unwrap().to_string_lossy())? }
     }
+    // presets saved from the app (Save preset, Save as), read last: one with the name of an earlier preset of the same
+    // instrument takes its place
+    let user_dir = format!("{}/.openhorn/presets", std::env::var("HOME").unwrap_or_else(|_| ".".into()));
+    if let Ok(rd) = std::fs::read_dir(&user_dir) {
+        let mut files: Vec<_> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "json")).collect();
+        files.sort();
+        for f in files { if let Ok(t) = std::fs::read_to_string(&f) { let _ = add(&t, &f.file_stem().unwrap().to_string_lossy()); } }
+    }
+    let mut i = 1;
+    while i < presets.len() {
+        match (1..i).find(|&j| presets[j].name == presets[i].name && presets[j].inst == presets[i].inst) {
+            Some(j) => { let p = presets.remove(i); presets[j] = p }
+            None => i += 1,
+        }
+    }
+    // the instrument and preset last in use (not when a horn file was named on the command line)
+    let restore: Option<(usize, usize)> = if instruments.len() < 2 { None } else {
+        std::fs::read_to_string(format!("{user_dir}/../last.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).and_then(|v| {
+            let i = instruments.iter().position(|x| Some(x.id) == v["instrument"].as_str())?;
+            let name = v["preset"].as_str().unwrap_or("");
+            let j = if name.is_empty() { 0 } else { (1..presets.len()).find(|&j| presets[j].name == name && presets[j].inst == Some(i))? };
+            Some((i, j))
+        })
+    };
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let transpose0 = instruments[start].transpose;
     let sh = Arc::new(Shared {
@@ -1339,7 +1429,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let app = App {
         sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, breath_pct: 100, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), fine: false,
-        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
+        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };
     let opts = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([1250.0, 860.0]).with_title("OpenHorn").with_app_id("openhorn")
