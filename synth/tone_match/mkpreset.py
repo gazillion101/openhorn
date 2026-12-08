@@ -13,6 +13,7 @@ p = json.load(open(os.path.join(M.RT, "presets/01_alto_1.json"))); p.pop("size",
 p.update(name=name, instrument=inst, enh_drive=0.0, enh_drive_breath=0.0, enh_wet=0.0, filt_lo_hz=20000.0, filt_hi_hz=20000.0, filt_q=0.707, noise=0.0, hpf_hz=20.0, eq=[[f, 0.0, 1.0] for f in (200, 600, 1800, 3200, 6500)],
          res_wet=0.0, dyn_db=0.0, echo_mix=0.0, rev_mix=0.0, gain=1.0,
          params={k: app(k, m["params"][k]) for k, w, _, _ in O.SPACE if w == "p"}, model={k: m[k] for k, w, _, _ in O.SPACE if w == "m"})
+p["breath_gain"] = 1.45      # the line is played on breath 60..124 (match.line); a player's is mostly 30..70 (app logs, 2026-12-07)
 if M.SIZE: p["resize"] = int(M.SIZE[1]) - m0.get("pitch", 0)      # the app scales the horn by this (gui.rs)
 for where, sub in (("j", "jet"), ("l", "lips")):      # the fitted values only: the app lays them over the horn's own jet or lips
     ks = [kk for k, w, _, _ in O.SPACE if w == where for kk in (("w_min", "w_max") if k == "w" else (k,))]

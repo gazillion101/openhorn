@@ -23,6 +23,8 @@ struct Shared {
     note: AtomicU32,
     key: AtomicU32,
     transpose: AtomicI32,
+    /// Breath sensitivity, percent (the preset's "breath_gain"): the breath that arrives is multiplied by this.
+    breath_pct: AtomicI32,
     size: AtomicI32,
     listen: AtomicI32,
     /// A buzzing membrane's amount, in thousandths.
@@ -66,6 +68,9 @@ struct Preset {
     /// Semitones the horn is scaled for this preset ("resize"; none: as built). A tenor recorder is the alto at -5.
     /// Ours, to confirm (2026-12-07).
     resize: i32,
+    /// Breath sensitivity for this preset ("breath_gain"; none: 1). A preset fitted to a recording has the recording's
+    /// soft-to-loud on breath 60 to 124; played breath is mostly 30 to 70. Ours, to confirm (2026-12-07).
+    breath_pct: i32,
     params: serde_json::Value,
     /// The horn's own values a preset may set: "out_lp_hz" (how dark it is heard), "hole_nl" (loss at the holes) and
     /// "note_voicing" (single notes' own embouchure).
@@ -157,6 +162,7 @@ struct App {
     volume: f64,
     bend_range: f64,
     transpose: i32,
+    breath_pct: i32,
     /// Semitones the horn is scaled from its own size (0 = as built).
     resize: i32,
     listen: i32,
@@ -194,6 +200,7 @@ fn help(label: &str) -> &'static str {
     match label {
         "volume" => "Loudness at the speakers. Does not change the sound.",
         "lip bend (semitones)" => "How far the lip sensor bends the pitch at full travel.",
+        "breath sensitivity (%)" => "The breath that arrives is multiplied by this before it blows the horn. Presets fitted to a recording set it above 100, so that ordinary breath reaches the recording's loud playing.",
         "transpose (key to sounding note)" => "Semitones from the MIDI note a key sends to the note that sounds. A wind controller sends each fingering an octave below where a saxophone writes it, so an alto is +3 (written to sounding would be -9).",
         "horn size (semitones from as built)" => "Scales the whole horn. Negative makes a larger, lower instrument; 0 is the instrument as it was measured.",
         "listening direction (0 = bell end)" => "Where the listener stands. The open holes and the bell are heard after their own travel times, so the tone changes with direction. 0 is from beyond the bell, 90 is square to the tube (dull), 180 is from behind the mouthpiece.",
@@ -739,6 +746,7 @@ impl eframe::App for App {
                 let kind = self.model.kind;
                 let wd = words(kind);
                 sh.transpose.store(self.transpose, Ordering::Relaxed);
+                sh.breath_pct.store(self.breath_pct, Ordering::Relaxed);
                 sh.size.store(self.size(), Ordering::Relaxed);
                 // the instrument's own panels, then the common ones
                 if !Panel::of(kind).iter().chain(Panel::COMMON.iter()).any(|(p, _)| *p == self.tab) { self.tab = Panel::of(kind)[0].0 }
@@ -753,6 +761,7 @@ impl eframe::App for App {
                     group(ui, "Transposition");
                     row(ui, "transpose (key to sounding note)", &mut self.transpose, -36..=24, false);
                     if slider(ui, "lip bend (semitones)", &mut self.bend_range, 0.0..=12.0, false) { sh.bend_range.store(self.bend_range.to_bits(), Ordering::Relaxed) }
+                    row(ui, "breath sensitivity (%)", &mut self.breath_pct, 50..=250, false);
                     group(ui, "Size");
                     row(ui, "horn size (semitones from as built)", &mut self.resize, -12..=12, false);
                     ui.label(egui::RichText::new("The same horn made larger or smaller: every length scaled, the fingerings unchanged.").small().color(egui::Color32::from_gray(140)));
@@ -1073,6 +1082,7 @@ impl App {
         }
         self.transpose = pr.transpose.unwrap_or(self.instruments[i].transpose);
         self.resize = pr.resize;
+        self.breath_pct = pr.breath_pct;
         let mut model = self.instruments[i].model.clone();
         if let Some(v) = pr.model["out_lp_hz"].as_f64() { model.out_lp_hz = v.clamp(200.0, 20000.0) }
         if let Some(v) = pr.model["hole_nl"].as_f64() { model.hole_nl = v.clamp(0.0, 5.0) }
@@ -1160,7 +1170,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         let note = if key == 255 { 255 } else { (key as i32 + s3.transpose.load(Ordering::Relaxed)).clamp(0, 127) as u32 };
         s3.note.store(note, Ordering::Relaxed);
         voice.set_note(if note == 255 { None } else { Some(note as u8) });
-        let b = s3.breath.load(Ordering::Relaxed) as f64 / 127.0;
+        let b = (s3.breath.load(Ordering::Relaxed) as f64 / 127.0 * s3.breath_pct.load(Ordering::Relaxed) as f64 / 100.0).min(1.0);
         let lip = s3.bend.load(Ordering::Relaxed) as f64 / 8192.0;
         let mut pk = 0.0f64;
         local.clear();
@@ -1248,7 +1258,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
     // also carry "name", "transpose", and the instrument it is for: "instrument" (alto, tenor, soprano, baritone,
     // clarinet, duduk) or, in older files, "size" (the saxophone's pitch against the alto).
-    let mut presets = vec![Preset { name: "As started".to_string(), chain: chain0.clone(), transpose: None, resize: 0, params: serde_json::Value::Null, model: serde_json::Value::Null, inst: None }];
+    let mut presets = vec![Preset { name: "As started".to_string(), chain: chain0.clone(), transpose: None, resize: 0, breath_pct: 100, params: serde_json::Value::Null, model: serde_json::Value::Null, inst: None }];
     let mut add = |t: &str, fallback: &str| -> Result<(), Box<dyn std::error::Error>> {
         let (c, v): (ChainParams, serde_json::Value) = (serde_json::from_str(t)?, serde_json::from_str(t)?);
         let inst = match v["instrument"].as_str() {
@@ -1256,7 +1266,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             None => { let size = v["size"].as_i64().unwrap_or(0) as i32; instruments.iter().position(|i| i.model.kind == Kind::Saxophone && i.model.pitch == size) }
         };
         // a preset for an instrument that is not on offer is left out
-        if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), resize: v["resize"].as_i64().unwrap_or(0).clamp(-12, 12) as i32, params: v["params"].clone(), model: v["model"].clone(), inst }) }
+        if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), resize: v["resize"].as_i64().unwrap_or(0).clamp(-12, 12) as i32, breath_pct: (v["breath_gain"].as_f64().unwrap_or(1.0) * 100.0).round().clamp(50.0, 250.0) as i32, params: v["params"].clone(), model: v["model"].clone(), inst }) }
         Ok(())
     };
     for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/33_alto_6.json"), include_str!("../../presets/34_tenor_8.json"), include_str!("../../presets/35_soprano_3.json"), include_str!("../../presets/36_soprano_4.json"), include_str!("../../presets/37_soprano_5.json"), include_str!("../../presets/38_baritone_1.json"), include_str!("../../presets/39_baritone_2.json"), include_str!("../../presets/40_clarinet_3.json"), include_str!("../../presets/41_oboe_1.json"), include_str!("../../presets/42_recorder_3.json"), include_str!("../../presets/43_recorder_4.json"), include_str!("../../presets/44_recorder_5.json"), include_str!("../../presets/45_recorder_6.json"), include_str!("../../presets/46_trumpet_3.json"), include_str!("../../presets/47_horn_3.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/31_tenor_6.json"), include_str!("../../presets/32_tenor_7.json"), include_str!("../../presets/11_soprano_1.json"), include_str!("../../presets/12_soprano_2.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/17_flute_1.json"), include_str!("../../presets/18_flute_2.json"), include_str!("../../presets/19_kaval_1.json"), include_str!("../../presets/20_kaval_2.json"), include_str!("../../presets/21_ney_1.json"), include_str!("../../presets/22_ney_2.json"), include_str!("../../presets/23_trumpet_1.json"), include_str!("../../presets/24_trumpet_2.json"), include_str!("../../presets/25_trombone_1.json"), include_str!("../../presets/26_trombone_2.json"), include_str!("../../presets/27_horn_1.json"), include_str!("../../presets/28_horn_2.json"), include_str!("../../presets/29_tuba_1.json"), include_str!("../../presets/30_tuba_2.json"), include_str!("../../presets/31_recorder_1.json"), include_str!("../../presets/32_recorder_2.json"), include_str!("../../presets/33_ganassi_1.json"), include_str!("../../presets/34_ganassi_2.json")] { add(t, "preset")? }
@@ -1268,7 +1278,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let transpose0 = instruments[start].transpose;
     let sh = Arc::new(Shared {
-        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), fine: std::sync::atomic::AtomicBool::new(false),
+        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), breath_pct: AtomicI32::new(100), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), fine: std::sync::atomic::AtomicBool::new(false),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
         xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0),
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
@@ -1325,7 +1335,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rt_status = if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20) } else { String::new() };
 
     let app = App {
-        sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), fine: false,
+        sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, breath_pct: 100, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), fine: false,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };
