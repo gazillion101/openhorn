@@ -170,3 +170,12 @@ fronts' harmonics passed half the sampling rate and folded back; on C6 at breath
 was 15 dB under them (30 dB with no brassiness). A front may now steepen 2.5 times at most and is read through four
 samples: 20 dB at 1, 23.5 dB at 0.3 on that note, and within 1 dB of no brassiness on 60, 72 and 79 at 0.3.
 Not gone on the top notes at loud breath.
+
+## What the fit does not hear (2026-12-07)
+Owner: the Rollins tenor is "great", the French horn "horrible ... sounds nothing like the record", "some others are
+nowhere close"; the fit's distance is about the same for all of them (1.8 to 4.2 dB). `compare.py` plays a preset as
+the app does and measures what the fit ignores: each harmonic note by note, the rise after a silence, the fall at a
+stop, the floor between the harmonics, how the level follows the recording's. On the seventeen fitted presets none of
+these separates the Rollins tenor from the horn (harmonics 9.9 dB against 7.8 dB rms; the rise and fall figures rest on
+2 to 10 starts a recording and scatter). One difference is the same everywhere: a recording's notes die away in 75 to
+350 ms (its room), ours in 11 to 77 ms, since fitted presets have no reverb. What the ear goes by is not measured yet.
