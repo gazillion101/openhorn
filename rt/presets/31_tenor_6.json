@@ -39,14 +39,14 @@
  ],
  "res_wet": 0.05498513912656785,
  "res_fb": 0.3004692864946759,
- "gain": 1.0,
+ "gain": 1.7131106593087424,
  "echo_mix": 0.0,
  "echo_ms": 330.0,
  "echo_fb": 0.3,
  "rev_mix": 0.0,
  "rev_size": 0.72,
  "rev_damp": 0.35,
- "dyn_db": 27.78053198531507,
+ "dyn_db": 12.0,
  "name": "Tenor 6 (after Dick Parry)",
  "instrument": "tenor",
  "params": {
@@ -118,5 +118,6 @@
     "qr": 2.2
    }
   ]
- }
+ },
+ "breath_gain": 1.45
 }

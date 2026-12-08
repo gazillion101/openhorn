@@ -39,14 +39,14 @@
  ],
  "res_wet": 0.06605720726581786,
  "res_fb": 0.2458985889478937,
- "gain": 1.0,
+ "gain": 2.354962868322287,
  "echo_mix": 0.0,
  "echo_ms": 330.0,
  "echo_fb": 0.3,
  "rev_mix": 0.0,
  "rev_size": 0.72,
  "rev_damp": 0.35,
- "dyn_db": 23.941151407910567,
+ "dyn_db": 12.0,
  "name": "Tenor 8 (after Coleman Hawkins)",
  "instrument": "tenor",
  "params": {
@@ -112,5 +112,6 @@
     "qr": 1.5
    }
   ]
- }
+ },
+ "breath_gain": 1.45
 }
