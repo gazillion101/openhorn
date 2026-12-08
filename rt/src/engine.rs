@@ -13,6 +13,7 @@ pub const DX: f64 = C * DT / 0.9;
 /// Brassiness: samples kept, and the delay (samples) around which the sound leaving the bell is moved.
 const BZ_N: usize = 2048;
 const BZ_T0: f64 = 48.0;
+const BZ_STEEP: f64 = 2.5;
 
 /// Number type of the air column's state (pressures, flows, loss sections): double precision by default, so that the
 /// engine matches the Python reference to rounding; single precision with the `single` feature, which is twice as
@@ -1206,7 +1207,12 @@ impl Engine {
         let m = BZ_N as i64;
         self.bz_rad[(self.bz_t % m) as usize] = rad;
         self.bz_p[(self.bz_t % m) as usize] = pf;
-        let at = |b: &[f64], x: f64| { let i = x.floor(); let f = x - i; let i = i as i64; let a = b[i.rem_euclid(m) as usize]; a + f * (b[(i + 1).rem_euclid(m) as usize] - a) };
+        // read between samples through four of them (a straight line between two folds the steep fronts' highs back down)
+        let at = |b: &[f64], x: f64| {
+            let i = x.floor(); let f = x - i; let i = i as i64; let g = |k: i64| b[(i + k).rem_euclid(m) as usize];
+            let (y0, y1, y2, y3) = (g(-1), g(0), g(1), g(2));
+            y1 + 0.5 * f * (y2 - y0 + f * (2.0 * y0 - 5.0 * y1 + 4.0 * y2 - y3 + f * (3.0 * (y1 - y2) + y3 - y0)))
+        };
         let k = self.lips.brassy * self.bz_k / DT;                       // samples a Pa gains
         let t = self.bz_t as f64;
         let tf = self.bz_tf + if self.ring.is_empty() { 0.0 } else { self.ldel.last().map_or(0.0, |d| d.0 as f64 + d.1) };
@@ -1214,7 +1220,9 @@ impl Engine {
         let mut s = self.bz_s + 1.0;
         for _ in 0..3 { s = t - BZ_T0 + (k * at(&self.bz_p, s - tf)).clamp(-0.8 * BZ_T0, 0.8 * BZ_T0) }
         // a crest that has caught up with the trough before it is a shock: time does not run backwards through it
-        s = s.max(self.bz_s + 0.02).min(t);
+        // and a front may only steepen so far (BZ_STEEP times), or its harmonics pass half the sampling rate and fold
+        // back as tones that belong to no harmonic (heard on the trumpet's C6 at once)
+        s = s.clamp(self.bz_s + 1.0 / BZ_STEEP, self.bz_s + BZ_STEEP).min(t - 2.0);
         self.bz_s = s;
         self.bz_t += 1;
         at(&self.bz_rad, s)

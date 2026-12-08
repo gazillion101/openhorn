@@ -164,3 +164,9 @@ losses against it, the longer tube of a valved note. Ours, to confirm.
 The trumpet sample (a mellow one) settles it for now: with brassiness at 1 the trumpet as built is 14.1 dB from the
 recording over its whole length (9.5 dB with none, on the fitted stretch), and the fit puts it at 0.3. The four brass
 horns are built with 0.3. Ours, to confirm; the cause is most likely the model's blowing pressures, not the steepening.
+
+Tones between the harmonics (owner, 2026-12-07: "84 on a trumpet has some weird overtones"): at brassiness 1 the steep
+fronts' harmonics passed half the sampling rate and folded back; on C6 at breath 120 the energy between the harmonics
+was 15 dB under them (30 dB with no brassiness). A front may now steepen 2.5 times at most and is read through four
+samples: 20 dB at 1, 23.5 dB at 0.3 on that note, and within 1 dB of no brassiness on 60, 72 and 79 at 0.3.
+Not gone on the top notes at loud breath.
