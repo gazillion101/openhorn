@@ -179,3 +179,12 @@ stop, the floor between the harmonics, how the level follows the recording's. On
 these separates the Rollins tenor from the horn (harmonics 9.9 dB against 7.8 dB rms; the rise and fall figures rest on
 2 to 10 starts a recording and scatter). One difference is the same everywhere: a recording's notes die away in 75 to
 350 ms (its room), ours in 11 to 77 ms, since fitted presets have no reverb. What the ear goes by is not measured yet.
+
+## Loudness and the player's breath (2026-12-07)
+`level.py`, after the effects fit: "breath_gain" 1.45 and "gain" for -20 dB rms at played breath 60 (see its header).
+Before it the fitted presets at breath 70 lay between -12 dB (Alto 6) and -38 dB (Tenor 8). Ours, to confirm.
+
+Oboe (owner, 2026-12-07: "60 on oboe is unstable", "increasing the lip position on the oboe stabilized the low note"):
+fifteen notes at five breaths, fast and slow rises, counted in 0.1 s windows off pitch. The oboe as built: 177 of 902
+at lip position 0.8, 158 at 0.92 (now built), no better above; its 79 and 81 are off in most windows at any lip
+position. Oboe 1: 85 of 952 at 1.0, 50 at 1.15 (now in the preset).
