@@ -948,7 +948,11 @@ impl Engine {
             let q = (self.y.min(d.h) - 0.5 * d.h) / (0.5 * d.h);
             ys = self.y + (self.lay_c - 1.0) * d.h * q * q;
         }
-        let mut f = dp / mu - d.qr * wr * self.v - wr * wr * ys;
+        // the damping one time step can carry takes the reed's whole speed and no more: beyond it this step sent the
+        // reed's speed back and forth, growing (a soprano's top notes at full breath with a note's own damping of 3
+        // and the lip far in: the model blew up and was reset some 300 times a second)
+        let damp = (d.qr * wr).min(1.0 / DT);
+        let mut f = dp / mu - damp * self.v - wr * wr * ys;
         if self.lay == 0.0 && self.y > d.h {
             f -= kstop * wr * wr * (self.y - d.h);
         }
