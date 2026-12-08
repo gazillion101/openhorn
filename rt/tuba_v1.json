@@ -79,7 +79,7 @@
    "rise": 1.25,
    "narrow": 0.0,
    "balance": 1.8,
-   "tongue": 400.0, "brassy": 1.0, "kick": 10.0
+   "tongue": 400.0, "brassy": 0.3, "kick": 10.0
   }
  },
  "out_lp_hz": 1500.4956336223554,

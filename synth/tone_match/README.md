@@ -160,3 +160,7 @@ the bell). At 1, trumpet notes at four breaths gain 3 to 10 dB above 3 kHz, more
 does not move. It also brightens soft notes (3 to 9 dB at breath 40), more than a played trumpet's: the model's soft
 blowing pressure is about 3 kPa, a player's about 1. Left out: what steepening sends back into the tube, the wall's
 losses against it, the longer tube of a valved note. Ours, to confirm.
+
+The trumpet sample (a mellow one) settles it for now: with brassiness at 1 the trumpet as built is 14.1 dB from the
+recording over its whole length (9.5 dB with none, on the fitted stretch), and the fit puts it at 0.3. The four brass
+horns are built with 0.3. Ours, to confirm; the cause is most likely the model's blowing pressures, not the steepening.
