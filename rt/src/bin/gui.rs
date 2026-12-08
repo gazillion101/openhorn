@@ -25,6 +25,7 @@ struct Shared {
     transpose: AtomicI32,
     /// Breath sensitivity, percent (the preset's "breath_gain"): the breath that arrives is multiplied by this.
     breath_pct: AtomicI32,
+    vib: AtomicI32,                // breath vibrato to pitch: cents per 10% swing of the breath
     size: AtomicI32,
     listen: AtomicI32,
     /// A buzzing membrane's amount, in thousandths.
@@ -161,6 +162,7 @@ struct App {
     params0: Params,
     volume: f64,
     bend_range: f64,
+    vib: i32,
     transpose: i32,
     breath_pct: i32,
     /// Semitones the horn is scaled from its own size (0 = as built).
@@ -205,6 +207,7 @@ fn help(label: &str) -> &'static str {
     match label {
         "volume" => "Loudness at the speakers. Does not change the sound.",
         "lip bend (semitones)" => "How far the lip sensor bends the pitch at full travel.",
+        "breath vibrato to pitch (cents per 10% swing)" => "Turns a diaphragm vibrato into a pitch vibrato, as a jaw makes on a reed. The quick pulsing of the breath bends the pitch by this much for each tenth the breath swings; the slow rise and fall of a phrase does not. 0 is off. Negative makes the pitch fall as the breath pulses up.",
         "breath sensitivity (%)" => "The breath that arrives is multiplied by this before it blows the horn. Presets fitted to a recording set it above 100, so that ordinary breath reaches the recording's loud playing.",
         "transpose (key to sounding note)" => "Semitones from the MIDI note a key sends to the note that sounds. A wind controller sends each fingering an octave below where a saxophone writes it, so an alto is +3 (written to sounding would be -9).",
         "horn size (semitones from as built)" => "Scales the whole horn. Negative makes a larger, lower instrument; 0 is the instrument as it was measured.",
@@ -757,6 +760,7 @@ impl eframe::App for App {
                 let wd = words(kind);
                 sh.transpose.store(self.transpose, Ordering::Relaxed);
                 sh.breath_pct.store(self.breath_pct, Ordering::Relaxed);
+                sh.vib.store(self.vib, Ordering::Relaxed);
                 sh.size.store(self.size(), Ordering::Relaxed);
                 // the instrument's own panels, then the common ones
                 if !Panel::of(kind).iter().chain(Panel::COMMON.iter()).any(|(p, _)| *p == self.tab) { self.tab = Panel::of(kind)[0].0 }
@@ -772,6 +776,7 @@ impl eframe::App for App {
                     row(ui, "transpose (key to sounding note)", &mut self.transpose, -36..=24, false);
                     if slider(ui, "lip bend (semitones)", &mut self.bend_range, 0.0..=12.0, false) { sh.bend_range.store(self.bend_range.to_bits(), Ordering::Relaxed) }
                     row(ui, "breath sensitivity (%)", &mut self.breath_pct, 50..=250, false);
+                    row(ui, "breath vibrato to pitch (cents per 10% swing)", &mut self.vib, -60..=60, false);
                     group(ui, "Size");
                     row(ui, "horn size (semitones from as built)", &mut self.resize, -12..=12, false);
                     ui.label(egui::RichText::new("The same horn made larger or smaller: every length scaled, the fingerings unchanged.").small().color(egui::Color32::from_gray(140)));
@@ -1215,6 +1220,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         && match c.buffer_size() { cpal::SupportedBufferSize::Range { min, max } => *min <= buffer && buffer <= *max, cpal::SupportedBufferSize::Unknown => false })).unwrap_or(false);
     let cfg = if ok { want } else { let d = dev.default_output_config().map_err(|e| e.to_string())?; cpal::StreamConfig { channels: d.channels(), sample_rate: d.sample_rate(), buffer_size: cpal::BufferSize::Default } };
     let ch = cfg.channels as usize;
+    let (mut vb_fast, mut vb_slow, mut vb_on) = (0.0f64, 0.0f64, 0.0f64);
     let mut voice = Voice::new(model, 3.0, bend_range, ChainParams { match_bare: true, ..chain.clone() });
     voice.set_params(params);
     voice.rate = 48000.0 / cfg.sample_rate.0 as f64;
@@ -1243,7 +1249,14 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         let lip = s3.bend.load(Ordering::Relaxed) as f64 / 8192.0;
         let mut pk = 0.0f64;
         local.clear();
+        let vib = s3.vib.load(Ordering::Relaxed) as f64;
         for fr in data.chunks_mut(ch) {
+            // Breath vibrato to pitch: the quick part of the breath (about 3 to 8 Hz) bends the pitch, as a jaw does. Held off while a note starts.
+            vb_fast += (b - vb_fast) / (0.015 * 48000.0);
+            vb_slow += (vb_fast - vb_slow) / (0.16 * 48000.0);
+            vb_on = if b < 0.02 { 0.0 } else { vb_on + 1.0 / 48000.0 };
+            let gate = ((vb_on - 0.15) / 0.15).clamp(0.0, 1.0);
+            voice.extra = if vib == 0.0 { 0.0 } else { (gate * vib / 100.0 * (vb_fast - vb_slow) / vb_slow.max(0.1) / 0.1).clamp(-1.0, 1.0) };
             let (l, r) = voice.sample_stereo(b, lip);
             let (l, r) = ((l * volume).tanh(), (r * volume).tanh());
             pk = pk.max(l.abs()).max(r.abs());
@@ -1371,7 +1384,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let transpose0 = instruments[start].transpose;
     let sh = Arc::new(Shared {
-        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), breath_pct: AtomicI32::new(100), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), fine: std::sync::atomic::AtomicBool::new(false),
+        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), breath_pct: AtomicI32::new(100), vib: AtomicI32::new(0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), fine: std::sync::atomic::AtomicBool::new(false),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
         xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0),
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
@@ -1428,7 +1441,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rt_status = if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20) } else { String::new() };
 
     let app = App {
-        sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, breath_pct: 100, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), fine: false,
+        sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, breath_pct: 100, vib: 0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), fine: false,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };

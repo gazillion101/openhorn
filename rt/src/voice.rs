@@ -18,6 +18,8 @@ pub struct Voice {
     cur: f64,
     lp: f64,
     pub bend_range: f64,
+    /// Pitch offset in semitones added to the lip bend (breath vibrato turned into pitch).
+    pub extra: f64,
     out_gain: f64,
     bal: f64,
     out_lp: f64,
@@ -64,7 +66,7 @@ pub struct Voice {
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), emb: model.note_voicing.clone(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
+                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), emb: model.note_voicing.clone(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), extra: 0.0, lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -194,7 +196,7 @@ impl Voice {
         }
         let target = if self.fine { self.tune_oct - self.fine_at(breath) / 1200.0 } else { self.tune_oct };
         self.tune_s += 0.01 * (target - self.tune_s);          // glide the correction over ~2 ms
-        let ratio = 2f64.powf(self.oct + self.tune_s + ((self.size - self.pitch) as f64 + lip * self.bend_range) / 12.0);
+        let ratio = 2f64.powf(self.oct + self.tune_s + ((self.size - self.pitch) as f64 + lip * self.bend_range + self.extra) / 12.0);
         self.phase += 2.0 * ratio * self.rate;                    // engine steps (96 kHz at ratio 1) per output sample
         let k = self.phase.floor() as usize;
         self.phase -= k as f64;
