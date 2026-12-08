@@ -776,7 +776,6 @@ impl eframe::App for App {
                     row(ui, "transpose (key to sounding note)", &mut self.transpose, -36..=24, false);
                     if slider(ui, "lip bend (semitones)", &mut self.bend_range, 0.0..=12.0, false) { sh.bend_range.store(self.bend_range.to_bits(), Ordering::Relaxed) }
                     row(ui, "breath sensitivity (%)", &mut self.breath_pct, 50..=250, false);
-                    row(ui, "breath vibrato to pitch (cents per 10% swing)", &mut self.vib, -60..=60, false);
                     group(ui, "Size");
                     row(ui, "horn size (semitones from as built)", &mut self.resize, -12..=12, false);
                     ui.label(egui::RichText::new("The same horn made larger or smaller: every length scaled, the fingerings unchanged.").small().color(egui::Color32::from_gray(140)));
@@ -857,6 +856,8 @@ impl eframe::App for App {
                 chain_changed |= slider(ui, "louder with breath (dB)", &mut c.dyn_db, 0.0..=30.0, false);
                 } else if !room {
                 chain_changed |= ui.checkbox(&mut c.enabled, "enabled").on_hover_text("Off: the bare instrument, no effects, EQ or room.").changed();
+                group(ui, "Vibrato from the breath");
+                row(ui, "breath vibrato to pitch (cents per 10% swing)", &mut self.vib, -60..=60, false);
                 group(ui, "Enhancer (adds overtones)");
                 chain_changed |= slider(ui, "drive", &mut c.enh_drive, 0.0..=20.0, false);
                 chain_changed |= slider(ui, "drive from breath", &mut c.enh_drive_breath, 0.0..=100.0, false);
