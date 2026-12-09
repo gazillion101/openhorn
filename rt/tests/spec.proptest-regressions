@@ -1,0 +1,17 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 9576e3a2c59fea97fda483fccbe6bd24db6cbd3655d1638d15196f8c2c0762e4 # shrinks to msgs = []
+cc 4aed03b831da565c96f61f1681742d190846f44781f41ce7391ff968da80b8e2 # shrinks to t = 0
+cc 427c955f19f8fadf7e921ea64a586c31d47f01e1f87986e48ac86dc8576b74e2 # shrinks to k = 0, n = 0
+cc b595cb8c56a1f4da9489639984caf0e7048af906a0c3e827655face8e5efb379 # shrinks to e = 0
+cc 5e6dae4d27bd7d54302fba4c32fce405c0c3c8f891039a9f186381b45df206a8 # shrinks to k = 0, n = 0
+cc cd432374f0f5c2f90fab5fd0da2d1440edc27f926916ab6c200ac4f49edbfc8d # shrinks to d = 0
+cc 2f8b2ca2c64e3b4b118752cccffc2e7968050a140ec1a5dadccaf47e74a4349f # shrinks to k = 0, n = 0
+cc 97970073fbac023279c9f5092b43b74465b0c6e00578611bdcbc17798e6486d5 # shrinks to k = 0, n = 0
+cc dd97eb527ac421d95604ddeda80a2acb6f9b0091f6f36954aa9fa26e6c4675ee # shrinks to s = 128, a = 0, b = 0
+cc 91992f497bdfc4aca6d31ef8c38c9339a18ed7ca711e66bf206b63b5b2479b16 # shrinks to k = 0, cells = 0, table = 0, off = 0, nh = 0, start = 0, gaps = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], vents = []
+cc 0c57bede9a33a1b36fa215d4d1d56408b63f89f12c291a8cae15c7e87ae54dd9 # shrinks to k = 13, n = 0

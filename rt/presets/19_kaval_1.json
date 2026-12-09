@@ -39,7 +39,7 @@
  ],
  "res_wet": 0.0,
  "res_fb": 0.0,
- "gain": 0.55,
+ "gain": 0.9507537618692641,
  "dyn_db": 0.0,
  "echo_mix": 0.0,
  "echo_ms": 330.0,
@@ -49,5 +49,21 @@
  "rev_damp": 0.4,
  "name": "Room",
  "transpose": 12,
- "instrument": "kaval"
+ "instrument": "kaval",
+ "breath_gain": 1.45,
+ "lvl_db": [
+  -5.28,
+  -5.28,
+  -11.42,
+  -11.4,
+  -8.69,
+  -5.62,
+  -2.57,
+  0.45,
+  3.38,
+  6.35,
+  9.14
+ ],
+ "swell_hz": 1940,
+ "swell_db": 0.0
 }

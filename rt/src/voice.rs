@@ -24,6 +24,7 @@ pub struct Voice {
     bal: f64,
     out_lp: f64,
     fundamental: Option<f64>,
+    free_blow: Option<f64>,
     lp2: f64,
     tune: Vec<f64>,
     tune_oct: f64,
@@ -66,7 +67,7 @@ pub struct Voice {
 impl Voice {
     pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), emb: model.note_voicing.clone(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), extra: 0.0, lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
+                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), free_blow: model.free_blow, emb: model.note_voicing.clone(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), extra: 0.0, lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -101,8 +102,14 @@ impl Voice {
                 }
                 self.oct = pl.oct as f64;
                 self.vented = vent(k, pl.on_horn);
-                let ot = overtone(k, pl.on_horn);
-                if let (Some(f), true) = (self.fundamental, ot > 0) {
+                let ot = if self.free_blow.is_some() { 0 } else { overtone(k, pl.on_horn) };
+                if let (Some(f), Some(h0)) = (self.fundamental, self.free_blow) {
+                    // the breath chooses the harmonic through the jet itself: the key only sets the pipe's length
+                    self.eng.set_stop(false, self.cur_note.is_none());
+                    self.eng.set_jet_note(f * h0);
+                    self.harm = 0;
+                    self.eng.jet_pair = None;
+                } else if let (Some(f), true) = (self.fundamental, ot > 0) {
                     self.eng.set_stop(stopped(k, pl.on_horn), self.cur_note.is_none());        // an overtone flute: the end, and the jet aimed at the overtone itself
                     self.eng.set_jet_note(f * ot as f64 / 2.0);
                     self.harm = if scaled(k) { (ot / 2) as u32 } else { 0 };
@@ -123,6 +130,9 @@ impl Voice {
                 if let (Some(f), true) = (self.fundamental, ot > 0 && scaled(k)) {
                     // a fujara as we play it: the pipe's length changed so that the overtone sounds the tempered note
                     self.tune_oct += (440.0 * 2f64.powf((pl.on_horn as f64 - 69.0) / 12.0) / (f * ot as f64 / 2.0)).log2();
+                }
+                if let (Some(f), Some(h0)) = (self.fundamental, self.free_blow) {
+                    self.tune_oct = (440.0 * 2f64.powf((pl.on_horn as f64 - 69.0) / 12.0) / (f * h0)).log2();
                 }
                 self.fine_note = (pl.on_horn as usize).saturating_sub(k.low_note() as usize);
                 self.lvl = self.level.get(self.fine_note).copied().unwrap_or(1.0);

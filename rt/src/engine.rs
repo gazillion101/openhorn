@@ -435,6 +435,12 @@ pub struct Model {
     /// aims the jet at multiples of half of it (spec/WxControl.agda `overtone`). None: not such a horn.
     #[serde(default)]
     pub fundamental_hz: Option<f64>,
+    /// An overtone flute whose breath chooses the harmonic through the jet itself (spec/WxControl.agda, "the breath
+    /// chooses by the physics"), not through the bands of `blown`: the key sets the pipe's length so that this harmonic
+    /// of it is the key's note. A fujara: the harmonic that speaks at a medium breath; a kalyuka: 1, the pipe's own
+    /// note, which speaks at a quiet one. None: the banded rule. Needs `fundamental_hz`.
+    #[serde(default)]
+    pub free_blow: Option<f64>,
     /// Voicing: decibels added to each note's level, from the lowest note up (measured by playing). Empty: none.
     #[serde(default)]
     pub level_db: Vec<f64>,
@@ -512,6 +518,7 @@ impl Model {
         if m.note_voicing.len() > 128 || m.note_voicing.iter().any(|e| !e.valid()) { return Err(format!("{path}: a note's embouchure factors lie between 0.3 and 3")) }
         if m.level_db.len() > 64 || m.harm_db.len() > 64 || m.level_db.iter().chain(m.harm_db.iter()).any(|d| !(d.abs() <= 30.0)) { return Err(format!("{path}: the level table has at most 64 entries of at most 30 dB")) }
         if m.fundamental_hz.map_or(false, |f| !(f > 10.0 && f < 2000.0)) { return Err(format!("{path}: the fundamental must be between 10 and 2000 Hz")) }
+        if m.free_blow.map_or(false, |h| !(1.0..=16.0).contains(&h) || m.fundamental_hz.is_none()) { return Err(format!("{path}: free_blow is a harmonic from 1 to 16 and needs fundamental_hz")) }
         if !(0..=24).contains(&m.oversize) { return Err(format!("{path}: oversize must be 0 to 24 semitones")) }
         Ok(m)
     }

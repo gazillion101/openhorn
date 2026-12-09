@@ -53,14 +53,15 @@ def loudness(model, low, high, presetp, W, rng=RANGE, slope=1.1, first=4):
     m0 = json.load(open(model)); p = json.load(open(presetp)); m = C.as_app(m0, p); notes = list(range(low + 2, high - 1, 3)); p["lvl_db"] = [0.0] * 11
     L, _ = measure(m, p, notes, W); b = np.arange(11) / 10; ok = np.isfinite(L) & (L > -70); ref = float(np.interp(REF, b[ok], L[ok]))
     ok &= L > ref - 30          # a breath at which the notes do not speak has no level to set right: it takes the correction of the lowest that does
-    # (without this the dying note was turned up 24 dB as the breath fell through 0.1: owner, 2026-12-09, "when I stop blowing, it spikes volume"); T = ref + rng / (1 - 30 / 127) * (b - REF)
+    # (without this the dying note was turned up 24 dB as the breath fell through 0.1: owner, 2026-12-09, "when I stop blowing, it spikes volume")
+    T = ref + rng / (1 - 30 / 127) * (b - REF)
     c = np.where(ok, np.clip(T - L, -30.0, 18.0), np.nan); c = np.interp(b, b[ok], c[ok])
     for k in range(5, -1, -1): c[k] = min(c[k], c[k + 1] + 8.0)          # and towards soft breath it is never turned up by more than 8 dB a step
     p["lvl_db"] = [round(float(v), 2) for v in c]
     L2, pk = measure(m, p, notes, W); peak = 0.4 if "lips" in m["params"] else PEAK      # brass: the app plays at volume 3, and its limiter made loud brass harsh (owner, 2026-12-09: "overloads")
     if pk > peak: p["gain"] = p.get("gain", 1.0) * peak / pk
     mid = (low + high) // 2; p["swell_hz"] = round((first - 0.5) * 440 * 2 ** ((mid - 69) / 12))      # the tilt turns just under the first of the upper harmonics of the middle note
-    sw = swell(m, p, [low + 8, mid, high - 8], W, slope, first); p["swell_db"] = sw[0]
+    sw = swell(m, p, [low + 8, mid, high - 8], W, slope, first) if slope > 0 else (0.0, float("nan"), float("nan")); p["swell_db"] = sw[0]      # slope=0: the tone does not follow loudness (a ney's does not in our recordings)
     json.dump(p, open(presetp, "w"), indent=1); return L, L2, pk, sw
 if __name__ == "__main__":
     o = dict(a.split("=") for a in sys.argv[4:] if "=" in a)

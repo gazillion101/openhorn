@@ -1363,6 +1363,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               built_in("Baroque recorder", "recorder", include_str!("../../recorder_v1.json"), 12)?,
               built_in("Renaissance recorder", "ganassi", include_str!("../../ganassi_v1.json"), 12)?,
               built_in("Fujara", "fujara", include_str!("../../fujara_v1.json"), 12)?,
+              // the same pipe with the breath choosing the harmonic through the jet itself (spec/WxControl.agda, fourth reading); beside the banded one until the owner has compared them
+              built_in("Fujara, breath picks the harmonic", "fujara2", include_str!("../../fujara_v2.json"), 12)?,
               built_in("Flûtiau bourru", "fistula", include_str!("../../fistula_v1.json"), 19)?,
               built_in("Chindinkalu flute", "chindinkalu", include_str!("../../chindinkalu_v1.json"), 12)?,
               built_in("Trumpet", "trumpet", include_str!("../../trumpet_v1.json"), 12)?,
