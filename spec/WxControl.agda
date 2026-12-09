@@ -45,10 +45,14 @@
 --  * One register. No register vent is ever opened, and no note is played on a higher resonance.
 --  * The horn has one octave; every note outside it is played on the horn scaled by whole octaves, as on the other kinds.
 -- Ours, to confirm (2026-12-06), the reading of "one octave":
---  * Notes on the horn are the sounding notes of a duduk in A. Lowest note 54 (F sharp 3), all holes closed; top note 66
---    (F sharp 4): 12 tone holes, one per semitone, holes = note − 54. A real duduk has eight finger holes and a thumb
---    hole on a diatonic scale, plays the semitones between by half-covering, and reaches A4 by the fingers; here, as on
+--  * Notes on the horn are the sounding notes of a duduk in A. Lowest note 54 (F sharp 3), all holes closed; a tone
+--    hole per semitone, holes = note − 54. A real duduk has eight finger holes and a thumb hole on a diatonic scale,
+--    plays the semitones between by half-covering, and reaches A4 by the fingers and B4 with the lips; here, as on
 --    our other horns, each semitone has its own hole.
+-- The horn's own range is the real instrument's (owner, 2026-12-09: "we want all 7 octaves to be playable but the real
+-- instrument range to be good"; recordings of three duduks reach 70 to 73). Ours, to confirm (2026-12-09): the top
+-- note is 71 (B4), so 17 tone holes; it was 66 (F sharp 4, 12 holes: "baseline is one octave"). Notes outside 54 to 71
+-- are still played on the horn scaled by whole octaves.
 --
 -- A fourth kind, the flute (owner, 2026-12-06: "let's do classic flute now"). Ours, to confirm (2026-12-06):
 --  * Notes on the horn are those of a concert flute in C with a C foot. Lowest note 60 (C4), all holes closed.
@@ -159,7 +163,7 @@ lowNote  fujara      = 67
 firstTop saxophone = 64      -- top of the first register
 firstTop clarinet  = 68
 firstTop oboe       = 73
-firstTop duduk     = 66      -- its only register
+firstTop duduk     = 71      -- its only register
 firstTop flute     = 73
 firstTop kaval     = 73
 firstTop ney       = 71
@@ -195,7 +199,7 @@ topNote : Kind → (toneHoles : ℕ) → ℕ
 topNote saxophone h = 61 + h
 topNote clarinet  h = 82
 topNote oboe       h = 82
-topNote duduk     h = 66
+topNote duduk     h = 71
 topNote flute     h = 85
 topNote kaval     h = 85
 topNote ney       h = 83
@@ -426,15 +430,15 @@ clarinet-above : (Place.onHorn (place clarinet 82 83) ≡ᵇ 71) ∧ (Place.onHo
 clarinet-above = refl
 
 -- A duduk: every MIDI note lands on its one octave, no note opens a vent, the pitch is the key pressed over the same
--- span of sizes (18 … 90), and the top note opens all 12 holes.
-duduk-one-register : inRange duduk (topNote duduk 12) ∧ pitchKept duduk (topNote duduk 12) 18 73
-                   ∧ (holes duduk 54 ≡ᵇ 0) ∧ (holes duduk 66 ≡ᵇ 12) ∧ not (vent duduk 66) ≡ true
+-- span of sizes (18 … 90), and the top note opens all 17 holes.
+duduk-one-register : inRange duduk (topNote duduk 17) ∧ pitchKept duduk (topNote duduk 17) 18 73
+                   ∧ (holes duduk 54 ≡ᵇ 0) ∧ (holes duduk 71 ≡ᵇ 17) ∧ not (vent duduk 71) ≡ true
 duduk-one-register = refl
 
-duduk-above : (Place.onHorn (place duduk 66 67) ≡ᵇ 55) ∧ (Place.onHorn (place duduk 66 53) ≡ᵇ 65) ≡ true
+duduk-above : (Place.onHorn (place duduk 71 72) ≡ᵇ 60) ∧ (Place.onHorn (place duduk 71 53) ≡ᵇ 65) ≡ true
 duduk-above = refl
 
-duduk-no-vent : ventOf duduk (55 ∷ []) 66 ≡ nothing
+duduk-no-vent : ventOf duduk (55 ∷ []) 71 ≡ nothing
 duduk-no-vent = refl
 
 -- A flute: every MIDI note lands on 60 … 85; the second register repeats the first an octave up, by the jet alone.
@@ -660,6 +664,15 @@ between-ex = refl
 -- one under, 40 to 84 the fingered one (in tune), 85 to 105 one above, from 106 two above. This replaces the
 -- numbers in the notes above.
 
+-- Fourth reading (owner, 2026-12-09: "fujara still does not play like the real thing. The real thing is
+-- controllable, you can select the dominant harmonic and between them there is beautiful cosmic sound"). Ours, to
+-- confirm (2026-12-09): on a horn file that says `free_blow`, `blown` and `between` are not used at all. The breath
+-- sets only the speed of the air in the duct, and which harmonic speaks, and what sounds between two of them, is
+-- what the pipe and the jet do. The key sets the pipe's length: `free_blow` names the harmonic of the pipe that is
+-- the key's note (a fujara: the one a medium breath sounds; a set of kalyukas, owner, 2026-12-09: "imagine you
+-- have 2 octaves of kaljukas, the rest is transposed ... on quiet it should be just playable on base frequencies":
+-- 1, the pipe's own note). Files without it keep the bands above.
+--
 -- Fujara's range (owner, 2026-12-06, comparing the two by ear: "the chindinkalu sounds more like a real fujara").
 -- Ours, to confirm (2026-12-06): the difference was the low keys, which the fujara played on the 2nd and 3rd
 -- harmonics of its pipe and the chindinkalu, having no notes below 67, on the 4th to 7th of a pipe twice as long
@@ -673,7 +686,7 @@ fistula-chart : (closed fistula 65 ≡ᵇ 255) ∧ (closed fistula 67 ≡ᵇ 254
 fistula-chart = refl
 
 -- The other kinds have neither half holes nor a bending lip.
-plain-kinds : not (half flute 61) ∧ (lipUp flute 73 ≡ᵇ 0) ∧ not (half saxophone 50) ∧ (lipUp clarinet 82 ≡ᵇ 0) ∧ (lipUp duduk 66 ≡ᵇ 0) ≡ true
+plain-kinds : not (half flute 61) ∧ (lipUp flute 73 ≡ᵇ 0) ∧ not (half saxophone 50) ∧ (lipUp clarinet 82 ≡ᵇ 0) ∧ (lipUp duduk 71 ≡ᵇ 0) ≡ true
 plain-kinds = refl
 
 -- Two vents as on a real saxophone (from 65 and from 71): the body vent up to 70, the neck vent from 71; none below 65.

@@ -1,55 +1,75 @@
 {
- "note": "Duduk in A, provisional. Body: 355 mm with a 12 mm bore (an owner's and a seller's figures, HyeForum 2003). Reed: one cane tube pressed flat at the tip, no mouthpiece; length, tip width, slit, stiffness and low resonance as reported from Maugeais and Dalmont (Acta Acustica 2024), not read by us; its inside shape is ours. 12 holes, one per semitone, placed by our tuner and voiced by playing; one register. synth/cone/measured/mkduduk.py, voice_duduk.py.",
- "n_cells": 107,
+ "note": "Duduk in A, provisional. Body: 355 mm with a 12 mm bore (an owner's and a seller's figures, HyeForum 2003). Reed: one cane tube pressed flat at the tip, no mouthpiece; length, tip width, slit, stiffness and low resonance as reported from Maugeais and Dalmont (Acta Acustica 2024), not read by us; its inside shape is ours. 17 holes, one per semitone from F sharp 3 to B4, placed by our tuner and voiced by playing; one register. synth/cone/measured/mkduduk.py, voice_duduk.py.",
+ "n_cells": 105,
  "apex": 0,
  "holes": [
   {
-   "node": 98,
-   "radius": 0.00436161307811737
+   "node": 96,
+   "radius": 0.004546002259254456
   },
   {
-   "node": 93,
-   "radius": 0.004744388766288758
+   "node": 91,
+   "radius": 0.004839052977561951
   },
   {
-   "node": 88,
-   "radius": 0.005095023465156555
+   "node": 86,
+   "radius": 0.005071352534294128
   },
   {
-   "node": 83,
-   "radius": 0.0048332711648941045
+   "node": 81,
+   "radius": 0.004925642695426942
   },
   {
-   "node": 78,
-   "radius": 0.004573852343559267
+   "node": 76,
+   "radius": 0.004458330502510071
   },
   {
-   "node": 74,
-   "radius": 0.005257835726737977
+   "node": 72,
+   "radius": 0.004682865099906922
   },
   {
-   "node": 69,
-   "radius": 0.004551636843681337
+   "node": 68,
+   "radius": 0.004860244975090027
   },
   {
-   "node": 65,
-   "radius": 0.004837076926231384
+   "node": 64,
+   "radius": 0.004827962079048158
   },
   {
-   "node": 61,
-   "radius": 0.004725994992256164
+   "node": 60,
+   "radius": 0.004691251788139343
   },
   {
-   "node": 57,
-   "radius": 0.004424039626121521
+   "node": 56,
+   "radius": 0.004244552435874938
   },
   {
    "node": 53,
-   "radius": 0.004173577780723571
+   "radius": 0.0048490121698379525
   },
   {
    "node": 50,
-   "radius": 0.004875165581703186
+   "radius": 0.005169281487464906
+  },
+  {
+   "node": 46,
+   "radius": 0.004158945422172547
+  },
+  {
+   "node": 44,
+   "radius": 0.004943554873466492
+  },
+  {
+   "node": 41,
+   "radius": 0.004376165614128112
+  },
+  {
+   "node": 39,
+   "radius": 0.0053719934892654435
+  },
+  {
+   "node": 36,
+   "radius": 0.004760437531471253
   }
  ],
  "vents": [],
@@ -60,9 +80,9 @@
   "a_lo": 0.010663665560122132,
   "a_phys": 1.0126542085908141,
   "wid": 0.018,
-  "g_pp": 0.5538307962009023,
-  "g_mf": 0.6163745552704596,
-  "g_ff": 0.6348783110191071,
+  "g_pp": 0.5981372598969745,
+  "g_mf": 0.6656845196920964,
+  "g_ff": 0.6856685759006357,
   "H_pp": 0.0002,
   "H_mf": 0.0003,
   "H_ff": 0.00042,
@@ -116,8 +136,6 @@
    0.00575,
    0.00575,
    0.00575,
-   0.006,
-   0.006,
    0.006,
    0.006,
    0.006,
@@ -307,8 +325,6 @@
    0.006,
    0.006,
    0.006,
-   0.006,
-   0.006,
    0.006
   ],
   "x0": 0.24,
@@ -316,7 +332,7 @@
   "t_hole": 0.009,
   "t_closed": 0.0055
  },
- "air_c": 26.16816759109497,
+ "air_c": 25.657474994659424,
  "listen_deg": 60,
  "reed_span": 8,
  "pitch": 0,

@@ -7,13 +7,13 @@
           ourselves. Its inside shape here is ours, from that and a photograph: a tube of 11.5 mm inside (half its
           circumference is the 18 mm of the tip) whose height falls evenly from round at the bridle, 55 mm from the tip, to
           the slit; the circumference stays. The last 15 mm sit inside the body.
-  holes   12, one per semitone (spec/WxControl.agda), each about 9.5 mm across as the real finger holes are; placed by the tuner.
+  holes   17, one per semitone from F sharp 3 to B4 (spec/WxControl.agda; 12 until 2026-12-09), each about 9.5 mm across as the real finger holes are; placed by the tuner.
 The lowest note (sounding F sharp 3) is brought to pitch by the tube's length, then the air temperature.
 usage (from synth/cone/measured, PYTHONPATH=..): python mkduduk.py"""
 import json, numpy as np
 import alto as A
-LOW = 54; HOLE_R = 4.75e-3
-def setup(): A.FIRST = list(range(LOW, LOW + 13)); A.PITCH = 0
+LOW = 54; HOLES = 17; HOLE_R = 4.75e-3
+def setup(): A.FIRST = list(range(LOW, LOW + HOLES + 1)); A.PITCH = 0
 REED = dict(length=0.105, inside=11.5e-3, flat=0.055, slit=0.3e-3, in_body=0.015)
 def reed_profile(n=12):
     """[[m from the tip, radius of the circle with the same area]] along the flattened part: a tube of constant
@@ -37,9 +37,16 @@ def build(quick=False, voicing=None, start=None, **kw):
         if closed and closed[-1][0] >= N - 1: continue
         b["air_c"] = 25.0; e = abs(np.log2(A.peak(N, closed, 0, t0, 0, b, 150) / t0))
         if best is None or e < best[0]: best = (e, float(body))
-    b = bore(body=best[1], **kw); L = b["profile"][-1][0]; b["body"] = best[1]
-    N, order = A.tune(ratio=0.75, apex=0, bmin=0.3, bmax=0.92, bore=b, length=L, calibrate=("air_c",), radii=[HOLE_R] * 12, passes=1 if quick else 2, quick=quick, start=start, voicing=voicing, span=10)
-    return b, N, order
+    # the closed holes' chimneys add air to the tube and flatten the lowest note: with 17 of them the length found on the
+    # bare tube needs air above 45 degrees, so the tube is shortened a cell at a time until the temperature can take the rest
+    for cut in range(40):
+        body = best[1] - cut * A.DX; b = bore(body=body, **kw); L = b["profile"][-1][0]; b["body"] = body
+        try:
+            N, order = A.tune(ratio=0.75, apex=0, bmin=0.3, bmax=0.92, bore=b, length=L, calibrate=("air_c",), radii=[HOLE_R] * HOLES, passes=1 if quick else 2, quick=quick, start=start, voicing=voicing, span=10)
+            return b, N, order
+        except ValueError as e:
+            if "lowest note" not in str(e): raise
+    raise ValueError("no body length brings the lowest note in tune")
 def model_of(b, N, order, base):
     m = json.loads(json.dumps(base)); rp, rh = A.bore_arrays(b, N); x0, vmp, th = A.mouthpiece(b)
     m.update(kind="duduk", n_cells=int(N), holes=[dict(node=int(n), radius=float(r)) for n, r in order], tune=[], air_c=b["air_c"], reed_span=b["reed_span"], pitch=0, vents=[], listen_deg=60,

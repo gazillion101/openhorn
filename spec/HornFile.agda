@@ -51,7 +51,7 @@
 --    A clarinet has exactly the 18 tone holes of its first register (WxControl: 50 to 68) and no palm keys; the other
 --    rules here are the same for both kinds. Its pitch (below) is counted against the clarinet in B flat, not the alto.
 -- Ours, to confirm (2026-12-06):
---  * A duduk (WxControl.Kind) has exactly the 12 tone holes of its one octave (WxControl: 54 to 66). It needs no vent;
+--  * A duduk (WxControl.Kind) has exactly the 17 tone holes of its range (WxControl: 54 to 71). It needs no vent;
 --    vents a file lists are judged as for the other kinds and never opened. Its pitch is counted against the duduk in A.
 --  * A flute (WxControl.Kind) has exactly the 13 tone holes of its first register (WxControl: 60 to 73) and no register
 --    vent. It has an embouchure hole instead of a reed: it must lie inside the bore, and is judged here as a vent is
@@ -204,12 +204,12 @@ clarinet-19-rejected = refl
 clarinet-15-rejected : valid clarinet 20 0 0 (15 ∷ 14 ∷ 13 ∷ 12 ∷ 11 ∷ 10 ∷ 9 ∷ 8 ∷ 7 ∷ 6 ∷ 5 ∷ 4 ∷ 3 ∷ 2 ∷ 1 ∷ []) [] ≡ false
 clarinet-15-rejected = refl
 
--- A duduk with 12 holes and no vent is accepted; one with 13 is not.
-duduk-valid : valid duduk 40 0 0 (36 ∷ 33 ∷ 30 ∷ 27 ∷ 24 ∷ 21 ∷ 18 ∷ 15 ∷ 12 ∷ 9 ∷ 6 ∷ 3 ∷ []) [] ≡ true
+-- A duduk with 17 holes and no vent is accepted; one with 18 is not.
+duduk-valid : valid duduk 40 0 0 (37 ∷ 35 ∷ 33 ∷ 31 ∷ 29 ∷ 27 ∷ 25 ∷ 23 ∷ 21 ∷ 19 ∷ 17 ∷ 15 ∷ 13 ∷ 11 ∷ 9 ∷ 7 ∷ 5 ∷ []) [] ≡ true
 duduk-valid = refl
 
-duduk-13-rejected : valid duduk 40 0 0 (38 ∷ 36 ∷ 33 ∷ 30 ∷ 27 ∷ 24 ∷ 21 ∷ 18 ∷ 15 ∷ 12 ∷ 9 ∷ 6 ∷ 3 ∷ []) [] ≡ false
-duduk-13-rejected = refl
+duduk-18-rejected : valid duduk 40 0 0 (38 ∷ 37 ∷ 35 ∷ 33 ∷ 31 ∷ 29 ∷ 27 ∷ 25 ∷ 23 ∷ 21 ∷ 19 ∷ 17 ∷ 15 ∷ 13 ∷ 11 ∷ 9 ∷ 7 ∷ 5 ∷ []) [] ≡ false
+duduk-18-rejected = refl
 
 -- A flute with 13 holes and its embouchure hole at cell 2 is accepted; with the embouchure hole at the cork it is not.
 flute-valid : valid flute 40 0 0 (38 ∷ 36 ∷ 33 ∷ 30 ∷ 27 ∷ 24 ∷ 21 ∷ 18 ∷ 15 ∷ 12 ∷ 9 ∷ 6 ∷ 4 ∷ []) (2 ∷ []) ≡ true

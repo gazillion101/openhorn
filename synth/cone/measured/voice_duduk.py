@@ -6,7 +6,7 @@ import sys, json, numpy as np
 from concurrent.futures import ThreadPoolExecutor
 import alto as A, mkduduk as K, clarinet_model as M
 reed_model, geom_out, model_out = sys.argv[1:4]; rounds = int(sys.argv[4]) if len(sys.argv) > 4 else 4
-base = json.load(open(reed_model)); CCS = (50, 90, 127); NOTES = range(54, 67); tags = iter(range(10 ** 6))
+base = json.load(open(reed_model)); CCS = (50, 90, 127); NOTES = range(54, 54 + K.HOLES + 1); tags = iter(range(10 ** 6))
 def errs(m, ccs=CCS):
     o = M.play(m, notes=NOTES, ccs=ccs, tag="d" + str(next(tags))); E = {}
     for n in NOTES:
@@ -28,7 +28,7 @@ def search(m, moves, eps=0.2):
         best = S[i]; m = moves[i][1](m); print(f"  {moves[i][0]} -> {best:.1f}", flush=True)
 fmt = lambda xs: " ".join("   ?" if x is None else f"{x:+4.0f}" for x in xs)
 def show(lbl, m):
-    ok, E, o = errs(m); print(f"{lbl}: {ok} of 13 notes speak at every breath\n  54..66: {fmt([E[n] for n in NOTES])}", flush=True)
+    ok, E, o = errs(m); print(f"{lbl}: {ok} of {len(NOTES)} notes speak at every breath\n  54..{NOTES[-1]}: {fmt([E[n] for n in NOTES])}", flush=True)
     for cc in CCS: print(f"   breath {cc:3d}: " + " ".join(f"{o[(n, cc)][1]:+4.0f}" if o[(n, cc)][0] != "-" else "   -" for n in NOTES))
     return E
 # the reed as reported for a duduk: wide, a narrow slit, soft, and a resonance far lower than a single reed's.
@@ -37,7 +37,7 @@ p = base["params"]; p.update(lay_c=1.0, lay=0.0, tip_open=0.0, wid=0.018, k_reed
 q = float(sys.argv[6]) if len(sys.argv) > 6 else 1.0
 for k in ("qr_pp", "qr_mf", "qr_ff"): p[k] *= q
 p["pM"] = p["k_reed"] * p["H_mf"]
-v = np.full(13, 100.0); start = None; m = None      # a duduk plays below its tube's resonances: start a semitone off
+v = np.full(len(NOTES), 100.0); start = None; m = None      # a duduk plays below its tube's resonances: start a semitone off
 for rnd in range(rounds + 1):
     b, N, order = K.build(voicing=list(v), start=start); start = [tuple(o) for o in order]
     mm = K.model_of(b, N, order, base if m is None else m)
@@ -47,7 +47,7 @@ for rnd in range(rounds + 1):
         mm, _ = search(mm, moves)
     m = mm; E = show(f"voicing round {rnd} (body {b['body'] * 1000:.0f} mm, air {b['air_c']:.1f} C)", m)
     m["note"] = ("Duduk in A, provisional. Body: 355 mm with a 12 mm bore (an owner's and a seller's figures, HyeForum 2003). Reed: one cane tube pressed flat at the tip, no mouthpiece; length, tip width, slit, stiffness and low resonance as reported from "
-                 "Maugeais and Dalmont (Acta Acustica 2024), not read by us; its inside shape is ours. 12 holes, one per semitone, placed by our tuner and voiced by playing; one register. "
+                 "Maugeais and Dalmont (Acta Acustica 2024), not read by us; its inside shape is ours. 17 holes, one per semitone from F sharp 3 to B4, placed by our tuner and voiced by playing; one register. "
                  "synth/cone/measured/mkduduk.py, voice_duduk.py.")
     json.dump(dict(N=int(N), order=[[int(a), float(r)] for a, r in order], bore=b, voicing=list(map(float, v))), open(geom_out, "w")); json.dump(m, open(model_out, "w"), indent=1)
     if rnd == rounds: break
