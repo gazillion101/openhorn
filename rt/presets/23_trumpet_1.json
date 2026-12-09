@@ -47,7 +47,7 @@
  "rev_mix": 0.15,
  "rev_size": 0.6,
  "rev_damp": 0.4,
- "name": "Plain",
+ "name": "Room",
  "transpose": 12,
  "instrument": "trumpet"
 }
