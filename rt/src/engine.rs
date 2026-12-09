@@ -191,6 +191,12 @@ pub struct Lips {
     /// The burst is for notes below this frequency (Hz), fading in over the octave under it. 0: all notes.
     #[serde(default)]
     pub kick_below: f64,
+    /// A stretch of the horn's notes where the player sets the lips otherwise: [from Hz, to Hz, ratio]. Between the two
+    /// frequencies `ratio` is this value. A horn in F slurred into its notes from C sharp 4 to A 4 with the ratio of the
+    /// rest (0.9) sounds two pitches at once, some 22 Hz apart, and stays so until it leaves them; at 0.94 to 0.95 it
+    /// does not (synth/tone_match/slur.py). None: one ratio for every note.
+    #[serde(default)]
+    pub band: Option<[f64; 3]>,
     /// Brassiness: a loud wave steepens on its way down the tube, because its crests travel faster than its troughs
     /// (the speed of a point of the wave is c + (gamma + 1) / 2 times the air's own speed there), and the tone gains
     /// high harmonics with level: the "brassy" sound of a loud trumpet or trombone (Hirschberg and others 1996).
@@ -207,7 +213,7 @@ fn twelve() -> f64 {
 
 impl Default for Lips {
     fn default() -> Self {
-        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0, tongue: 0.0, attack: 0.0, attack_periods: 12.0, kick: 0.0, kick_below: 0.0, brassy: 0.0 }
+        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0, tongue: 0.0, attack: 0.0, attack_periods: 12.0, kick: 0.0, kick_below: 0.0, brassy: 0.0, band: None }
     }
 }
 
@@ -512,6 +518,8 @@ impl Model {
 
     /// The horn-file rule of spec/HornFile.agda.
     pub fn valid(&self) -> bool {
+        // the lips' band (spec/HornFile.agda, the brass): from < to, both positive, ratio 0.5 to 1.5
+        if let Some([lo, hi, r]) = self.params.lips.band { if !(lo > 0.0 && lo < hi && (0.5..=1.5).contains(&r)) { return false } }
         let (rp, rh) = match &self.bore {
             Bore::Cone(_) => (0, 0),
             Bore::Profile { rp, rh, .. } => (rp.len(), rh.len()),
@@ -964,7 +972,8 @@ impl Engine {
             // lips instead of a reed: pushed open by the mouth pressure, tuned by the player to the note
             let l = &self.lips;
             let slack = if l.attack > 0.0 && l.attack < 1.0 { 1.0 - (1.0 - l.attack) * (-self.since_tongue * self.jet_f / l.attack_periods.max(0.5)).exp() } else { 1.0 };
-            let wl = 2.0 * PI * l.ratio * slack * self.jet_f / lp;
+            let ratio = match l.band { Some([lo, hi, r]) if self.jet_f >= lo && self.jet_f < hi => r, _ => l.ratio };
+            let wl = 2.0 * PI * ratio * slack * self.jet_f / lp;
             let mu = if l.mass_low == 0.0 { l.mu } else { l.mu * (l.mu_at / self.jet_f).powf(l.mass_low) };
             let rel = self.jet_f / l.mu_at;
             let dpl = d.pm * rel.powf(l.rise) - p_reed;

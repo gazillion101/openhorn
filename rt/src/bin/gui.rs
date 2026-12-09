@@ -37,6 +37,7 @@ struct Shared {
     xruns: AtomicU32,
     resets: AtomicU32,
     load: AtomicU32,
+    gaps: AtomicU32,
     new_chain: Mutex<Option<ChainParams>>,
     new_params: Mutex<Option<Params>>,
     scope: Mutex<(Vec<f32>, usize)>,
@@ -198,6 +199,7 @@ struct App {
     fft: Arc<dyn rustfft::Fft<f32>>,
 }
 
+static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 const ACCENT: egui::Color32 = egui::Color32::from_rgb(214, 158, 72);     // brass
 const LABEL_W: f32 = 250.0;
 const SLIDER_W: f32 = 190.0;
@@ -654,11 +656,74 @@ impl eframe::App for App {
 
         let mut top_chain_changed = false;
         egui::TopBottomPanel::top("status").show(ctx, |ui| {
+            // first row: the instrument and its preset, large, at the left (owner, 2026-12-09: "instrument overlays on out"); the bare switch at the right
+            ui.horizontal(|ui| {
+                    // Instrument, then its presets: one menu, two levels. A preset is a starting position for the same
+                // knobs (effects, EQ, room, transposition); every knob keeps working from one. The first entry of
+                // each instrument is the horn as built with the effects the app was started with.
+                let mut pick: Option<(usize, usize)> = None;
+                let title = format!("{}  ·  {}", self.instruments[self.inst].name, if self.preset == 0 { "Plain" } else { self.presets[self.preset].name.as_str() });
+                // the choice of instrument is the first thing looked for (owner, 2026-12-09: "not prominent, hard to see it"): large, in the accent colour, with a mark that it opens
+                ui.menu_button(egui::RichText::new(format!("{title}  ⏷")).size(20.0).strong().color(ACCENT), |ui| {
+                    // real instruments first; the fictitious ones (from books) in a menu of their own
+                    let (inst, preset, presets) = (self.inst, self.preset, &self.presets);
+                    // the soprano is offered through its presets only (owner, 2026-12-07: "As built does not make sense anymore")
+                    let no_built: Vec<bool> = self.instruments.iter().map(|x| x.id == "soprano").collect();
+                    let mut entry = |ui: &mut egui::Ui, i: usize, name: &str| {
+                        let label = if i == inst { egui::RichText::new(name).color(ACCENT) } else { egui::RichText::new(name) };
+                        ui.menu_button(label, |ui| {
+                            for (j, pr) in presets.iter().enumerate() {
+                                if j != 0 && pr.inst != Some(i) { continue }
+                                if j == 0 && no_built[i] { continue }
+                                if ui.selectable_label(i == inst && j == preset, if j == 0 { "Plain" } else { pr.name.as_str() }).clicked() { pick = Some((i, j)); ui.close_menu() }
+                            }
+                        });
+                    };
+                    // families with a menu of their own (owner, 2026-12-06), each where its first member stands
+                    let mut done: Vec<&str> = Vec::new();
+                    for (i, ins) in self.instruments.iter().enumerate() {
+                        if let Some(g) = family(ins.model.kind) {
+                            if done.contains(&g) { continue }
+                            done.push(g);
+                            let on = family(self.instruments[inst].model.kind) == Some(g);
+                            ui.menu_button(if on { egui::RichText::new(g).color(ACCENT) } else { egui::RichText::new(g) }, |ui| {
+                                for (i, ins) in self.instruments.iter().enumerate() {
+                                    if family(ins.model.kind) == Some(g) { entry(ui, i, ins.name) }
+                                }
+                            });
+                        } else if !fictitious(ins.model.kind) { entry(ui, i, ins.name) }
+                    }
+                    if self.instruments.iter().any(|ins| fictitious(ins.model.kind)) {
+                        ui.separator();
+                        let on = fictitious(self.instruments[inst].model.kind);
+                        ui.menu_button(if on { egui::RichText::new("Fictitious instruments").color(ACCENT) } else { egui::RichText::new("Fictitious instruments") }, |ui| {
+                            for (i, ins) in self.instruments.iter().enumerate() {
+                                if fictitious(ins.model.kind) { entry(ui, i, ins.name) }
+                            }
+                        });
+                    }
+                }).response.on_hover_text("Choose an instrument, then one of its presets. A preset is a starting position for the same knobs: every knob keeps working from it.");
+                if pick.is_none() { pick = self.restore.take() }
+                if let Some((i, j)) = pick {
+                    self.choose(i, j);
+                    self.remember();
+                    top_chain_changed = true;
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // One click between the produced sound (effects, EQ, room: the default) and the bare model.
+                    let bare = !self.chain.enabled;
+                    if ui.add(egui::SelectableLabel::new(bare, if bare { "Bare instrument: ON" } else { "Bare instrument" }))
+                        .on_hover_text("Hear the physical model alone, with effects, EQ and room switched off. Click again for the produced sound.").clicked() {
+                        self.chain.enabled = bare;
+                        top_chain_changed = true;
+                    }
+                });
+            });
             ui.horizontal(|ui| {
                 let names = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
                 let txt = if note == 255 { "note --".to_string() } else {
                     let pl = place(self.model.kind, (note as i32 - self.size()).clamp(0, 127) as u8, self.model.top());
-                    format!("sounding {} ({}{})  fingered on horn as {}  octave shift {:+}", note, names[note as usize % 12], note as i32 / 12 - 1, pl.on_horn, pl.oct)
+                    format!("{}{}  (note {}{})", names[note as usize % 12], note as i32 / 12 - 1, note, if pl.oct != 0 { format!(", octave {:+}", pl.oct) } else { String::new() })
                 };
                 ui.monospace(txt);
                 // the tuner: the pitch that actually leaves the engine, against the note asked for
@@ -691,67 +756,6 @@ impl eframe::App for App {
                 ui.add(egui::ProgressBar::new((lip + 1.0) / 2.0).desired_width(80.0));
                 ui.label("out");
                 ui.add(egui::ProgressBar::new(self.peak_hold as f32).desired_width(120.0).text(format!("{:.0} dBFS", 20.0 * (self.peak_hold + 1e-9).log10())));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    // One click between the produced sound (effects, EQ, room: the default) and the bare model.
-                    let bare = !self.chain.enabled;
-                    if ui.add(egui::SelectableLabel::new(bare, if bare { "Bare instrument: ON" } else { "Bare instrument" }))
-                        .on_hover_text("Hear the physical model alone, with effects, EQ and room switched off. Click again for the produced sound.").clicked() {
-                        self.chain.enabled = bare;
-                        top_chain_changed = true;
-                    }
-                    ui.separator();
-                    // Instrument, then its presets: one menu, two levels. A preset is a starting position for the same
-                    // knobs (effects, EQ, room, transposition); every knob keeps working from one. The first entry of
-                    // each instrument is the horn as built with the effects the app was started with.
-                    let mut pick: Option<(usize, usize)> = None;
-                    let title = format!("{}  ·  {}", self.instruments[self.inst].name, if self.preset == 0 { "Plain" } else { self.presets[self.preset].name.as_str() });
-                    ui.menu_button(egui::RichText::new(title).strong(), |ui| {
-                        // real instruments first; the fictitious ones (from books) in a menu of their own
-                        let (inst, preset, presets) = (self.inst, self.preset, &self.presets);
-                        // the soprano is offered through its presets only (owner, 2026-12-07: "As built does not make sense anymore")
-                        let no_built: Vec<bool> = self.instruments.iter().map(|x| x.id == "soprano").collect();
-                        let mut entry = |ui: &mut egui::Ui, i: usize, name: &str| {
-                            let label = if i == inst { egui::RichText::new(name).color(ACCENT) } else { egui::RichText::new(name) };
-                            ui.menu_button(label, |ui| {
-                                for (j, pr) in presets.iter().enumerate() {
-                                    if j != 0 && pr.inst != Some(i) { continue }
-                                    if j == 0 && no_built[i] { continue }
-                                    if ui.selectable_label(i == inst && j == preset, if j == 0 { "Plain" } else { pr.name.as_str() }).clicked() { pick = Some((i, j)); ui.close_menu() }
-                                }
-                            });
-                        };
-                        // families with a menu of their own (owner, 2026-12-06), each where its first member stands
-                        let mut done: Vec<&str> = Vec::new();
-                        for (i, ins) in self.instruments.iter().enumerate() {
-                            if let Some(g) = family(ins.model.kind) {
-                                if done.contains(&g) { continue }
-                                done.push(g);
-                                let on = family(self.instruments[inst].model.kind) == Some(g);
-                                ui.menu_button(if on { egui::RichText::new(g).color(ACCENT) } else { egui::RichText::new(g) }, |ui| {
-                                    for (i, ins) in self.instruments.iter().enumerate() {
-                                        if family(ins.model.kind) == Some(g) { entry(ui, i, ins.name) }
-                                    }
-                                });
-                            } else if !fictitious(ins.model.kind) { entry(ui, i, ins.name) }
-                        }
-                        if self.instruments.iter().any(|ins| fictitious(ins.model.kind)) {
-                            ui.separator();
-                            let on = fictitious(self.instruments[inst].model.kind);
-                            ui.menu_button(if on { egui::RichText::new("Fictitious instruments").color(ACCENT) } else { egui::RichText::new("Fictitious instruments") }, |ui| {
-                                for (i, ins) in self.instruments.iter().enumerate() {
-                                    if fictitious(ins.model.kind) { entry(ui, i, ins.name) }
-                                }
-                            });
-                        }
-                    }).response.on_hover_text("Choose an instrument, then one of its presets. A preset is a starting position for the same knobs: every knob keeps working from it.");
-                    if pick.is_none() { pick = self.restore.take() }
-                    if let Some((i, j)) = pick {
-                        self.choose(i, j);
-                        self.remember();
-                        top_chain_changed = true;
-                    }
-                                        ui.label("Instrument:");
-                });
             });
         });
 
@@ -813,7 +817,17 @@ impl eframe::App for App {
                         }
                     }
                 });
-                ui.label(egui::RichText::new(format!("audio load {:>3} %   dropouts {}   engine resets {}", sh.load.swap(0, Ordering::Relaxed), sh.xruns.load(Ordering::Relaxed), sh.resets.load(Ordering::Relaxed))));
+                let load = sh.load.swap(0, Ordering::Relaxed);
+                // a buffer that took longer to compute than it lasts is a dropout: macOS does not report one (the counter stayed at 0 while long horns crackled)
+                {
+                    use std::sync::atomic::AtomicU64;
+                    static MAXL: AtomicU32 = AtomicU32::new(0); static LAST: AtomicU64 = AtomicU64::new(0);
+                    MAXL.fetch_max(load, Ordering::Relaxed);
+                    let now = T0.get_or_init(std::time::Instant::now).elapsed().as_secs();
+                    if LAST.swap(now, Ordering::Relaxed) != now { let m = MAXL.swap(0, Ordering::Relaxed); let gp = sh.gaps.swap(0, Ordering::Relaxed); if gp > 0 { println!("gap at {now} s: {gp} buffers asked for late on {}", self.instruments[self.inst].name) } if m >= 30 { println!("load at {now} s: {m} % at worst in the last second") } }
+                }
+                if load > 100 { println!("late: audio load {load} % on {}", self.instruments[self.inst].name) }
+                ui.label(egui::RichText::new(format!("audio load {:>3} %   dropouts {}   engine resets {}", load, sh.xruns.load(Ordering::Relaxed), sh.resets.load(Ordering::Relaxed))).color(if load > 100 { egui::Color32::from_rgb(230, 80, 60) } else { egui::Color32::from_gray(170) }));
                 ui.label(egui::RichText::new("Load is the share of real time the model needs. Dropouts count the times the sound card ran dry.").small().color(egui::Color32::from_gray(140)));
                 group(ui, "Controller");
                 ui.label(format!("MIDI input: {}", self.midi_name));
@@ -1113,6 +1127,13 @@ impl App {
             (c.echo_mix, c.echo_ms, c.echo_fb) = (0.15, 420.0, 0.35);
             (c.rev_mix, c.rev_size, c.rev_damp) = (0.4, 0.9, 0.3);
         }
+        // the other instruments that have a Room preset: Plain is that preset's clean chain without the room, not the saxophone's
+        // effects the app starts with (their exciter made loud brass harsh: owner, 2026-12-09, "loud breath causes noise, possible overflow")
+        if j == 0 {
+            if let Some(room) = self.presets.iter().find(|p| p.inst == Some(i) && p.name == "Room") {
+                self.chain = ChainParams { rev_mix: 0.0, echo_mix: 0.0, ..room.chain.clone() };
+            }
+        }
         self.transpose = pr.transpose.unwrap_or(self.instruments[i].transpose);
         self.resize = pr.resize;
         self.breath_pct = pr.breath_pct;
@@ -1137,7 +1158,7 @@ impl App {
             sh.transpose.store(self.transpose, Ordering::Relaxed);
             sh.size.store(self.size(), Ordering::Relaxed);
             match build_stream(&sh, &self.model, &self.params, &self.chain, self.bend_range, self.buffer) {
-                Ok(st) => { self._stream = st; if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20); } self.status = format!("instrument: {}", self.instruments[i].name); println!("instrument {}", self.instruments[i].name) }
+                Ok(st) => { self._stream = st; if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20); } self.status = format!("instrument: {}", self.instruments[i].name); println!("instrument at {:.4} {} preset {}", T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64(), self.instruments[i].name, if j == 0 { "Plain" } else { self.presets[j].name.as_str() }) }
                 Err(e) => self.status = format!("instrument not started: {e}"),
             }
         } else {
@@ -1230,11 +1251,18 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
     let s3 = sh.clone();
     let mut listen = model.listen_deg.round() as i32;
     let mut local = vec![0f32; 0];
+    let mut prev_start: Option<std::time::Instant> = None;
+    let cfg_rate = cfg.sample_rate.0 as f64;
+    println!("audio: {} Hz, {} channels, buffer {:?}", cfg.sample_rate.0, cfg.channels, cfg.buffer_size);
     let stream = dev.build_output_stream(&cfg, move |data: &mut [f32], _| {
         #[cfg(target_arch = "x86_64")]
         #[allow(deprecated)]
         unsafe { std::arch::x86_64::_mm_setcsr(std::arch::x86_64::_mm_getcsr() | 0x8040) }
         let t0 = std::time::Instant::now();
+        // the system asked for this buffer later than a buffer lasts after the one before: the thread was held up (a dropout the load figure cannot see)
+        let frames_now = data.len() as f64 / ch as f64;
+        if let Some(p) = prev_start { if t0.duration_since(p).as_secs_f64() > 2.5 * frames_now / cfg_rate { s3.xruns.fetch_add(1, Ordering::Relaxed); s3.gaps.fetch_add(1, Ordering::Relaxed); } }
+        prev_start = Some(t0);
         if let Ok(mut g) = s3.new_chain.try_lock() { if let Some(p) = g.take() { voice.chain.set_params(p) } }
         if let Ok(mut g) = s3.new_params.try_lock() { if let Some(p) = g.take() { voice.set_params(&p) } }
         voice.bend_range = f64::from_bits(s3.bend_range.load(Ordering::Relaxed));
@@ -1276,6 +1304,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         s3.resets.store(voice.resets(), Ordering::Relaxed);
         let pct = (t0.elapsed().as_secs_f64() / (data.len() as f64 / ch as f64 / 48000.0) * 100.0) as u32;
         s3.load.fetch_max(pct, Ordering::Relaxed);
+        if pct > 100 { s3.xruns.fetch_add(1, Ordering::Relaxed); }
     }, { let s4 = sh.clone(); move |e| { s4.xruns.fetch_add(1, Ordering::Relaxed); eprintln!("audio: {e}") } }, None).map_err(|e| e.to_string())?;
     stream.play().map_err(|e| e.to_string())?;
     Ok(stream)
@@ -1389,7 +1418,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let sh = Arc::new(Shared {
         breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), breath_pct: AtomicI32::new(100), vib: AtomicI32::new(0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), fine: std::sync::atomic::AtomicBool::new(false),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
-        xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0),
+        xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0), gaps: AtomicU32::new(0),
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
     });
 
@@ -1409,6 +1438,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let name = midi.port_name(&port)?;
             let c = midi.connect(&port, "openhorn-in", move |_, msg, _| {
                 if msg.len() == 3 && msg[0] >= 0x80 && msg[0] < 0xF0 {
+                    // what the controller sent, with its time, so that a passage that went wrong can be played again offline (replay)
+                    println!("midi {:.4} {} {} {}", T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64(), msg[0], msg[1], msg[2]);
                     let ev = decode(msg[0], msg[1], msg[2]);
                     state = fingered(state, ev);
                     if !wind {

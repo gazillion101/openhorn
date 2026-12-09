@@ -51,10 +51,14 @@ def swell(m, p, notes, W, target, first=4):
     s = round(0.5 * (lo + hi), 1); return s, a, ours(s)
 def loudness(model, low, high, presetp, W, rng=RANGE, slope=1.1, first=4):
     m0 = json.load(open(model)); p = json.load(open(presetp)); m = C.as_app(m0, p); notes = list(range(low + 2, high - 1, 3)); p["lvl_db"] = [0.0] * 11
-    L, _ = measure(m, p, notes, W); b = np.arange(11) / 10; ok = np.isfinite(L) & (L > -70); ref = float(np.interp(REF, b[ok], L[ok])); T = ref + rng / (1 - 30 / 127) * (b - REF)
-    c = np.where(ok, np.clip(T - L, -30.0, 18.0), np.nan); c = np.interp(b, b[ok], c[ok]); p["lvl_db"] = [round(float(v), 2) for v in c]
-    L2, pk = measure(m, p, notes, W)
-    if pk > PEAK: p["gain"] = p.get("gain", 1.0) * PEAK / pk
+    L, _ = measure(m, p, notes, W); b = np.arange(11) / 10; ok = np.isfinite(L) & (L > -70); ref = float(np.interp(REF, b[ok], L[ok]))
+    ok &= L > ref - 30          # a breath at which the notes do not speak has no level to set right: it takes the correction of the lowest that does
+    # (without this the dying note was turned up 24 dB as the breath fell through 0.1: owner, 2026-12-09, "when I stop blowing, it spikes volume"); T = ref + rng / (1 - 30 / 127) * (b - REF)
+    c = np.where(ok, np.clip(T - L, -30.0, 18.0), np.nan); c = np.interp(b, b[ok], c[ok])
+    for k in range(5, -1, -1): c[k] = min(c[k], c[k + 1] + 8.0)          # and towards soft breath it is never turned up by more than 8 dB a step
+    p["lvl_db"] = [round(float(v), 2) for v in c]
+    L2, pk = measure(m, p, notes, W); peak = 0.4 if "lips" in m["params"] else PEAK      # brass: the app plays at volume 3, and its limiter made loud brass harsh (owner, 2026-12-09: "overloads")
+    if pk > peak: p["gain"] = p.get("gain", 1.0) * peak / pk
     mid = (low + high) // 2; p["swell_hz"] = round((first - 0.5) * 440 * 2 ** ((mid - 69) / 12))      # the tilt turns just under the first of the upper harmonics of the middle note
     sw = swell(m, p, [low + 8, mid, high - 8], W, slope, first); p["swell_db"] = sw[0]
     json.dump(p, open(presetp, "w"), indent=1); return L, L2, pk, sw
@@ -63,4 +67,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as W:
         for pp in [a for a in sys.argv[4:] if "=" not in a]:
             L, L2, pk, sw = loudness(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), pp, W, float(o.get("range", RANGE)), float(o.get("slope", 1.1)), int(o.get("first", 4)))
-            print("%-24s breath 13..127 was " % pp.split("/")[-1] + " ".join("%4.0f" % v for v in L[1:]) + "\n%-24s              now " % "" + " ".join("%4.0f" % v for v in L2[1:]) + "   peak at full breath %.2f" % pk + ("  (gain lowered)" if pk > PEAK else "") + "\n%-24s brightness per dB of level: was %+.2f, with swell_db %.1f %+.2f" % ("", sw[1], sw[0], sw[2]), flush=True)
+            print("%-24s breath 13..127 was " % pp.split("/")[-1] + " ".join("%4.0f" % v for v in L[1:]) + "\n%-24s              now " % "" + " ".join("%4.0f" % v for v in L2[1:]) + "   peak at full breath %.2f" % pk + ("  (gain lowered if over %.1f)" % (0.4 if "trumpet" in sys.argv[1] or "horn" in sys.argv[1] or "trombone" in sys.argv[1] or "tuba" in sys.argv[1] else PEAK)) + "\n%-24s brightness per dB of level: was %+.2f, with swell_db %.1f %+.2f" % ("", sw[1], sw[0], sw[2]), flush=True)

@@ -61,6 +61,10 @@
 --    flute's is. Pitch is counted against the kaval in D and the ney in C.
 --  * The brass (WxControl: trumpet, trombone, horn, tuba) have no tone holes and no vents to open; vents a file
 --    lists are judged as for the other kinds. Pitch is counted against the instrument in its own key.
+--    The lips of a brass file may name one stretch of notes played with another lip ratio (`band`: from Hz, to Hz,
+--    ratio), because the horn in F went dirty on a slurred scale from C sharp 4 to A 4 (owner, 2026-12-09: "a note
+--    can be clean and then becomes dirty"). Ours, to confirm (2026-12-09): accepted when from < to, both positive,
+--    and the ratio lies between 0.5 and 1.5; judged by the implementation's `Model::valid`, not yet by `valid` here.
 --  * Not yet rules here (the loader checks them; ours, to confirm, 2026-12-06): a horn file may carry a buzzing
 --    membrane (inside the bore, positive size and stiffness, amount 0 to 1) and an `oversize` (0 to 24 semitones:
 --    the tube is drawn that much larger than the horn and played that much faster). The gnus fistula uses both.
