@@ -1340,6 +1340,9 @@ pub struct Player {
     /// The note's own embouchure (Model::note_voicing): factors on pressure, opening, damping; and their smoothed values.
     emb: [f64; 3],
     embv: [f64; 3],
+    auto: [f64; 3],
+    auto_lip: f64,
+    auto_lipv: f64,
     pub breath: f64,
     lip: f64,
     smooth: f64,
@@ -1353,7 +1356,7 @@ pub struct Player {
 
 impl Player {
     pub fn new(par: &Params) -> Player {
-        Player { par: par.clone(), breath: 0.0, lip: 0.0, smooth: 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp(), voicing: 0.0, lowv: 0.0, settle: 0.0, palm: false, palmv: 0.0, emb: [1.0; 3], embv: [1.0; 3] }
+        Player { par: par.clone(), breath: 0.0, lip: 0.0, smooth: 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp(), voicing: 0.0, lowv: 0.0, settle: 0.0, palm: false, palmv: 0.0, emb: [1.0; 3], embv: [1.0; 3], auto: [1.0; 3], auto_lip: 1.0, auto_lipv: 1.0 }
     }
 
     /// Breath b in 0..1: below 0.2 the pressure rises to the pp setting; 0.2 → pp, 0.6 → mf, 1.0 → ff.
@@ -1407,6 +1410,16 @@ impl Player {
     }
 
     /// The embouchure of the note fingered: factors on blowing pressure, reed opening and lip damping.
+    /// What the player moves while playing, on top of the note's embouchure: factors on blowing pressure, reed opening and lip damping.
+    pub fn set_auto(&mut self, g: f64, h: f64, qr: f64) {
+        self.auto = [g, h, qr];
+    }
+
+    /// The lip moved along the reed while playing: a factor on the lip position.
+    pub fn set_auto_lip(&mut self, f: f64) {
+        self.auto_lip = f.clamp(0.5, 1.6);
+    }
+
     pub fn set_emb(&mut self, g: f64, h: f64, qr: f64) {
         self.emb = [g, h, qr];
     }
@@ -1433,9 +1446,10 @@ impl Player {
         let lq = 1.0 + (self.par.low_qr - 1.0) * lw;
         // on the palm keys the lip moves along the reed: the free length changes, and the closing pressure with the stiffness (1 / length^2)
         self.palmv += self.smooth * ((if self.palm { 1.0 } else { 0.0 }) - self.palmv);
-        let lf = 1.0 + (self.par.lip_palm - 1.0) * self.palmv;
+        self.auto_lipv += self.smooth * (self.auto_lip - self.auto_lipv);
+        let lf = (1.0 + (self.par.lip_palm - 1.0) * self.palmv) * self.auto_lipv;
         let (lpos, lpm) = if lf == 1.0 { (a.lip_pos, 1.0) } else { ((a.lip_pos * lf).clamp(0.4, 1.6), 1.0 / (lf * lf)) };
-        for i in 0..3 { self.embv[i] += self.smooth * (self.emb[i] - self.embv[i]) }
+        for i in 0..3 { self.embv[i] += self.smooth * (self.emb[i] * self.auto[i] - self.embv[i]) }
         let e = self.embv;
         Drive { pm: (a.pm + (b.pm - a.pm) * v) * lg * lpm * e[0], h: (a.h + (b.h - a.h) * v) * lh * e[1], qr: (a.qr + (b.qr - a.qr) * v) * lq * e[2], lip_pos: lpos }
     }

@@ -81,6 +81,9 @@ impl Voice {
     pub fn set_listen(&mut self, deg: f64) { self.eng.set_listen(deg.clamp(0.0, 180.0)) }
 
     /// How much of a buzzing membrane's motion is felt and heard, 0 to 1 (nothing on a horn without one).
+    /// What the player moves while playing: factors on blowing pressure, reed opening and lip damping.
+    pub fn set_auto(&mut self, g: f64, h: f64, qr: f64) { self.player.set_auto(g, h, qr) }
+    pub fn set_auto_lip(&mut self, f: f64) { self.player.set_auto_lip(f) }
     pub fn set_buzz(&mut self, amount: f64) { if let Some(m) = &mut self.eng.mem { m.amount = amount.clamp(0.0, 1.0) } }
 
     /// `note`: the fingered MIDI note (after transpose), if any yet.

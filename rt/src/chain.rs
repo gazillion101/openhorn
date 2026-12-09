@@ -40,6 +40,10 @@ pub struct ChainParams {
     /// Dynamics: extra level range driven by breath, in dB. The output is turned down by this much at no breath and
     /// not at all at full breath, on top of what the model itself does (its own range is only about 8-10 dB).
     pub dyn_db: f64,
+    /// Brighter as the breath swells: dB of high shelf (above swell_hz) for the breath standing twice as high as its own
+    /// average over the last 3 s of playing (in proportion below that); darker by the same as it falls. A breath held at its average leaves the tone as it is.
+    pub swell_db: f64,
+    pub swell_hz: f64,
     /// Echo: mix, delay time (ms), feedback.
     pub echo_mix: f64,
     pub echo_ms: f64,
@@ -71,6 +75,8 @@ impl Default for ChainParams {
             res_fb: 0.35,
             gain: 0.55,
             dyn_db: 10.0,
+            swell_db: 0.0,
+            swell_hz: 1500.0,
             echo_mix: 0.12,
             echo_ms: 330.0,
             echo_fb: 0.3,
@@ -188,6 +194,9 @@ pub struct Chain {
     comb_i: [usize; 3],
     comb_lp: [f64; 3],
     breath: f64,
+    breath_slow: f64,
+    swell_on: f64,
+    swell_lp: f64,
     env: f64,
     rng: u32,
     noise_bp: Biquad,
@@ -219,6 +228,9 @@ impl Chain {
             comb_i: [0; 3],
             comb_lp: [0.0; 3],
             breath: 0.0,
+            breath_slow: 0.0,
+            swell_on: 0.0,
+            swell_lp: 0.0,
             env: 0.0,
             rng: 0x1234_5678,
             noise_bp: Biquad::peaking(3000.0, 12.0, 0.7),
@@ -282,6 +294,17 @@ impl Chain {
         y = self.hpf.run(y);
         for q in self.eq.iter_mut() {
             y = q.run(y);
+        }
+        // brighter as the breath swells: a high shelf moved by the breath against its own slow average
+        // (the average is taken over about 3 s of playing; rests do not count; the first 150 ms of playing set it)
+        if b >= 0.02 {
+            self.swell_on += 1.0 / SR;
+            self.breath_slow += (b - self.breath_slow) / ((if self.swell_on < 0.15 { 0.03 } else { 3.0 }) * SR);
+        }
+        if p.swell_db != 0.0 {
+            self.swell_lp += (1.0 - (-2.0 * PI * p.swell_hz.clamp(100.0, 10000.0) / SR).exp()) * (y - self.swell_lp);
+            let db = (p.swell_db * (b - self.breath_slow) / self.breath_slow.max(0.1)).clamp(-12.0, 12.0);
+            y += (10f64.powf(db / 20.0) - 1.0) * (y - self.swell_lp);
         }
         // body resonator: three short damped combs
         let mut wet = 0.0;
