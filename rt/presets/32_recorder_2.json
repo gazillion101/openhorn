@@ -39,7 +39,7 @@
  ],
  "res_wet": 0.0,
  "res_fb": 0.0,
- "gain": 0.55,
+ "gain": 1.3193581054607197,
  "dyn_db": 0.0,
  "echo_mix": 0.0,
  "echo_ms": 330.0,
@@ -49,5 +49,20 @@
  "rev_damp": 0.4,
  "name": "Hall",
  "transpose": 12,
- "instrument": "recorder"
+ "instrument": "recorder",
+ "lvl_db": [
+  1.0,
+  1.0,
+  1.0,
+  -4.59,
+  -4.08,
+  -2.64,
+  -1.19,
+  0.21,
+  1.56,
+  2.96,
+  4.37
+ ],
+ "swell_hz": 2307,
+ "swell_db": 0.0
 }
