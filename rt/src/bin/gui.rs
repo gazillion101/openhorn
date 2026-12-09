@@ -703,7 +703,7 @@ impl eframe::App for App {
                     // knobs (effects, EQ, room, transposition); every knob keeps working from one. The first entry of
                     // each instrument is the horn as built with the effects the app was started with.
                     let mut pick: Option<(usize, usize)> = None;
-                    let title = format!("{}  ·  {}", self.instruments[self.inst].name, if self.preset == 0 { "As built" } else { self.presets[self.preset].name.as_str() });
+                    let title = format!("{}  ·  {}", self.instruments[self.inst].name, if self.preset == 0 { "Generic" } else { self.presets[self.preset].name.as_str() });
                     ui.menu_button(egui::RichText::new(title).strong(), |ui| {
                         // real instruments first; the fictitious ones (from books) in a menu of their own
                         let (inst, preset, presets) = (self.inst, self.preset, &self.presets);
@@ -715,7 +715,7 @@ impl eframe::App for App {
                                 for (j, pr) in presets.iter().enumerate() {
                                     if j != 0 && pr.inst != Some(i) { continue }
                                     if j == 0 && no_built[i] { continue }
-                                    if ui.selectable_label(i == inst && j == preset, if j == 0 { "As built" } else { pr.name.as_str() }).clicked() { pick = Some((i, j)); ui.close_menu() }
+                                    if ui.selectable_label(i == inst && j == preset, if j == 0 { "Generic" } else { pr.name.as_str() }).clicked() { pick = Some((i, j)); ui.close_menu() }
                                 }
                             });
                         };
