@@ -91,7 +91,8 @@
    "rise": 0.75,
    "narrow": 0.0,
    "balance": 1.1,
-   "tongue": 500.0, "brassy": 0.3, "kick": 14.0, "kick_below": 330.0
+   "tongue": 500.0, "brassy": 0.3, "kick": 14.0, "kick_below": 330.0,
+   "band": [269.0, 453.0, 0.9424]
   }
  },
  "out_lp_hz": 1500.4956336223554,
