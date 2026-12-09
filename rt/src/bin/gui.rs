@@ -257,6 +257,7 @@ fn help(label: &str) -> &'static str {
         "mix " => "How much of the body resonator is added.",
         "ring" => "How long the body resonator rings.",
         "chain gain" => "Level after the effects, before the volume control.",
+        "brighter as the breath swells (dB)" => "Inside a note a real reed instrument gets brighter as it gets louder. This lifts the upper harmonics while the breath stands above its average over the last few seconds of playing and lowers them while it is below. The figure is the lift for a breath twice its average; a swell of a tenth gives a tenth of it.",
         "louder with breath (dB)" => "Extra loudness range driven directly by breath, on top of what the instrument does itself.",
         "reverb mix" => "How much room sound is added.",
         "room size" => "Length of the reverberation.",
@@ -854,6 +855,7 @@ impl eframe::App for App {
                 if slider(ui, "volume", &mut self.volume, 0.1..=10.0, true) { sh.volume.store(self.volume.to_bits(), Ordering::Relaxed) }
                 chain_changed |= slider(ui, "chain gain", &mut c.gain, 0.05..=4.0, true);
                 chain_changed |= slider(ui, "louder with breath (dB)", &mut c.dyn_db, 0.0..=30.0, false);
+                chain_changed |= slider(ui, "brighter as the breath swells (dB)", &mut c.swell_db, 0.0..=120.0, false);
                 } else if !room {
                 chain_changed |= ui.checkbox(&mut c.enabled, "enabled").on_hover_text("Off: the bare instrument, no effects, EQ or room.").changed();
                 group(ui, "Vibrato from the breath");
