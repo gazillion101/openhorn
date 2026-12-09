@@ -630,7 +630,9 @@ fn style(ctx: &egui::Context) {
     st.spacing.item_spacing = egui::vec2(8.0, 5.0);
     st.spacing.slider_rail_height = 5.0;
     st.spacing.interact_size.y = 22.0;
-    st.visuals.selection.bg_fill = ACCENT.linear_multiply(0.75);
+    // the chosen entry of a menu: the system's calm blue with dark text; brass yellow on white read badly (owner, 2026-12-09)
+    st.visuals.selection.bg_fill = egui::Color32::from_rgb(196, 222, 250);
+    st.visuals.selection.stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(20, 60, 120));
     st.visuals.selection.stroke = egui::Stroke::new(1.0, egui::Color32::from_gray(20));
     st.visuals.widgets.inactive.bg_fill = egui::Color32::from_gray(52);
     st.visuals.widgets.inactive.rounding = egui::Rounding::same(3.0);
@@ -664,13 +666,13 @@ impl eframe::App for App {
                 let mut pick: Option<(usize, usize)> = None;
                 let title = format!("{}  ·  {}", self.instruments[self.inst].name, if self.preset == 0 { "Plain" } else { self.presets[self.preset].name.as_str() });
                 // the choice of instrument is the first thing looked for (owner, 2026-12-09: "not prominent, hard to see it"): large, in the accent colour, with a mark that it opens
-                ui.menu_button(egui::RichText::new(format!("{title}  ⏷")).size(20.0).strong().color(ACCENT), |ui| {
+                ui.menu_button(egui::RichText::new(format!("{title}  ⏷")).size(20.0).strong(), |ui| {
                     // real instruments first; the fictitious ones (from books) in a menu of their own
                     let (inst, preset, presets) = (self.inst, self.preset, &self.presets);
                     // the soprano is offered through its presets only (owner, 2026-12-07: "As built does not make sense anymore")
                     let no_built: Vec<bool> = self.instruments.iter().map(|x| x.id == "soprano").collect();
                     let mut entry = |ui: &mut egui::Ui, i: usize, name: &str| {
-                        let label = if i == inst { egui::RichText::new(name).color(ACCENT) } else { egui::RichText::new(name) };
+                        let label = if i == inst { egui::RichText::new(format!("✔ {name}")).strong() } else { egui::RichText::new(name) };
                         ui.menu_button(label, |ui| {
                             for (j, pr) in presets.iter().enumerate() {
                                 if j != 0 && pr.inst != Some(i) { continue }
@@ -686,7 +688,7 @@ impl eframe::App for App {
                             if done.contains(&g) { continue }
                             done.push(g);
                             let on = family(self.instruments[inst].model.kind) == Some(g);
-                            ui.menu_button(if on { egui::RichText::new(g).color(ACCENT) } else { egui::RichText::new(g) }, |ui| {
+                            ui.menu_button(if on { egui::RichText::new(format!("✔ {g}")).strong() } else { egui::RichText::new(g) }, |ui| {
                                 for (i, ins) in self.instruments.iter().enumerate() {
                                     if family(ins.model.kind) == Some(g) { entry(ui, i, ins.name) }
                                 }
@@ -696,7 +698,7 @@ impl eframe::App for App {
                     if self.instruments.iter().any(|ins| fictitious(ins.model.kind)) {
                         ui.separator();
                         let on = fictitious(self.instruments[inst].model.kind);
-                        ui.menu_button(if on { egui::RichText::new("Fictitious instruments").color(ACCENT) } else { egui::RichText::new("Fictitious instruments") }, |ui| {
+                        ui.menu_button(if on { egui::RichText::new("✔ Fictitious instruments").strong() } else { egui::RichText::new("Fictitious instruments") }, |ui| {
                             for (i, ins) in self.instruments.iter().enumerate() {
                                 if fictitious(ins.model.kind) { entry(ui, i, ins.name) }
                             }
