@@ -68,6 +68,11 @@
 --    A file may carry a per-note embouchure table, `note_voicing` (per note on the horn: factors 0.3 to 3 on blowing pressure, reed opening
 --    and lip damping; owner, 2026-12-07: "67, 68 don't talk properly, you need to adjust the embouchure"). Ours, to
 --    confirm (2026-12-07): that it is a table by note, in the horn's file, loader-checked like the level table.
+--    An entry may also move the lip along the reed (`lip`, a factor 0.5 to 1.6 on the lip position) and may give other
+--    factors for soft and for loud breath (`soft`, `loud`: pressure, opening, damping, lip), the entry's own being for
+--    the middle; between them the factors go over smoothly with the breath (owner, 2026-12-09, on low notes jumping an
+--    octave at medium breath and top notes dropping at soft and loud: "do it"). Ours, to confirm (2026-12-09): the
+--    breaths the three stand at (soft up to 0.47 of full, middle 0.59 to 0.71, loud from 0.83).
 --    A file may carry a level table (decibels per note, at most 64 entries of at most 30 dB): loader-checked too.
 --  * A recorder (WxControl: recorder, ganassi, fistula) has exactly 8 tone holes, the thumb hole the last (nearest the head).
 --    Its window is in the file as an embouchure hole and judged as the flute's is.
