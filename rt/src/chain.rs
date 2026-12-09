@@ -40,10 +40,13 @@ pub struct ChainParams {
     /// Dynamics: extra level range driven by breath, in dB. The output is turned down by this much at no breath and
     /// not at all at full breath, on top of what the model itself does (its own range is only about 8-10 dB).
     pub dyn_db: f64,
-    /// Brighter as the breath swells: dB of high shelf (above swell_hz) for the breath standing twice as high as its own
+    /// Brighter as the breath swells: dB of tilt about swell_hz (above it up by half, below it down by half) for the breath standing twice as high as its own
     /// average over the last 3 s of playing (in proportion below that); darker by the same as it falls. A breath held at its average leaves the tone as it is.
     pub swell_db: f64,
     pub swell_hz: f64,
+    /// Loudness against breath, set right: dB added at breath 0, 0.1, ... 1.0 (straight lines between). A preset fitted
+    /// to a recording carries the correction that makes its loudness follow the breath by one rule (loudness.py).
+    pub lvl_db: [f64; 11],
     /// Echo: mix, delay time (ms), feedback.
     pub echo_mix: f64,
     pub echo_ms: f64,
@@ -77,6 +80,7 @@ impl Default for ChainParams {
             dyn_db: 10.0,
             swell_db: 0.0,
             swell_hz: 1500.0,
+            lvl_db: [0.0; 11],
             echo_mix: 0.12,
             echo_ms: 330.0,
             echo_fb: 0.3,
@@ -304,7 +308,9 @@ impl Chain {
         if p.swell_db != 0.0 {
             self.swell_lp += (1.0 - (-2.0 * PI * p.swell_hz.clamp(100.0, 10000.0) / SR).exp()) * (y - self.swell_lp);
             let db = (p.swell_db * (b - self.breath_slow) / self.breath_slow.max(0.1)).clamp(-12.0, 12.0);
-            y += (10f64.powf(db / 20.0) - 1.0) * (y - self.swell_lp);
+            // a tilt: what is above the corner up by half, what is below down by half, so the level stays about where it was
+            let g = 10f64.powf(db / 40.0);
+            y = self.swell_lp / g + (y - self.swell_lp) * g;
         }
         // body resonator: three short damped combs
         let mut wet = 0.0;
@@ -316,7 +322,9 @@ impl Chain {
             self.comb_i[i] = (self.comb_i[i] + 1) % buf.len();
             wet += o;
         }
-        (y + p.res_wet * wet / 3.0) * p.gain * 10f64.powf(-p.dyn_db * (1.0 - b) / 20.0)
+        let (i, f) = ((b * 10.0).floor().min(9.0) as usize, b * 10.0 - (b * 10.0).floor().min(9.0));
+        let lvl = p.lvl_db[i] + (p.lvl_db[i + 1] - p.lvl_db[i]) * f;
+        (y + p.res_wet * wet / 3.0) * p.gain * 10f64.powf((lvl - p.dyn_db * (1.0 - b)) / 20.0)
     }
 }
 

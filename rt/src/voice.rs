@@ -116,7 +116,7 @@ impl Voice {
                 } else
                 { self.eng.set_jet_note(440.0 * 2f64.powf((pl.on_horn as f64 + slide(k, pl.on_horn) as f64 - 69.0 + self.pitch as f64) / 12.0)) }    // a flute player aims the jet at the note
                 self.player.set_palm(k.palm(pl.on_horn));
-                match self.emb.iter().find(|e| e.note == pl.on_horn) { Some(e) => self.player.set_emb(e.g, e.h, e.qr), None => self.player.set_emb(1.0, 1.0, 1.0) }       // a saxophone above its second register: the palm keys
+                self.player.set_note_emb(self.emb.iter().find(|e| e.note == pl.on_horn).copied());       // a saxophone above its second register: the palm keys
                 self.player.retrigger();
                 self.low = (pl.on_horn as f64) < self.player.low_below();
                 self.tune_oct = -self.tune.get((pl.on_horn as usize).saturating_sub(k.low_note() as usize)).copied().unwrap_or(0.0) / 1200.0 + (lip_up(k, pl.on_horn) as f64 - slide(k, pl.on_horn) as f64) / 12.0;     // and the lip bending up (kaval, ney)

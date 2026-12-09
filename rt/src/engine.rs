@@ -503,7 +503,7 @@ impl Model {
                 return Err(format!("{path}: a membrane must stand inside the bore, with positive radius, resonance, quality factor, mass and slack and an amount from 0 to 1"));
             }
         }
-        if m.note_voicing.len() > 128 || m.note_voicing.iter().any(|e| ![e.g, e.h, e.qr].iter().all(|f| (0.3..=3.0).contains(f))) { return Err(format!("{path}: a note's embouchure factors lie between 0.3 and 3")) }
+        if m.note_voicing.len() > 128 || m.note_voicing.iter().any(|e| !e.valid()) { return Err(format!("{path}: a note's embouchure factors lie between 0.3 and 3")) }
         if m.level_db.len() > 64 || m.harm_db.len() > 64 || m.level_db.iter().chain(m.harm_db.iter()).any(|d| !(d.abs() <= 30.0)) { return Err(format!("{path}: the level table has at most 64 entries of at most 30 dB")) }
         if m.fundamental_hz.map_or(false, |f| !(f > 10.0 && f < 2000.0)) { return Err(format!("{path}: the fundamental must be between 10 and 2000 Hz")) }
         if !(0..=24).contains(&m.oversize) { return Err(format!("{path}: oversize must be 0 to 24 semitones")) }
@@ -1333,6 +1333,27 @@ pub struct NoteEmb {
     pub h: f64,
     #[serde(default = "one")]
     pub qr: f64,
+    /// The lip moved along the reed for this note: a factor on the lip position.
+    #[serde(default = "one")]
+    pub lip: f64,
+    /// Other factors (pressure, opening, damping, lip) for soft and for loud breath; the entry's own are for the middle.
+    #[serde(default)]
+    pub soft: Option<[f64; 4]>,
+    #[serde(default)]
+    pub loud: Option<[f64; 4]>,
+}
+
+impl NoteEmb {
+    /// The factors at breath b (0..1): soft up to 0.47, middle 0.59 to 0.71, loud from 0.83, straight lines between.
+    pub fn at(&self, b: f64) -> [f64; 4] {
+        let mid = [self.g, self.h, self.qr, self.lip];
+        let (other, w) = if b < 0.59 { (self.soft, ((0.59 - b) / 0.12).clamp(0.0, 1.0)) } else { (self.loud, ((b - 0.71) / 0.12).clamp(0.0, 1.0)) };
+        match other { Some(o) if w > 0.0 => [0, 1, 2, 3].map(|i| mid[i] + (o[i] - mid[i]) * w), _ => mid }
+    }
+    pub fn valid(&self) -> bool {
+        let ok = |f: &[f64; 4]| f[..3].iter().all(|v| (0.3..=3.0).contains(v)) && (0.5..=1.6).contains(&f[3]);
+        ok(&[self.g, self.h, self.qr, self.lip]) && self.soft.map_or(true, |f| ok(&f)) && self.loud.map_or(true, |f| ok(&f))
+    }
 }
 
 pub struct Player {
@@ -1340,6 +1361,8 @@ pub struct Player {
     /// The note's own embouchure (Model::note_voicing): factors on pressure, opening, damping; and their smoothed values.
     emb: [f64; 3],
     embv: [f64; 3],
+    note_emb: Option<NoteEmb>,
+    emb_lipv: f64,
     auto: [f64; 3],
     auto_lip: f64,
     auto_lipv: f64,
@@ -1356,7 +1379,7 @@ pub struct Player {
 
 impl Player {
     pub fn new(par: &Params) -> Player {
-        Player { par: par.clone(), breath: 0.0, lip: 0.0, smooth: 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp(), voicing: 0.0, lowv: 0.0, settle: 0.0, palm: false, palmv: 0.0, emb: [1.0; 3], embv: [1.0; 3], auto: [1.0; 3], auto_lip: 1.0, auto_lipv: 1.0 }
+        Player { par: par.clone(), breath: 0.0, lip: 0.0, smooth: 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp(), voicing: 0.0, lowv: 0.0, settle: 0.0, palm: false, palmv: 0.0, emb: [1.0; 3], embv: [1.0; 3], note_emb: None, emb_lipv: 1.0, auto: [1.0; 3], auto_lip: 1.0, auto_lipv: 1.0 }
     }
 
     /// Breath b in 0..1: below 0.2 the pressure rises to the pp setting; 0.2 → pp, 0.6 → mf, 1.0 → ff.
@@ -1422,6 +1445,13 @@ impl Player {
 
     pub fn set_emb(&mut self, g: f64, h: f64, qr: f64) {
         self.emb = [g, h, qr];
+        self.note_emb = None;
+    }
+
+    /// The embouchure of the note fingered, as the horn's table has it (it may differ for soft and loud breath, and move the lip).
+    pub fn set_note_emb(&mut self, e: Option<NoteEmb>) {
+        self.note_emb = e;
+        if e.is_none() { self.emb = [1.0; 3] }
     }
 
     pub fn next(&mut self, breath_target: f64, lip_target: f64, vented: bool, low: bool) -> Drive {
@@ -1446,8 +1476,11 @@ impl Player {
         let lq = 1.0 + (self.par.low_qr - 1.0) * lw;
         // on the palm keys the lip moves along the reed: the free length changes, and the closing pressure with the stiffness (1 / length^2)
         self.palmv += self.smooth * ((if self.palm { 1.0 } else { 0.0 }) - self.palmv);
+        let ne = self.note_emb.map(|e| e.at(self.breath));
+        if let Some(f) = ne { self.emb = [f[0], f[1], f[2]] }
+        self.emb_lipv += self.smooth * (ne.map_or(1.0, |f| f[3]) - self.emb_lipv);
         self.auto_lipv += self.smooth * (self.auto_lip - self.auto_lipv);
-        let lf = (1.0 + (self.par.lip_palm - 1.0) * self.palmv) * self.auto_lipv;
+        let lf = (1.0 + (self.par.lip_palm - 1.0) * self.palmv) * self.auto_lipv * self.emb_lipv;
         let (lpos, lpm) = if lf == 1.0 { (a.lip_pos, 1.0) } else { ((a.lip_pos * lf).clamp(0.4, 1.6), 1.0 / (lf * lf)) };
         for i in 0..3 { self.embv[i] += self.smooth * (self.emb[i] * self.auto[i] - self.embv[i]) }
         let e = self.embv;
