@@ -1,5 +1,5 @@
 {
- "note": "Fujara whose breath chooses the harmonic (spec/WxControl.agda, fourth reading). The 28 mm pipe with a duct of fixed window (7.9 mm), no aiming and no bands. Searched 2026-12-10 so that fast and slow breaths give the same harmonic and louder is never lower: the jet passes faster disturbances (cut 2.19), pressure 776 at full breath. A breath from soft to full walks the 5th to the 18th harmonic; the key's note is the 7th, which a breath of about 40 of 127 sounds. Provisional pipe (not a measured fujara).",
+ "note": "Fujara whose breath chooses the harmonic (spec/WxControl.agda, fourth reading). The 28 mm pipe with a duct of fixed window (7.9 mm), no aiming and no bands; searched 2026-12-10 so that fast and slow breaths give the same harmonic and louder is never lower. The breath curve is flat at the bottom (owner: the low note must be stable): any breath from 5 to 35 of 127 sounds the pipe's 5th harmonic, which is the key's note; from 40 up the breath walks the 6th to the 18th. Pressure 776 at full breath. Provisional pipe (not a measured fujara).",
  "n_cells": 433,
  "apex": 0,
  "holes": [],
@@ -11,8 +11,8 @@
   "a_lo": 0.010663665560122132,
   "a_phys": 1.0,
   "wid": 0.014135479513773813,
-  "g_pp": 0.13984009830399996,
-  "g_mf": 0.43247721690000007,
+  "g_pp": 0.06957963915927831,
+  "g_mf": 0.3968007936015872,
   "g_ff": 1.0,
   "H_pp": 0.001,
   "H_mf": 0.001,
@@ -30,9 +30,9 @@
   "lay_c": 1.623294985060629,
   "k_reed": 0.0,
   "reed_noise": 0.0,
-  "g_thr": 0.0037122211839999996,
-  "b_thr": 0.04,
-  "b_pp": 0.36,
+  "g_thr": 0.0558001116002232,
+  "b_thr": 0.03,
+  "b_pp": 0.3,
   "b_mf": 0.65,
   "lip_pos": 1.0,
   "lip_palm": 1.0,
@@ -951,7 +951,7 @@
  },
  "finger_ms": 10.0,
  "jet_ms": 0.0,
- "fundamental_hz": 96.84,
+ "fundamental_hz": 96.445,
  "harm_db": [],
- "free_blow": 7.0
+ "free_blow": 5.0
 }
