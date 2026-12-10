@@ -49,6 +49,6 @@
  "rev_damp": 0.4,
  "name": "Hall",
  "transpose": 12,
- "instrument": "fujara2",
+ "instrument": "fujara",
  "breath_gain": 1.29
 }
