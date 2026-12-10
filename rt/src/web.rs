@@ -60,6 +60,16 @@ pub unsafe extern "C" fn oh_new(m: *const u8, ml: usize, c: *const u8, cl: usize
     Box::into_raw(Box::new(Demo { voice: Voice::new(&model, 3.0, 2.0, ChainParams { match_bare: true, ..chain.clone() }), state: None, key: None, breath: 0.0, lip: 0.0, transpose: 0, volume: 1.0, bare: false, chain, out: Vec::new() }))
 }
 
+/// Free an instrument made by `oh_new` (the page switches instruments by making a new one).
+/// # Safety
+/// `d` from `oh_new`, not used afterwards.
+#[no_mangle]
+pub unsafe extern "C" fn oh_drop(d: *mut Demo) {
+    if !d.is_null() {
+        drop(Box::from_raw(d));
+    }
+}
+
 /// One MIDI message (status and two data bytes), from a controller or from the page's own keyboard.
 /// # Safety
 /// `d` from `oh_new`.
