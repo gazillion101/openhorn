@@ -69,7 +69,7 @@
    "angle": 2.0,
    "delta": 1.0,
    "vena": 0.6,
-   "noise": 0.05,
+   "noise": 0.01,
    "widen": 0.0,
    "reach": 0.0,
    "rise": 2.0,
