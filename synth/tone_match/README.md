@@ -38,7 +38,7 @@ on pitch, and that nothing clips (a first run without the last two reached 3.4 d
 every effect at nothing and checks every note at six breaths. `fit_fx.py` then fits the effects to what is left: each
 starts at nothing and costs a little to use; echo and reverb are left off (a mix hides the solo's tail).
 
-### Alto 6 (after a Porcupine Tree solo): `rt/presets/33_alto_6.json`
+### Alto 6 (after a recorded solo): `rt/presets/33_alto_6.json`
 52 s supplied by the owner (not in the repository); the line in 56% of it, concert F#3 to F5.
 Whole line, effects off: as built 9.5 dB, fitted horn 5.1 dB. With the fitted effects 3.9 dB (on the 22 s stretch used
 for fitting, where the horn alone is 5.5): no exciter, the filter open, EQ -8 dB at 1.6 kHz and +6 dB at 3.2 kHz,
