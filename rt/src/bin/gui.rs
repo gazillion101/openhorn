@@ -1262,46 +1262,73 @@ impl App {
 
 /// Open the sound card with the given buffer (frames at 48 kHz) and start playing the model from the shared controls.
 /// A player for keys that send no breath (ours, to confirm, 2026-12-10; owner: "fade with vibrato into nothing. Humans
-/// don't have enough breath to blow forever"). A held key starts with a quick attack, swells slightly, takes a vibrato after
-/// a moment that widens as the air runs out, and dies away to nothing when one breath is spent. A key let go tapers off;
-/// a new key while another is held is a slur on the same breath; with all keys up for a quarter second the lungs are full again.
+/// don't have enough breath to blow forever", and "I press another key and it does legato").
+/// Keys as keyboard wind instruments play them: a key pressed while another is still held is a slur (the fingers move, the
+/// air goes on); a key pressed after all keys were up is tongued: the tongue stops the reed for a moment and the note
+/// starts again, harder and quicker the harder it is struck. A held note blooms, takes a vibrato after a moment that widens
+/// as the air runs out, and dies away to nothing when one breath is spent. A key let go tapers off. Keys up for half a
+/// second: the player breathes in and the next note has a full breath.
 #[derive(Default)]
-struct KeyPlayer { held: bool, key: u32, air: f64, note_t: f64, off_t: f64, env: f64, last: f64, gain: f64, phase: f64, rate: f64, seed: u32 }
+struct KeyPlayer { held: bool, key: u32, air: f64, note_t: f64, off_t: f64, env: f64, peak: f64, hard: f64, tongue: f64, last: f64, gain: f64, phase: f64, rate: f64, seed: u32 }
 
 impl KeyPlayer {
     /// One sample: the breath asked for (0..1, 0 = keys up), the key, the time step, vibrato (1 = as fitted) and one breath's length (s).
     /// Gives the breath to blow, the pitch vibrato in cents, and the gain the sound is heard at.
-    fn step(&mut self, want: f64, key: u32, dt: f64, vib: f64, lung: f64) -> (f64, f64, f64) {
+    /// `reed`: the horn has a reed or lips the tongue can stop (Voice::has_tongue); a flute is tongued by stopping its air.
+    /// The last value given back says whether the tongue is on the reed now.
+    fn step(&mut self, want: f64, key: u32, dt: f64, vib: f64, lung: f64, reed: bool) -> (f64, f64, f64, bool) {
         if want > 0.0 {
+            if !self.held {
+                // tongued: all keys were up. Struck harder: a firmer tongue, a quicker attack and an accent.
+                if self.off_t > 0.5 { self.air = 0.0 }
+                self.hard = ((want - 0.25) / 0.75).clamp(0.0, 1.0);
+                // the tongue on the reed: it stops a note still sounding, and the breath builds behind it; let go, the note speaks at once
+                self.tongue = if self.last > 0.004 { 0.04 - 0.015 * self.hard } else { 0.022 - 0.01 * self.hard };
+                self.env = if reed { 0.75 + 0.25 * self.hard } else { 0.0 };
+                self.peak = 0.08 + 0.22 * self.hard;
+                self.note_t = 0.0;
+            } else if key != self.key {
+                self.note_t = self.note_t.min(0.2);                                          // a slur: the vibrato settles again on the new note
+                self.peak = 0.04;                                                            // and a little push of air carries it over
+            }
             if !self.held || key != self.key {
-                if !self.held && self.off_t > 0.25 { self.air = 0.0; self.env = 0.0 }           // a fresh breath
-                self.held = true; self.key = key; self.note_t = 0.0;
+                self.held = true; self.key = key;
                 self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223 ^ key);
-                self.rate = 4.9 + 0.8 * (self.seed >> 8) as f64 / (1u32 << 24) as f64;             // each note its own vibrato speed, 4.9 to 5.7 Hz
+                self.rate = 4.9 + 0.8 * (self.seed >> 8) as f64 / (1u32 << 24) as f64;     // each note its own vibrato speed, 4.9 to 5.7 Hz
             }
             self.off_t = 0.0;
-            self.note_t += dt;
             // louder uses the air faster: at full breath a breath lasts 0.7 of the set time, at soft 1.3
-            let last = lung * (1.3 - 0.6 * want);
-            self.air += dt / last;
+            self.air += dt / (lung * (1.3 - 0.6 * want));
             let x = self.air.min(1.0);
-            self.env += (1.0 - self.env) * (dt / 0.035).min(1.0);
-            let swell = 1.0 + 0.06 * (self.note_t / 0.4).min(1.0) * (-self.note_t / 1.5).exp();      // the note blooms a little after the attack
             let sink = 1.0 - 0.5 * smooth((x - 0.1) / 0.9);                                    // pressure sinks as the lungs empty
-            self.gain = 1.0 - smooth((x - 0.55) / 0.45);                                       // and the sound dies to nothing
+            let fade = 1.0 - smooth((x - 0.55) / 0.45);                                        // and the sound dies to nothing
+            if self.tongue > 0.0 {
+                // the tongue holds the reed: no air passes, the note stops; the mouth pressure stands behind it
+                self.tongue -= dt;
+                self.gain = fade;
+                if reed { self.last = want * self.env * (1.0 + self.peak); return (self.last, 0.0, self.gain, true) }
+                self.last = 0.0;
+                return (0.0, 0.0, self.gain, false);
+            }
+            self.note_t += dt;
+            let a = 0.012 + 0.05 * (1.0 - self.hard);                                          // attack: 12 ms struck hard, 60 ms soft
+            self.env += (1.0 - self.env) * (dt / a).min(1.0);
+            self.peak *= (-dt / 0.09).exp();                                                   // the accent falls back in a tenth of a second
+            let swell = 1.0 + 0.05 * (self.note_t / 0.4).min(1.0) * (-self.note_t / 1.5).exp();      // the note blooms a little after the attack
+            self.gain = fade;
             let vd = ((self.note_t - 0.35) / 0.7).clamp(0.0, 1.0) * vib * (1.0 + 0.8 * x);      // vibrato comes in late and widens
             self.phase += std::f64::consts::TAU * self.rate * dt;
             let s = self.phase.sin();
-            let breath = want * self.env * swell * sink * (1.0 + 0.05 * vd * s);
+            let breath = want * self.env * (1.0 + self.peak) * swell * sink * (1.0 + 0.05 * vd * s);
             self.last = breath;
-            (breath, 10.0 * vd * s, self.gain)
+            (breath, 10.0 * vd * s, self.gain, false)
         } else {
             if self.held { self.held = false; self.off_t = 0.0 }
             self.off_t += dt;
-            let k = (-dt / 0.09).exp();                                                       // a released note tapers in about a tenth of a second
+            let k = (-dt / 0.07).exp();                                                       // a released note tapers in under a tenth of a second
             self.last *= k; self.gain *= k;
             if self.last < 0.004 { self.last = 0.0 }
-            (self.last, 0.0, self.gain)
+            (self.last, 0.0, self.gain, false)
         }
     }
 }
@@ -1357,6 +1384,8 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         let keys = s3.kb_play.load(Ordering::Relaxed);
         let (kvib, klung) = (s3.kb_vib.load(Ordering::Relaxed) as f64 / 50.0, s3.kb_lung.load(Ordering::Relaxed) as f64 / 10.0);
         let dt = 1.0 / cfg_rate;
+        let reed = voice.has_tongue();
+        if !keys { voice.set_tongue(false) }
         let mut pk = 0.0f64;
         local.clear();
         let vib = s3.vib.load(Ordering::Relaxed) as f64;
@@ -1367,7 +1396,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
             vb_on = if b < 0.02 { 0.0 } else { vb_on + 1.0 / 48000.0 };
             let gate = ((vb_on - 0.15) / 0.15).clamp(0.0, 1.0);
             voice.extra = if vib == 0.0 { 0.0 } else { (gate * vib / 100.0 * (vb_fast - vb_slow) / vb_slow.max(0.1) / 0.1).clamp(-1.0, 1.0) };
-            let (b, lip, g) = if keys { let (kb, cents, g) = kp.step(raw, key, dt, kvib, klung); ((kb * pct).min(1.0), lip0 + cents / 200.0, g) } else { (b, lip0, 1.0) };
+            let (b, lip, g) = if keys { let (kb, cents, g, t) = kp.step(raw, key, dt, kvib, klung, reed); voice.set_tongue(t); ((kb * pct).min(1.0), lip0 + cents / 200.0, g) } else { (b, lip0, 1.0) };
             let (l, r) = voice.sample_stereo(b, lip);
             let (l, r) = ((l * volume * g).tanh(), (r * volume * g).tanh());
             pk = pk.max(l.abs()).max(r.abs());

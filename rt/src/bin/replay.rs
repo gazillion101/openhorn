@@ -41,6 +41,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Event::NoteOff { .. } | Event::Ignored => {}
                 }
             }
+            // [seconds, 255, on]: the tongue on the reed (1) or off (0)
+            if ev[i].len() == 3 && ev[i][1] == 255.0 { voice.set_tongue(ev[i][2] > 0.0) }
             // [seconds, g, h, qr, lip]: what the player moves (factors on blowing pressure, reed opening, lip damping, lip position; lip 0 = leave)
             if ev[i].len() == 5 { voice.set_auto(ev[i][1], ev[i][2], ev[i][3]); if ev[i][4] > 0.0 { voice.set_auto_lip(ev[i][4]) } }
             i += 1;

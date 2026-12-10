@@ -650,6 +650,10 @@ pub struct Engine {
     held: bool,
     /// Seconds since the tongue let go (Lips::attack).
     since_tongue: f64,
+    /// The player's tongue is on the reed (or the lips) now, whatever the pressure: no air passes, a sounding note stops,
+    /// and pressure builds in the mouth; let go, the reed springs open against it and the note speaks at once, as a
+    /// tongued note does, instead of growing from nothing out of a rising breath. Set by a player of keys (Voice::set_tongue).
+    pub tongue_on: bool,
     jet_goal: f64,
     jet_glide: f64,
     jet_first: bool,
@@ -787,6 +791,7 @@ impl Engine {
             mu_flow: 0.0,
             held: false,
             since_tongue: 1.0,
+            tongue_on: false,
             jet_goal: 440.0,
             jet_glide: if m.jet_ms > 0.0 { DT / (m.jet_ms / 1000.0) } else { 0.0 },
             jet_first: true,
@@ -973,6 +978,7 @@ impl Engine {
         }
         self.v += DT * f;
         self.y += DT * self.v;
+        if self.tongue_on { self.y = d.h; self.v = 0.0 }
         let h = d.h - self.y;
         let mut ur = if self.emb.is_some() { 0.0 } else if h > 0.0 { self.wid * h * (2.0 * dp.abs() / self.rho).sqrt() * dp.signum() } else { 0.0 };
         if self.brass {
@@ -986,7 +992,7 @@ impl Engine {
             let dpl = d.pm * rel.powf(l.rise) - p_reed;
             let h0 = if l.narrow == 0.0 { l.h0 } else { l.h0 / rel.powf(l.narrow) };
             let was_held = self.held;
-            self.held = l.tongue > 0.0 && d.pm < if self.held { l.tongue } else { 0.5 * l.tongue };
+            self.held = self.tongue_on || (l.tongue > 0.0 && d.pm < if self.held { l.tongue } else { 0.5 * l.tongue });
             if was_held && !self.held && l.kick > 0.0 {
                 // low notes grow slowest and get the most; where the horn's resonances lie close together a burst sets off the wrong one
                 let below = if l.kick_below > 0.0 { (l.kick_below / self.jet_f).log2().clamp(0.0, 1.0) } else { 1.0 };
@@ -1304,6 +1310,9 @@ impl Engine {
     }
 
     /// Clear the acoustic state (after a numerical blow-up); fingering and parameters stay.
+    /// Whether a tongue on the reed or the lips stops this horn (a jet has none: a flute is tongued by its air).
+    pub fn has_tongue(&self) -> bool { self.emb.is_none() }
+
     pub fn reset(&mut self) {
         self.ring.iter_mut().for_each(|x| *x = 0.0);
         self.p.iter_mut().for_each(|x| *x = 0.0);

@@ -85,6 +85,9 @@ impl Voice {
     /// What the player moves while playing: factors on blowing pressure, reed opening and lip damping.
     pub fn set_auto(&mut self, g: f64, h: f64, qr: f64) { self.player.set_auto(g, h, qr) }
     pub fn set_auto_lip(&mut self, f: f64) { self.player.set_auto_lip(f) }
+    /// The player's tongue on the reed (Engine::tongue_on), and whether this horn has a reed or lips for it.
+    pub fn set_tongue(&mut self, on: bool) { self.eng.tongue_on = on }
+    pub fn has_tongue(&self) -> bool { self.eng.has_tongue() }
     pub fn set_buzz(&mut self, amount: f64) { if let Some(m) = &mut self.eng.mem { m.amount = amount.clamp(0.0, 1.0) } }
 
     /// `note`: the fingered MIDI note (after transpose), if any yet.
