@@ -99,7 +99,10 @@
 --    on the knee). Renaissance: P. Bolton's chart for a Ganassi alto in G, its first fingering where it gives two,
 --    G4 to D6, then E flat 6 and E6 from Ganassi's own chart (1535).
 --  * `vent` flags the notes with the thumb hole pinched (from 81 on the baroque alto, 82 on the Ganassi): the player
---    blows for the upper register. No vent hole. Top note: 89 and 88; beyond, the horn is scaled by octaves.
+--    blows for the upper register. No vent hole. Top note: 89 and 84; beyond, the horn is scaled by octaves.
+--    The renaissance alto's top was 88 until 2026-12-09: on our bore the chart's fingerings for 85, 87 and 88 never
+--    sound their note at any blowing (owner: "80, 81 in reneissance are off by an octave", on the tenor). Ours, to
+--    confirm (2026-12-09): top 84; 85 and above are played an octave lower on the horn an octave smaller.
 -- Gnus fistula (owner, 2026-12-06: "let's add a hypothetical acoustic instrument gnus fistula"; the flutiau bourru of
 -- B. Vian's story L'Ecrevisse, in N. Mavlevich's Russian "гнус фистула"). The story gives no construction.
 -- Ours, to confirm (2026-12-06):
@@ -208,7 +211,7 @@ topNote trombone  h = 74
 topNote horn      h = 77
 topNote tuba      h = 58
 topNote recorder  h = 89
-topNote ganassi   h = 88
+topNote ganassi   h = 84
 topNote fistula   h = 89
 topNote chindinkalu h = 86
 topNote fujara      h = 86

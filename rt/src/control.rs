@@ -164,7 +164,7 @@ pub fn top_note(kind: Kind, tone_holes: usize) -> u8 {
         Kind::Horn => 77,
         Kind::Tuba => 58,
         Kind::Recorder => 89,
-        Kind::Ganassi => 88,
+        Kind::Ganassi => 84,
         Kind::Fistula => 89,
         Kind::Chindinkalu => 86,
         Kind::Fujara => 86,

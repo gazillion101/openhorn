@@ -483,7 +483,7 @@ fn fujara_plays_every_note_in_tune() {
 #[test]
 fn recorder_models_load() {
     use openhorn_rt::control::chart;
-    for (text, kind, top) in [(include_str!("../recorder_v1.json"), Kind::Recorder, 89), (include_str!("../ganassi_v1.json"), Kind::Ganassi, 88)] {
+    for (text, kind, top) in [(include_str!("../recorder_v1.json"), Kind::Recorder, 89), (include_str!("../ganassi_v1.json"), Kind::Ganassi, 84)] {
         let m = Model::parse(text, "recorder").unwrap();
         assert_eq!((m.kind, m.holes.len(), m.vents.len(), m.top()), (kind, 8, 0, top));
         assert!(m.embouchure.is_some());
