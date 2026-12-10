@@ -774,7 +774,7 @@ impl eframe::App for App {
                 ui.horizontal_wrapped(|ui| {
                     for (p, name) in Panel::of(kind) { ui.selectable_value(&mut self.tab, *p, egui::RichText::new(*name).heading()); }
                     ui.separator();
-                    for (p, name) in Panel::COMMON.iter() { ui.selectable_value(&mut self.tab, *p, egui::RichText::new(*name).heading().color(egui::Color32::from_gray(170))); }
+                    for (p, name) in Panel::COMMON.iter() { ui.selectable_value(&mut self.tab, *p, egui::RichText::new(*name).heading()); }
                 });
                 ui.separator();
                 if self.tab == Panel::Tuning {
