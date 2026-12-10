@@ -84,6 +84,17 @@
 --    up by the jet alone (`vent` flags it; no vent hole): 80 (G sharp 5, the half hole) to 91 (G6, all holes open).
 --    Top note 91; beyond, the horn is scaled by octaves. Not decided: the third register's own fingerings.
 --
+-- A pan flute, the Andean siku or zampoña (owner, 2026-12-10: "pan flute", "Pan - andean"). Ours, to confirm (2026-12-10):
+--  * `siku`: a row of pipes stopped at the far end, each blown across its open top; no tone holes, no vent, no half
+--    hole, no lip bend. We give it one pipe for every key (chromatic; a real siku is diatonic, in two rows shared by
+--    two players, which is not modelled). Own range 64 (E4) to 88 (E6); outside it the horn is scaled by octaves, as
+--    for the other kinds.
+--  * No new rule: it is an overtone flute by the rules below. Every note of its range is the 1st multiple of half
+--    the open pipe's fundamental (`overtone` 1), which is the lowest note of the pipe with its far end stopped
+--    (`stopped`, now used: an odd multiple), and the pipe's length is set by the key so that this note is in tune
+--    (`scaled`). The harmonic's number is 0 (half of 1, rounded down), so `blown` does not apply: the breath changes
+--    no register in the rule. What a real stopped pipe does when overblown (its twelfth) is not decided.
+--
 -- The brass (owner, 2026-12-06: "let's start building the brass section: trumpet, trombone, french horn, tuba",
 -- then "build me a draft"). Ours, to confirm (2026-12-06):
 --  * No tone holes and no vent. The lips choose a resonance (a partial) of the tube; valves or the slide lengthen the
@@ -127,7 +138,7 @@
 --    its own range, 67 (G4) to 86 (D6): fundamental G2 (43), no holes, the end always open, every note on the
 --    nearest harmonic (`overtone`, even numbers only) with the pipe's length changed to bring it in tune (`scaled`).
 --  * `overtone` gives, for a note on the horn, which multiple of HALF the fundamental sounds; an odd number would
---    need the far end stopped (`stopped`), which no kind uses now. 0 for the kinds that are not overtone flutes.
+--    need the far end stopped (`stopped`): the siku's pipes (above); the chindinkalu and the fujara never. 0 for the kinds that are not overtone flutes.
 -- Fujara (owner, 2026-12-06: "Our Fujara should just be an overtone scalable thing. No good fingering exists, so
 -- we should modify the length"). Ours, to confirm (2026-12-06):
 --  * `fujara`: an overtone flute with a G2 (43) fundamental and no fingering: no holes are used and the end stays
@@ -152,13 +163,14 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _*_; _<ᵇ_; _≡�
 
 -- The kinds of instrument (a horn file names one; Oracle: "wx.kinds").
 data Kind : Set where
-  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula chindinkalu fujara oboe quena : Kind
+  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula chindinkalu fujara oboe quena siku : Kind
 
 lowNote firstTop register : Kind → ℕ
 lowNote  saxophone = 49
 lowNote  clarinet  = 50
 lowNote  oboe       = 58
 lowNote  quena      = 67
+lowNote  siku       = 64
 lowNote  duduk     = 54
 lowNote  flute     = 60
 lowNote  kaval     = 62
@@ -176,6 +188,7 @@ firstTop saxophone = 64      -- top of the first register
 firstTop clarinet  = 68
 firstTop oboe       = 73
 firstTop quena      = 79
+firstTop siku       = 88      -- its only register: a pipe for every key
 firstTop duduk     = 71      -- its only register
 firstTop flute     = 73
 firstTop kaval     = 73
@@ -193,6 +206,7 @@ register saxophone = 12      -- semitones the second register sounds above the f
 register clarinet  = 19
 register oboe       = 12
 register quena      = 12
+register siku       = 12      -- never used: no note on the horn is above its first register
 register duduk     = 12      -- never used: no note on the horn is above its first register
 register flute     = 12
 register kaval     = 12
@@ -214,6 +228,7 @@ topNote saxophone h = 61 + h
 topNote clarinet  h = 82
 topNote oboe       h = 82
 topNote quena      h = 91
+topNote siku       h = 88
 topNote duduk     h = 71
 topNote flute     h = 85
 topNote kaval     h = 85
@@ -310,6 +325,7 @@ rung saxophone s = s
 rung clarinet  s = s
 rung oboe       s = s
 rung quena      s = quenaRung s
+rung siku       s = 0
 rung duduk     s = s
 rung flute     s = s
 rung kaval     s = if s <ᵇ 2 then 3 else (s + 2) ⊓ 11
@@ -329,6 +345,7 @@ halfAt saxophone s = false
 halfAt clarinet  s = false
 halfAt oboe       s = false
 halfAt quena      s = (s ≡ᵇ 1) ∨ (s ≡ᵇ 3) ∨ (s ≡ᵇ 6) ∨ (s ≡ᵇ 8) ∨ (s ≡ᵇ 10)
+halfAt siku       s = false
 halfAt duduk     s = false
 halfAt flute     s = false
 halfAt kaval     s = s ≡ᵇ 1
@@ -348,6 +365,7 @@ lipAt saxophone s = 0
 lipAt clarinet  s = 0
 lipAt oboe       s = 0
 lipAt quena      s = 0
+lipAt siku       s = 0
 lipAt duduk     s = 0
 lipAt flute     s = 0
 lipAt kaval     s = s ∸ 9
@@ -512,6 +530,7 @@ secondPartial saxophone = 0
 secondPartial clarinet  = 0
 secondPartial oboe       = 0
 secondPartial quena      = 0
+secondPartial siku       = 0
 secondPartial duduk     = 0
 secondPartial flute     = 0
 secondPartial kaval     = 0
@@ -568,6 +587,7 @@ closedChart saxophone = []
 closedChart clarinet  = []
 closedChart oboe       = []
 closedChart quena      = []
+closedChart siku       = []
 closedChart duduk     = []
 closedChart flute     = []
 closedChart kaval     = []
@@ -585,6 +605,7 @@ halvedChart saxophone = []
 halvedChart clarinet  = []
 halvedChart oboe       = []
 halvedChart quena      = []
+halvedChart siku       = []
 halvedChart duduk     = []
 halvedChart flute     = []
 halvedChart kaval     = []
@@ -619,6 +640,7 @@ overtoneChart saxophone   = []
 overtoneChart clarinet    = []
 overtoneChart oboe         = []
 overtoneChart quena        = []
+overtoneChart siku         = 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ []    -- 64 to 88: the stopped pipe's own lowest note
 overtoneChart duduk       = []
 overtoneChart flute       = []
 overtoneChart kaval       = []
@@ -640,13 +662,14 @@ overtone k m = nth (overtoneChart k) (m ∸ lowNote k)
 stopped : Kind → ℕ → Bool
 stopped k m = (overtone k m) % 2 ≡ᵇ 1
 
--- Whether the pipe's length is changed so that the overtone sounds the tempered note (the fujara and the chindinkalu as we play them), or
+-- Whether the pipe's length is changed so that the overtone sounds the tempered note (the fujara and the chindinkalu as we play them; the siku, whose every key has a pipe of its own length), or
 -- the overtone sounds as the pipe gives it (no kind now).
 scaled : Kind → Bool
 scaled saxophone   = false
 scaled clarinet    = false
 scaled oboe         = false
 scaled quena        = false
+scaled siku         = true
 scaled duduk       = false
 scaled flute       = false
 scaled kaval       = false
@@ -671,6 +694,15 @@ chindinkalu-chart : (overtone chindinkalu 67 ≡ᵇ 8) ∧ not (stopped chindink
                   ∧ (overtone chindinkalu 79 ≡ᵇ 16) ∧ (overtone chindinkalu 86 ≡ᵇ 24) ∧ (Data.List.Base.length (overtoneChart chindinkalu) ≡ᵇ 20)
                   ∧ (overtone flute 70 ≡ᵇ 0) ∧ not (stopped flute 70) ∧ not (vent chindinkalu 86) ∧ inRange chindinkalu 86 ∧ (holes chindinkalu 70 ≡ᵇ 0) ≡ true
 chindinkalu-chart = refl
+
+-- A siku: every key from E4 to E6 its own stopped pipe (the 1st multiple, so the harmonic's number is 0 and the breath
+-- chooses nothing), no hole, no half hole, no vent; E3 is played an octave lower on the pipe of E4.
+siku-notes : inRange siku (topNote siku 0) ∧ pitchKept siku (topNote siku 0) 28 84
+           ∧ (overtone siku 64 ≡ᵇ 1) ∧ (overtone siku 88 ≡ᵇ 1) ∧ stopped siku 64 ∧ stopped siku 76 ∧ stopped siku 88 ∧ scaled siku
+           ∧ (Data.List.Base.length (overtoneChart siku) ≡ᵇ 25) ∧ (overtone siku 64 / 2 ≡ᵇ 0)
+           ∧ (holes siku 64 ≡ᵇ 0) ∧ (holes siku 88 ≡ᵇ 0) ∧ not (half siku 70) ∧ not (vent siku 88) ∧ (lipUp siku 88 ≡ᵇ 0)
+           ∧ (Place.onHorn (place siku 88 52) ≡ᵇ 64) ∧ (Place.onHorn (place siku 88 89) ≡ᵇ 77) ∧ not (stopped quena 70) ≡ true
+siku-notes = refl
 
 -- Overblowing (owner, 2026-12-06: "does fujara overblow? It must!", "overblow into not octaves"). Ours, to confirm
 -- (2026-12-06): on a scaled overtone flute the key sets the pipe's length and the harmonic that speaks over the

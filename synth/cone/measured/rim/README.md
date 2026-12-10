@@ -49,3 +49,20 @@ is up to 130 cents flat before the table (notes 85 to 89). Notes 80 to 82 and 89
 (`note_voicing`), without which they jump a register at some breaths. Played at breaths 35 to 127 every note 67 to 91
 sounds its pitch within 8 cents, except 89, which falls an octave at breath 35 and below.
 `mkrim.py quena`, `voice_rim.py quena`.
+
+## Siku, the Andean pan flute (`rt/siku_v1.json`)
+
+Not a measured instrument. Typical sizes, and ours (2026-12-10): the pipe of the lowest key, E4, a 12 mm cylinder
+250 mm long, stopped at the far end, cane 1 mm thick. Every key from 64 to 88 has its own pipe: the engine stops the
+far end and scales this one pipe to the key's note (spec/WxControl.agda: `overtone` 1, `stopped`, `scaled`), so all
+keys behave alike. The opening the lips leave at the top is half the bore's area with an acoustic length of 12 mm
+(at 9 mm one attack in a few hundred jumped to the pipe's next resonance, a twelfth up); blowing pressure 350 Pa, jet
+noise 0.06 (breath noise 26 to 35 dB under the tone); the jet and the player are otherwise the quena's.
+`fundamental_hz` (633.8) is twice the note the unscaled stopped pipe sounds, found by playing.
+Between 60 and 115 Pa the model whistles the pipe's next resonance, louder than the note. The breath curve therefore
+starts at 150 Pa with the first breath (`b_thr`, `g_thr`), and the presets' level table makes the soft end soft.
+Played with attacks of 4 to 300 ms, in both the double and the single precision build: every key sounds its own note
+at breaths 2 to 127 (1125 notes, none wrong); against the tempered note -3 cents at breath 40, -1 at 60, 0 at 80,
++2 at 100, +3 at 127; flat below (-7 at 25, -15 at 10). No tuning table. It has no chiff of its own beyond the jet's
+start, and has not been compared with a recording.
+`mksiku.py`.

@@ -1,4 +1,4 @@
-"""Rim-blown flutes: a kaval in D and a Persian ney in C from published makers' tables, a quena in G of typical sizes
+"""Rim-blown flutes: a kaval in D and a Persian ney in C from published makers' tables, a quena in G and a siku of typical sizes
 (see SPEC), and their playing test.
   kaval  hole places of a D kaval, mm from the blown end: W. Slama's table for a kaval of plastic pipe (his site, read
          2026-12-06), which agrees with M. Papuga's within 3 mm a hole. 635 mm long, a 16 mm cylinder, every hole 8 mm.
@@ -36,6 +36,12 @@ SPEC.update(
     quena=dict(length=405.1, bore=[(0.0, 18.5), (405.1, 18.5)], low=67, top=91, pitch=0,
                holes=[(329.6, 10.0), (290.0, 11.0), (272.0, 8.0), (237.3, 10.0), (206.0, 10.0), (178.9, 10.0), (169.9, 9.0)],
                note="Quena in G. Typical sizes, not a measured instrument: an 18.5 mm cylinder, six finger holes of 8 to 11 mm and a thumb hole of 9 mm; the length and the hole places are ours, found by playing the model until the holes sound G major. Blown across a notch at the open top. "))
+# A siku (Andean pan flute): typical sizes, not a measured instrument. The file holds the one pipe of the lowest key, E4;
+# the engine sets the pipe's length by the key (spec/WxControl.agda `scaled`), the far end stopped (`stopped`).
+# Ours: a 12 mm cylinder 250 mm long, cane 1 mm thick. mksiku.py makes and voices the model.
+SPEC.update(
+    siku=dict(length=250.0, bore=[(0.0, 12.0), (250.0, 12.0)], low=64, top=88, pitch=0, holes=[],
+              note="Siku (Andean pan flute). Typical sizes, not a measured instrument: the pipe of the lowest key, E4, a 12 mm cylinder 250 mm long stopped at the far end, cane 1 mm thick; every key has its own pipe, this one scaled to the key's note. "))
 SPEC.update(
     recorder=dict(length=435.0, bore=[(0.0, 19.3)] + [(x - 57.0, d) for x, d in _PB], low=65, top=89, pitch=0, window_mm2=11.0 * 4.1, jet=dict(w_min=4.1e-3, w_max=4.1e-3, b=11.0e-3, h=0.8e-3, widen=0.0, reach=0.0),
                   holes=[(409.5 - 57, 4.95), (383.0 - 57, 4.95), (357.0 - 57, 5.75), (325.0 - 57, 5.75), (287.0 - 57, 5.75), (255.0 - 57, 5.8), (225.5 - 57, 5.8), (207.0 - 57, 5.8)],
@@ -53,7 +59,7 @@ def rim(kind, base, wall=4.0e-3, open_part=0.3, emb_len=3.0e-3, lip_len=1.0e-3, 
     if pM is not None: p["pM"] = pM
     m.update(kind=kind, n_cells=N, holes=holes, vents=[], tune=[float(t) for t in tune], air_c=air, pitch=0, half_open=half_open, finger_ms=10.0, jet_ms=30.0,
              embouchure=dict(node=1, radius=float((sp["window_mm2"] * 1e-6 / np.pi * open_part / 0.3) ** 0.5 if "window_mm2" in sp else rs[0] * open_part ** 0.5), length=emb_len, lip_length=lip_len),
-             bore=dict(m["bore"], rp=[float(v) for v in rp], rh=[float(v) for v in rh], t_hole=wall + 0.7 * holes[-1]["radius"] * 2, t_closed=wall))
+             bore=dict(m["bore"], rp=[float(v) for v in rp], rh=[float(v) for v in rh], t_hole=wall + 0.7 * (holes[-1]["radius"] if holes else 0.0) * 2, t_closed=wall))
     m["note"] = sp["note"] + ("A windway and a window: an air jet onto the edge (jet-drive model). The wall, the window's acoustic length, the jet and the player are ours. synth/cone/measured/mkrim.py." if "window_mm2" in sp else "Blown across the rim: an air jet (jet-drive model). The opening at the rim, the wall, the jet and the player are ours. synth/cone/measured/mkrim.py.")
     return m
 def play(kind, m, ccs=(40, 70, 100, 127), tag="rm"):
