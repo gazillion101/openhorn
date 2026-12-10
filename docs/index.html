@@ -58,15 +58,18 @@
       </label>
       <label>Volume <input id="vol" type="range" min="0.2" max="6" step="0.1" value="2.5"></label>
       <label>Breath <input id="breath" type="range" min="10" max="127" step="1" value="92" title="How hard the keys blow; move it while a note sounds to swell or fade"></label>
-      <label>Vibrato <input id="vib" type="range" min="0" max="100" step="1" value="25" title="The breath vibrato the keys play with, after the note has settled"></label>
+      <label>Vibrato <input id="vib" type="range" min="0" max="100" step="1" value="50" title="The vibrato the keys play with, once a note has settled: none at the left, the instrument's own manner in the middle, twice that at the right"></label>
       <button id="midi" disabled title="Play from a wind controller or any MIDI keyboard">Connect MIDI</button>
     </div>
     <div id="status">Press “Start sound”. Nothing plays until you do.</div>
     <div id="midinote" class="dim"></div>
     <div id="keys" aria-label="Keyboard"></div>
     <canvas id="breathview" aria-label="Breath over the last seconds"></canvas>
-    <div class="dim" style="margin-top:8px">The keys blow as a player does: a tongued start, a breath that lives while the note is held, vibrato once it
-    has settled, and a taper when you let go. Slide to another key, or press the next one before letting go of the last, for a slur. On a MIDI keyboard,
+    <div class="dim" style="margin-top:8px">The keys are played as a player would, in the instrument's own manner: a tongued start, on a saxophone
+    or a duduk a scoop up into the note, a breath that lives while the note is held and grows on a long one, vibrato once it has settled (in the
+    breath on a flute, in the lip on a saxophone, little on brass, none on a clarinet), a long note fading as it is held, more air for the high
+    notes of a phrase, and a taper when you let go. How hard each note is played: press low on a key for loud, high on it for soft; on a MIDI
+    keyboard, how hard you strike; on the computer keys, hold Shift for an accent. Slide to another key, or press the next one before letting go of the last, for a slur. On a MIDI keyboard,
     how hard you strike sets how hard it blows. A wind controller's own breath is used as it comes. Hold a key and drag up to bite the reed, down to relax
     it. Computer keys: A W S E D F T G Y H U J K, Z and X shift the octave. The strip above shows the breath of the last four seconds.</div>
     <canvas id="scope" aria-label="Spectrum of the sound"></canvas>
@@ -144,39 +147,35 @@ const midi = (s, a, b) => {
   if ((s & 0xF0) === 0x90 && b > 0) trace.push([performance.now(), -1]);
   node.port.postMessage({ midi: [s, a, b] });
 };
-const breath = () => +$("breath").value;
-// ---- a player's breath for keys, which have none: a tongued start that overshoots a little and settles, a slow wander and
-// the lungs emptying while the note is held, vibrato once it has settled, and a taper at the end. A new key while one
-// still sounds is a slur: the breath goes on. The breath slider is live: move it during a note to swell or fade.
-const player = { on: false, rel: 0, t0: 0, vel: 1, lvl: 0, relFrom: 0, last: -1, ph1: 0, ph2: 0 };
-function noteOn(k, vel) {
-  const fresh = !player.on || player.rel > 0;
-  held = k; midi(0x90, k, 100);
-  if (fresh) Object.assign(player, { on: true, rel: 0, t0: performance.now(), vel: vel === undefined ? 1 : 0.55 + 0.45 * vel, ph1: Math.random() * 6.3, ph2: Math.random() * 6.3 });
-  paint();
-}
-function noteOff() { if (held === null && !player.on) return; held = null; paint(); if (player.on && !player.rel) { player.rel = performance.now(); player.relFrom = player.lvl; } }
-function silence() { if (player.on) { midi(0xB0, 2, 0); midi(0xE0, 0, 64); } Object.assign(player, { on: false, rel: 0, lvl: 0, last: -1 }); held = null; paint(); }
-setInterval(() => {
-  if (!player.on) return;
-  const now = performance.now(), t = (now - player.t0) / 1000;
-  let v;
-  if (player.rel) {
-    v = player.relFrom * Math.exp(-(now - player.rel) / 40);                   // the taper: about a fifth of a second
-    if (v < 1.5) { silence(); return; }
-  } else {
-    const A = 0.04 / player.vel;                                               // a harder stroke, a quicker tongue
-    const env = t < A ? 1.08 * Math.pow(t / A, 0.6) : 1 + 0.08 * Math.exp(-(t - A) / 0.15);
-    const wander = 0.025 * Math.sin(1.4 * t + player.ph1) + 0.015 * Math.sin(3.9 * t + player.ph2);
-    const empty = Math.max(0.88, 1 - 0.01 * t);
-    const vd = (+$("vib").value / 100) * 0.09 * Math.min(1, Math.max(0, (t - 0.45) / 0.7));
-    v = breath() * player.vel * env * (1 + wander) * empty * (1 + vd * Math.sin(2 * Math.PI * 5.3 * t));
-  }
-  v = Math.max(1, Math.min(127, Math.round(v)));
-  player.lvl = v;
-  if (v !== player.last) { player.last = v; midi(0xB0, 2, v); }
-}, 10);
-function bend(units) { const v = Math.max(0, Math.min(16383, Math.round(units) + 8192)); midi(0xE0, v & 127, v >> 7); }
+// ---- a player for keys, which have no breath and no lips. Each instrument is played in its own manner (STYLE):
+// how fast and how hard the tongue starts a note, whether the note is scooped into from below, the vibrato (in the
+// breath for flutes, in the lip for reeds; late and small for brass), how a long note swells and fades, how the end
+// tapers and falls. Across a phrase, higher notes get more air, a leap up a push, quick notes a lighter tongue, and
+// every note is a little different. A new key while one still sounds is a slur: the breath goes on. The breath slider
+// is live (swell or fade during a note); the vibrato slider scales the vibrato from none to twice the style's.
+// Pitch is moved with the lip control (pitch bend): full travel is about two semitones on every instrument here.
+// The slider is the breath the instrument gets (the preset's sensitivity is for a player's own breath, not for this one).
+const STYLE = {
+  sax:      { tongue: 35, accent: 0.10, scoop: 30, scoopMs: 90, leap: 45, pv: 13, bv: 0.02, rate: 5.4, delay: 0.32, ramp: 0.5, fall: 25, taper: 70, fade: 0.45 },
+  clarinet: { tongue: 30, accent: 0.06, scoop: 0, scoopMs: 1, leap: 0, pv: 0, bv: 0, rate: 5, delay: 9, ramp: 1, fall: 0, taper: 60, fade: 0.38 },
+  oboe:     { tongue: 30, accent: 0.08, scoop: 0, scoopMs: 1, leap: 10, pv: 7, bv: 0.03, rate: 5.6, delay: 0.3, ramp: 0.5, fall: 0, taper: 60, fade: 0.45 },
+  duduk:    { tongue: 80, accent: 0.04, scoop: 55, scoopMs: 150, leap: 70, pv: 15, bv: 0.02, rate: 5.0, delay: 0.45, ramp: 0.8, fall: 35, taper: 170, fade: 0.52 },
+  flute:    { tongue: 30, accent: 0.12, scoop: 0, scoopMs: 1, leap: 0, pv: 6, bv: 0.07, rate: 5.3, delay: 0.28, ramp: 0.5, fall: 0, taper: 90, fade: 0.52 },
+  folk:     { tongue: 45, accent: 0.10, scoop: 25, scoopMs: 100, leap: 40, pv: 8, bv: 0.06, rate: 5.6, delay: 0.4, ramp: 0.6, fall: 15, taper: 130, fade: 0.52 },
+  recorder: { tongue: 25, accent: 0.08, scoop: 0, scoopMs: 1, leap: 0, pv: 4, bv: 0.04, rate: 5.2, delay: 0.45, ramp: 0.6, fall: 0, taper: 60, fade: 0.45 },
+  brass:    { tongue: 20, accent: 0.16, scoop: 12, scoopMs: 45, leap: 20, pv: 6, bv: 0.015, rate: 5.6, delay: 0.8, ramp: 0.8, fall: 25, taper: 55, fade: 0.45 },
+  lowbrass: { tongue: 30, accent: 0.12, scoop: 8, scoopMs: 60, leap: 12, pv: 3, bv: 0.01, rate: 5.2, delay: 1.0, ramp: 1.0, fall: 10, taper: 80, fade: 0.45 },
+};
+const STYLE_OF = { soprano: "sax", alto: "sax", tenor: "sax", baritone: "sax", clarinet: "clarinet", oboe: "oboe", duduk: "duduk",
+  flute: "flute", recorder: "recorder", ganassi: "recorder", trumpet: "brass", trombone: "brass", horn: "lowbrass", tuba: "lowbrass" };
+const style = () => STYLE[(cur && STYLE_OF[cur.id]) || (cur && cur.family === "Brass" ? "brass" : "folk")];
+// The player itself runs in the audio thread (worklet.js), where its timing cannot be held up by the page.
+const post = (m) => node && node.port.postMessage(m);
+function noteOn(k, vel) { held = k; paint(); trace.push([performance.now(), -1]); post({ play: { on: k, vel: vel === undefined ? 0.7 : vel } }); }
+function noteOff() { held = null; paint(); post({ play: { off: true } }); }
+function silence() { held = null; paint(); post({ play: { silence: true } }); }
+function bend(units) { post({ play: { manual: units } }); }      // the player adds it to its own scoops and vibrato
+function knobs() { post({ play: { breath: +$("breath").value, vib: +$("vib").value / 50 } }); }
 function paint() { for (const el of $("keys").children) el.classList.toggle("on", +el.dataset.k === held); }
 (function build() {
   const box = $("keys"), whites = [];
@@ -194,7 +193,10 @@ function paint() { for (const el of $("keys").children) el.classList.toggle("on"
   }
   const keyAt = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.dataset.k ? +el.dataset.k : null; };
   for (const ev of ["touchstart", "touchmove", "contextmenu", "selectstart"]) box.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-  box.addEventListener("pointerdown", (e) => { e.preventDefault(); const k = keyAt(e); if (k === null) return; box.setPointerCapture(e.pointerId); pressY = e.clientY; noteOn(k); });
+  // how hard: where on the key you press, high on the key soft, low on it loud (or the pressure of a pen or a touch that reports one)
+  const velAt = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY), r = el.getBoundingClientRect();
+    return e.pressure > 0 && e.pressure !== 0.5 ? e.pressure : 0.15 + 0.85 * Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); };
+  box.addEventListener("pointerdown", (e) => { e.preventDefault(); const k = keyAt(e); if (k === null) return; box.setPointerCapture(e.pointerId); pressY = e.clientY; noteOn(k, velAt(e)); });
   box.addEventListener("pointermove", (e) => {
     if (held === null) return;
     const k = keyAt(e);
@@ -203,16 +205,16 @@ function paint() { for (const el of $("keys").children) el.classList.toggle("on"
   });
   for (const ev of ["pointerup", "pointercancel"]) box.addEventListener(ev, noteOff);
 })();
-const KEYS = "awsedftgyhujk"; let down = null;
+const KEYS = "awsedftgyhujk";      // with Shift: an accent let down = null;
 addEventListener("keydown", (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   const c = e.key.toLowerCase();
   if (c === "z") octave = Math.max(-2, octave - 1);
   if (c === "x") octave = Math.min(2, octave + 1);
   const i = KEYS.indexOf(c);
-  if (i >= 0 && c.length === 1) { down = c; noteOn(60 + 12 * octave + i); }
+  if (i >= 0 && c.length === 1) { down = c; noteOn(60 + 12 * octave + i, e.shiftKey ? 1 : 0.65); }
 });
-addEventListener("keyup", (e) => { if (e.key.toLowerCase() === down) { down = null; noteOff(); } });
+addEventListener("keyup", (e) => { if (down !== null && e.key.toLowerCase() === down) { down = null; noteOff(); } });
 addEventListener("blur", () => { down = null; silence(); });      // never leave a note hanging when the page loses focus
 
 // ---- settings
@@ -222,7 +224,7 @@ let defaultChain = null;
 async function choose() {
   const e = list.find((x) => x.id === $("inst").value); if (!e || !node) return;
   silence(); status("Loading the " + e.name.toLowerCase() + "…");
-  $("vib").value = e.family === "Flutes" ? 40 : e.family === "Brass" ? 12 : 22;     // a flute player's breath vibrato is deeper
+
   const [model, chain] = await Promise.all([bytes(e.model), e.chain ? bytes(e.chain) : Promise.resolve(defaultChain)]);
   node.port.postMessage({ load: { id: e.id, model, chain } });      // cur changes when the engine says it is built
 }
@@ -233,7 +235,7 @@ fetch("instruments.json").then((r) => r.json()).then((l) => {
     g.appendChild(Object.assign(document.createElement("option"), { value: e.id, textContent: e.name, selected: e.id === "alto" }));
   }
 });
-$("inst").onchange = choose; $("vol").oninput = settings;
+$("inst").onchange = choose; $("vol").oninput = settings; $("breath").oninput = knobs; $("vib").oninput = knobs;
 $("bare").onclick = () => { const b = $("bare"); b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"); settings(); };
 
 // ---- sound
@@ -247,11 +249,12 @@ $("start").onclick = async () => {
     status("Loading the instrument…");
     const [wasm, chain] = await Promise.all([bytes("openhorn.wasm"), bytes("chain.json")]); defaultChain = chain;
     if (ctx.sampleRate !== 48000) throw new Error("this browser will not run audio at 48 kHz (it gave " + ctx.sampleRate + " Hz)");
-    await ctx.audioWorklet.addModule("worklet.js");
+    await ctx.audioWorklet.addModule("worklet.js?" + Date.now());      // never a stale copy from the cache: page and worklet must match
     node = new AudioWorkletNode(ctx, "openhorn", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
     node.port.onmessage = (e) => {
       if (e.data.ready === false) status("The instrument file was refused by the engine.");
-      if (e.data.ready === true) { cur = list.find((x) => x.id === e.data.id) || cur; status(cur.name + ": ready. Play the keys below." + (/iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.audioSession ? " If you hear nothing, switch off silent mode (the switch on the side of the phone)." : "")); settings(); }
+      if (e.data.trace) { const now = performance.now(); e.data.trace.forEach((v, i, a) => trace.push([now - (a.length - 1 - i) * 1000 * 512 / 48000, v])); }
+      if (e.data.ready === true) { cur = list.find((x) => x.id === e.data.id) || cur; post({ play: { style: style() } }); knobs(); status(cur.name + ": ready. Play the keys below." + (/iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.audioSession ? " If you hear nothing, switch off silent mode (the switch on the side of the phone)." : "")); settings(); }
       if (e.data.load !== undefined) status("Playing. The model takes " + Math.round(e.data.load * 100) + " % of real time on this device" + (e.data.load > 0.8 ? ": too slow, expect dropouts." : "."));
     };
     analyser = new AnalyserNode(ctx, { fftSize: 4096, smoothingTimeConstant: 0.6 });
@@ -271,7 +274,9 @@ const devices = {};
 function fromDevice(id, d) {
   if (d.length < 2 || d[0] < 0x80 || d[0] >= 0xF0) return;
   const dev = devices[id] || (devices[id] = { wind: false, down: [] }), kind = d[0] >> 4, a = d[1], b = d.length > 2 ? d[2] : 0;
-  if (kind === 11 && a === 2 && !dev.wind) { dev.wind = true; Object.assign(player, { on: false, rel: 0, last: -1 }); }
+  if (kind === 11 && a === 2 && !dev.wind) { dev.wind = true; post({ play: { silence: true } }); }
+  if (!dev.wind && kind === 14) { bend(((b << 7) | a) - 8192); return; }                                             // the bend wheel adds to the player's
+  if (!dev.wind && kind === 11 && a === 1) { $("vib").value = Math.round(b / 127 * 100); knobs(); return; }            // the modulation wheel sets the vibrato
   if (dev.wind || (kind !== 8 && kind !== 9)) { midi(d[0], a, b); return; }
   dev.down = dev.down.filter((k) => k !== a);
   if (kind === 9 && b > 0) { dev.down.push(a); noteOn(a, b / 127); }
