@@ -1,4 +1,5 @@
-"""Two rim-blown flutes, a kaval in D and a Persian ney in C, from published makers' tables, and their playing test.
+"""Rim-blown flutes: a kaval in D and a Persian ney in C from published makers' tables, a quena in G of typical sizes
+(see SPEC), and their playing test.
   kaval  hole places of a D kaval, mm from the blown end: W. Slama's table for a kaval of plastic pipe (his site, read
          2026-12-06), which agrees with M. Papuga's within 3 mm a hole. 635 mm long, a 16 mm cylinder, every hole 8 mm.
          The four unfingered bottom holes are in the file as three (the lowest pair, at one place, as one hole of twice
@@ -9,7 +10,7 @@
          leave at the rim and its length, the jet and the player (the flute's, then found by playing), how far a half
          hole is open. The ney's cane nodes are left out: their size is not published. The ney's second hole is tuned
          to E natural by the tuning table (the cane's is E koron).
-usage (from synth/cone/measured, PYTHONPATH=..): python mkrim.py kaval|ney MODEL_OUT.json"""
+usage (from synth/cone/measured, PYTHONPATH=..): python mkrim.py kaval|ney|quena MODEL_OUT.json"""
 import sys, json, numpy as np
 import alto as A, clarinet_model as M, mkflute as F
 DX = A.DX
@@ -27,6 +28,14 @@ _PB = [(60, 19.3), (70, 19.2), (80, 19.0), (90, 18.7), (100, 18.5), (110, 18.4),
 _GB = [(49, 18.9), (59, 18.9), (69, 19.3), (79, 19.4), (89, 19.5), (99, 19.7), (109, 19.9), (119, 20.0), (129, 20.0), (139, 20.0), (149, 19.9), (159, 19.9), (169, 19.9), (179, 19.9), (189, 19.7), (199, 19.6), (209, 19.4), (219, 19.3),
        (229, 19.3), (239, 19.3), (249, 19.3), (259, 19.2), (269, 19.2), (279, 19.1), (289, 19.1), (299, 19.1), (309, 18.9), (319, 18.8), (329, 18.7), (339, 18.7), (349, 19.0), (359, 19.2), (369, 19.6), (379, 20.3), (389, 20.5), (399, 20.7),
        (409, 20.7), (419, 20.8), (427, 21.7), (427.4, 21.7)]
+# A quena in G: typical sizes, not a measured instrument (none is published with its bore). Ours: a cylinder of 18.5 mm,
+# six finger holes of 8 to 11 mm and a thumb hole of 9 mm, and the length and the hole places, which were found by playing
+# this model until the holes opened in order sound G major (each within 11 cents before the tuning table; the grid is 4 mm). The B hole
+# is 11 mm and the C hole 8 mm so that the two stand apart.
+SPEC.update(
+    quena=dict(length=405.1, bore=[(0.0, 18.5), (405.1, 18.5)], low=67, top=91, pitch=0,
+               holes=[(329.6, 10.0), (290.0, 11.0), (272.0, 8.0), (237.3, 10.0), (206.0, 10.0), (178.9, 10.0), (169.9, 9.0)],
+               note="Quena in G. Typical sizes, not a measured instrument: an 18.5 mm cylinder, six finger holes of 8 to 11 mm and a thumb hole of 9 mm; the length and the hole places are ours, found by playing the model until the holes sound G major. Blown across a notch at the open top. "))
 SPEC.update(
     recorder=dict(length=435.0, bore=[(0.0, 19.3)] + [(x - 57.0, d) for x, d in _PB], low=65, top=89, pitch=0, window_mm2=11.0 * 4.1, jet=dict(w_min=4.1e-3, w_max=4.1e-3, b=11.0e-3, h=0.8e-3, widen=0.0, reach=0.0),
                   holes=[(409.5 - 57, 4.95), (383.0 - 57, 4.95), (357.0 - 57, 5.75), (325.0 - 57, 5.75), (287.0 - 57, 5.75), (255.0 - 57, 5.8), (225.5 - 57, 5.8), (207.0 - 57, 5.8)],

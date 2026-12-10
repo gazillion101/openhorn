@@ -1,7 +1,7 @@
 {-# OPTIONS --safe #-}
 -- Wire adapter only: one request line in, one JSON line out.
 --   "ops"                       → {"ops":["checksum",...]}
---   KIND in a request is the instrument kind's place in "wx.kinds": 0 saxophone, 1 clarinet, 2 duduk, 3 flute, 4 kaval, 5 ney, 6 trumpet, 7 trombone, 8 horn, 9 tuba, 10 recorder, 11 ganassi, 12 fistula, 13 chindinkalu, 14 fujara, 15 oboe
+--   KIND in a request is the instrument kind's place in "wx.kinds": 0 saxophone, 1 clarinet, 2 duduk, 3 flute, 4 kaval, 5 ney, 6 trumpet, 7 trombone, 8 horn, 9 tuba, 10 recorder, 11 ganassi, 12 fistula, 13 chindinkalu, 14 fujara, 15 oboe, 16 quena
 --   "<op> <int> <int> ..."      → {"v":N} | {"v":true|false} | {"bytes":[...]} | {"data":[...]|null}
 --   anything that does not read → {"error":"Bad"}
 module Oracle where
@@ -200,7 +200,7 @@ bytesOut bs = "{\"bytes\":" ++ jsonList bs ++ "}"
 -- Instrument kinds on the wire: by name in a horn file, by place in this list in a request
 
 allKinds : List Kind
-allKinds = saxophone ∷ clarinet ∷ duduk ∷ flute ∷ kaval ∷ ney ∷ trumpet ∷ trombone ∷ horn ∷ tuba ∷ recorder ∷ ganassi ∷ fistula ∷ chindinkalu ∷ fujara ∷ oboe ∷ []
+allKinds = saxophone ∷ clarinet ∷ duduk ∷ flute ∷ kaval ∷ ney ∷ trumpet ∷ trombone ∷ horn ∷ tuba ∷ recorder ∷ ganassi ∷ fistula ∷ chindinkalu ∷ fujara ∷ oboe ∷ quena ∷ []
 
 kindText : Kind → String
 kindText saxophone = "saxophone"
@@ -219,6 +219,7 @@ kindText fistula   = "fistula"
 kindText chindinkalu = "chindinkalu"
 kindText fujara      = "fujara"
 kindText oboe        = "oboe"
+kindText quena       = "quena"
 
 kindP : ℕ → Maybe Kind
 kindP 0 = just saxophone
@@ -237,6 +238,7 @@ kindP 12 = just fistula
 kindP 13 = just chindinkalu
 kindP 14 = just fujara
 kindP 15 = just oboe
+kindP 16 = just quena
 kindP _ = nothing
 
 ------------------------------------------------------------------------

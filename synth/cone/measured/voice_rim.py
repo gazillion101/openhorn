@@ -1,10 +1,12 @@
 """Tune and voice a kaval or a ney (mkrim.py) by playing: first the rim opening, its length, the wall and how far a half
 hole is open, for every note in its register and as near in tune as the tube allows; then the tuning table takes the
 rest (the engine plays each note that much off, as on the other horns).
-usage (from synth/cone/measured, PYTHONPATH=..): python voice_rim.py kaval|ney MODEL_OUT.json"""
+usage (from synth/cone/measured, PYTHONPATH=..): python voice_rim.py kaval|ney|quena MODEL_OUT.json
+OPENHORN_RT: another rt folder whose target/release/replay plays (a build not yet installed)."""
 import sys, json, numpy as np
 from concurrent.futures import ThreadPoolExecutor
-import mkrim as R
+import mkrim as R, clarinet_model as _M, os
+if os.environ.get("OPENHORN_RT"): _M.RT = os.environ["OPENHORN_RT"]
 kind = sys.argv[1]; base = json.load(open("../../../rt/flute_v1.json")); sp = R.SPEC[kind]; NOTES = list(range(sp["low"], sp["top"] + 1)); tags = iter(range(10 ** 6)); CCS = (60, 110)
 G = dict(wall=4.0e-3, open_part=0.3, emb_len=3.0e-3 if kind == "kaval" else 8.0e-3, lip_len=0.0, half_open=0.25 if "window_mm2" in sp else 0.5, air=27.0)
 def cents(g, ccs=CCS):

@@ -37,3 +37,15 @@ drops an octave at the softest breath), within 5 cents. Neither has been compare
 ## Not read
 Oktav, Tan and Basaran 2026 (Acta Acustica 10:52, 26 Turkish neys); Tupanjanin and others 2023 (seven kavals);
 Mohammady Talvar and others 2016 (a Persian ney's input impedance). All three were blocked to us.
+
+## Quena in G (`rt/quena_v1.json`)
+
+Not a measured instrument: no quena is published with its bore and hole places. Typical sizes, and ours (2026-12-10):
+an 18.5 mm cylinder, six finger holes (from the bottom 10, 11, 8, 10, 10, 10 mm) and a thumb hole of 9 mm, wall 2.25 mm.
+The length (405 mm) and the hole places (330, 290, 272, 237, 206, 179 and 170 mm from the notch; the model's grid is
+4 mm) were found by playing the model until the holes opened in order sound G major, each within 11 cents; the tuning
+table takes the rest. The notch is in the model as the kaval's rim opening with the flute's jet. The second register
+is up to 130 cents flat before the table (notes 85 to 89). Notes 80 to 82 and 89 to 91 have their own lip setting
+(`note_voicing`), without which they jump a register at some breaths. Played at breaths 35 to 127 every note 67 to 91
+sounds its pitch within 8 cents, except 89, which falls an octave at breath 35 and below.
+`mkrim.py quena`, `voice_rim.py quena`.

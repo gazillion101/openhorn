@@ -2,7 +2,7 @@
 nearest. usage: python match.py REC.json MODEL.json WORKDIR PRESET.json ...   (prints one row per preset)"""
 import sys, os, json, subprocess, numpy as np
 import analyse as A
-RT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../rt")
+RT = os.environ.get("OPENHORN_RT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../rt")   # OPENHORN_RT: a build not yet installed
 # OH_SIZE=N in the environment: every render plays the horn scaled to N semitones against the alto (replay --size), e.g.
 # the alto recorder at -5 for a tenor recorder; notes stay sounding notes. Ours, to confirm (2026-12-07).
 SIZE = ["--size", os.environ["OH_SIZE"]] if "OH_SIZE" in os.environ else []
