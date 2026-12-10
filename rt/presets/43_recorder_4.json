@@ -47,7 +47,7 @@
  "rev_size": 0.72,
  "rev_damp": 0.35,
  "dyn_db": 0.1093251327381118,
- "name": "Pure (Mollenhauer)",
+ "name": "Pure",
  "instrument": "recorder",
  "params": {
   "pM": 753.9872409815575,
