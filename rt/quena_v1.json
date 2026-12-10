@@ -1,5 +1,5 @@
 {
- "note": "Quena in G. Typical sizes, not a measured instrument: an 18.5 mm cylinder, six finger holes of 8 to 11 mm and a thumb hole of 9 mm; the length and the hole places are ours, found by playing the model until the holes sound G major. Blown across a notch at the open top. Blown across the rim: an air jet (jet-drive model). The opening at the rim, the wall, the jet and the player are ours. Notes 80, 81, 82, 89, 90 and 91 have their own lip setting (note_voicing), found by playing. synth/cone/measured/mkrim.py, voice_rim.py.",
+ "note": "Quena in G. Typical sizes, not a measured instrument: an 18.5 mm cylinder, six finger holes of 8 to 11 mm and a thumb hole of 9 mm; the length and the hole places are ours, found by playing the model until the holes sound G major. Blown across a notch at the open top. Blown across the rim: an air jet (jet-drive model). The opening at the rim, the wall, the jet and the player are ours. Notes 80, 81, 82, 89, 90 and 91 have their own lip setting (note_voicing), found by playing. synth/cone/measured/mkrim.py, voice_rim.py. 2026-12-10, owner: \"quena not plausible\": the jet answers faster (growth 0.5 to 0.7: the low notes speak in about 100 ms, not 300) and the breath is heard (jet noise 0.02 to 0.2: noise 18 to 30 dB under the tone, as in the kaval recordings); notes 88 to 91 re-voiced.",
  "n_cells": 102,
  "apex": 0,
  "holes": [
@@ -98,12 +98,12 @@
    "w_max": 0.012,
    "phase": 0.12282500000000002,
    "conv": 0.4,
-   "growth": 0.5,
+   "growth": 0.7,
    "cut": 0.2,
    "angle": 2.0,
    "delta": 1.0,
    "vena": 0.6,
-   "noise": 0.02,
+   "noise": 0.2,
    "widen": 1.5,
    "reach": 1.0,
    "rise": 1.0,
@@ -365,23 +365,30 @@
    "lip": 1.2
   },
   {
-   "note": 89,
-   "g": 0.95,
-   "h": 1.0,
+   "note": 88,
+   "g": 0.8,
+   "h": 0.7,
    "qr": 1.0,
-   "lip": 0.85
+   "lip": 0.8
+  },
+  {
+   "note": 89,
+   "g": 1.5,
+   "h": 0.7,
+   "qr": 1.0,
+   "lip": 1.0
   },
   {
    "note": 90,
-   "g": 1.0,
-   "h": 1.0,
+   "g": 1.5,
+   "h": 0.7,
    "qr": 1.0,
-   "lip": 0.78
+   "lip": 0.8
   },
   {
    "note": 91,
-   "g": 1.0,
-   "h": 1.0,
+   "g": 1.8,
+   "h": 0.7,
    "qr": 1.0,
    "lip": 0.8
   }
