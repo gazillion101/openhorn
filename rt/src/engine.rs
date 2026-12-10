@@ -654,6 +654,10 @@ pub struct Engine {
     /// and pressure builds in the mouth; let go, the reed springs open against it and the note speaks at once, as a
     /// tongued note does, instead of growing from nothing out of a rising breath. Set by a player of keys (Voice::set_tongue).
     pub tongue_on: bool,
+    /// How far the tongue still holds the reed shut (1 held, 0 free), and how fast it comes away once let go (ms):
+    /// a tongue peels off the reed over a few milliseconds; snapped off at once, the burst throws a low note into a higher register.
+    tongue_hold: f64,
+    pub tongue_ms: f64,
     jet_goal: f64,
     jet_glide: f64,
     jet_first: bool,
@@ -792,6 +796,8 @@ impl Engine {
             held: false,
             since_tongue: 1.0,
             tongue_on: false,
+            tongue_hold: 0.0,
+            tongue_ms: 4.0,
             jet_goal: 440.0,
             jet_glide: if m.jet_ms > 0.0 { DT / (m.jet_ms / 1000.0) } else { 0.0 },
             jet_first: true,
@@ -978,7 +984,8 @@ impl Engine {
         }
         self.v += DT * f;
         self.y += DT * self.v;
-        if self.tongue_on { self.y = d.h; self.v = 0.0 }
+        self.tongue_hold = if self.tongue_on { 1.0 } else { self.tongue_hold * (-DT / (self.tongue_ms.max(0.01) / 1000.0)).exp() };
+        if self.tongue_hold > 1e-3 && self.y < d.h * self.tongue_hold { self.y = d.h * self.tongue_hold; self.v = self.v.max(0.0) }
         let h = d.h - self.y;
         let mut ur = if self.emb.is_some() { 0.0 } else if h > 0.0 { self.wid * h * (2.0 * dp.abs() / self.rho).sqrt() * dp.signum() } else { 0.0 };
         if self.brass {

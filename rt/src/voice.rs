@@ -87,6 +87,7 @@ impl Voice {
     pub fn set_auto_lip(&mut self, f: f64) { self.player.set_auto_lip(f) }
     /// The player's tongue on the reed (Engine::tongue_on), and whether this horn has a reed or lips for it.
     pub fn set_tongue(&mut self, on: bool) { self.eng.tongue_on = on }
+    pub fn set_tongue_ms(&mut self, ms: f64) { self.eng.tongue_ms = ms }
     pub fn has_tongue(&self) -> bool { self.eng.has_tongue() }
     pub fn set_buzz(&mut self, amount: f64) { if let Some(m) = &mut self.eng.mem { m.amount = amount.clamp(0.0, 1.0) } }
 

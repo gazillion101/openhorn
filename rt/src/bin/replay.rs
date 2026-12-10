@@ -21,6 +21,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let bend: f64 = arg(&a, "--bend").map(|v| v.parse().unwrap()).unwrap_or(2.0);
     let transpose: i32 = arg(&a, "--transpose").map(|v| v.parse().unwrap()).unwrap_or(0);
     let mut voice = Voice::new(&model, 3.0, bend, chain);
+    if let Some(v) = arg(&a, "--tongue-ms") { voice.set_tongue_ms(v.parse().unwrap()) }
     voice.fine = a.iter().any(|x| x == "--fine");
     voice.size = arg(&a, "--size").map(|v| v.parse().unwrap()).unwrap_or(model.pitch);
     let dur = ev.last().map(|e| e[0]).unwrap_or(0.0) + 1.0;
