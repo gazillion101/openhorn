@@ -6,7 +6,7 @@ spectral envelope on the harmonics of that line, by third octaves, which keeps m
 recording (RMS of the envelope difference, 120 Hz to 9 kHz). `fit.py` makes a new preset: it turns down the exciter and
 the breath-opened filter, then fits the five EQ bands over five renders.
 
-## Tenor 6 (after Dick Parry), 2026-12-06
+## Tenor 6 (after a rock tenor solo), 2026-12-06
 From 83 s of a tenor solo from The Dark Side of the Moon supplied by the owner (the recording is not in the
 repository). The line was found in 32% of the frames, 91 notes, concert C3 to G4 mostly. Distances: Tenor 1 12.6 dB,
 Tenor 2 12.5, Tenor 3 10.7, Tenor 4 10.1, Tenor 5 11.2: all much brighter than the recording, with weak fundamentals.
@@ -23,9 +23,9 @@ one bin per harmonic, and a fast line smears each peak over three. It now sums t
 the line must be (0.6 here: 20% of the frames; the envelope is the same within 3 dB at 0.45 and with a 2048 window).
 Only notes of 85 ms or longer are replayed: 132 notes, 9% of the time. Distances: Tenor 1 7.7 dB, Tenor 2 7.6,
 Tenor 3 6.0, Tenor 4 5.6, Tenor 5 6.0, Tenor 6 6.7. Fitted (`rt/presets/32_tenor_7.json`, from Tenor 4): 1.4 dB.
-Against the Parry recording this one has its peak at 500 to 630 Hz and 10 dB more at 1 to 2 kHz.
+Against the Tenor 6 recording this one has its peak at 500 to 630 Hz and 10 dB more at 1 to 2 kHz.
 The same limits apply (piano, bass and drums are in the measurement; long-term envelope only; not judged by ear).
-The Parry recording read again with the new tracker: the line in 51% of it instead of 32%; Tenor 6 was not refitted.
+The Tenor 6 recording read again with the new tracker: the line in 51% of it instead of 32%; Tenor 6 was not refitted.
 
 ## The horn first, the effects after (owner, 2026-12-06: "that won't do... use all parameters... ideally the effects are not needed")
 Tenor 6 and 7 above are EQ curves on an unchanged horn; superseded by this method, not yet redone.
@@ -57,11 +57,11 @@ blowing pressure on the lowest notes) in `rt/tenor_v5.json`: 2 of 160 (59 at bre
 first sixth of the drag now does nothing. Scratch test: lowreg.py (not kept).
 
 ### Tenor 6 and Tenor 7 redone the same way (2026-12-07)
-Whole line, effects off: Parry as built 7.4 dB, fitted horn 6.0; Rollins 7.6 and 4.4. With the fitted effects, on the
-22 s fitting stretch: Parry 2.4 dB (horn alone there 5.6), Rollins 2.2 dB (horn alone there 4.3; EQ -12 dB at 1.8 kHz, +10 at 2.8 kHz, -8 at 8 kHz; 4.5 dB of level from the breath).
-Parry's horn explains little; the effects carry it (EQ -8 dB at 1.2 and 1.6 kHz, +10 at 3.1 kHz, the full 30 dB of
+Whole line, effects off: Tenor 6 as built 7.4 dB, fitted horn 6.0; Rollins 7.6 and 4.4. With the fitted effects, on the
+22 s fitting stretch: Tenor 6 2.4 dB (horn alone there 5.6), Rollins 2.2 dB (horn alone there 4.3; EQ -12 dB at 1.8 kHz, +10 at 2.8 kHz, -8 at 8 kHz; 4.5 dB of level from the breath).
+Tenor 6's horn explains little; the effects carry it (EQ -8 dB at 1.2 and 1.6 kHz, +10 at 3.1 kHz, the full 30 dB of
 level from the breath: the recording's loud notes are 12 dB above its soft ones). Notes speaking on pitch over 44..75
-at six breaths: as built 162 of 192, Parry's horn 166, Rollins's 160. Fitted before `low_g` went to 0.8.
+at six breaths: as built 162 of 192, Tenor 6's horn 166, Rollins's 160. Fitted before `low_g` went to 0.8.
 `tools/warbl_send.swift`: sends the WARBL its configuration messages (CC 102 on channel 7; 126 connect, 60 to 62 the
 preset, 85 make it the power-on preset, 104 disconnect), read from the configuration tool's own script.
 
@@ -96,7 +96,7 @@ Not solved: the horn's 67 and above never settle, burst or not; the growing note
 Cause: the costs in optimise.py and fit_fx.py read levels on the line's harmonics only, so noise is invisible to them,
 and fit_fx.py's cost of use drove the chain's noise to 0.0005..0.01 (the built presets have 0.02).
 `fit_noise.py` reads the floor between the harmonics (1 to 5 kHz) in the recording and in our render and matches it.
-It is a weak measure: a band behind the horn raises the recording's floor (Parry: matches at 0.053), a separated stem
+It is a weak measure: a band behind the horn raises the recording's floor (Tenor 6: matches at 0.053), a separated stem
 has had its noise removed (Kenny G: 0.008), and on Rollins our render's floor is -19 dB with no noise at all (not
 understood). Rule for now, ours, to confirm: noise = the match, not under the built presets' 0.02, not over 0.04.
 Not looked at: the chain's noise goes with breath squared, so soft notes get almost none; a real soft sax note is the
