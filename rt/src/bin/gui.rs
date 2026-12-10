@@ -31,6 +31,12 @@ struct Shared {
     /// A buzzing membrane's amount, in thousandths.
     buzz: AtomicI32,
     fine: std::sync::atomic::AtomicBool,
+    /// Keys without breath (the on-screen keyboard, a MIDI keyboard): the app plays the breath as a player would.
+    /// Cleared when a wind controller sends breath. kb_vib: vibrato for the keys, 0..100 (50 as fitted); kb_lung: how long one breath lasts, tenths of a second.
+    kb_play: std::sync::atomic::AtomicBool,
+    kb_vib: AtomicI32,
+    kb_lung: AtomicU32,
+    kb_base: AtomicU32,
     volume: AtomicU64,
     bend_range: AtomicU64,
     peak: AtomicU64,
@@ -196,6 +202,8 @@ struct App {
     kb_breath: f64,
     kb_octave: i32,
     kb_on: bool,
+    kb_vib: i32,
+    kb_lung: f64,
     /// Saving presets: the folder saved presets live in (read again at the next start), and the name typed for "Save as".
     user_dir: String,
     save_name: String,
@@ -1041,7 +1049,12 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.label("Keyboard");
                 ui.spacing_mut().slider_width = 140.0;
-                ui.add(egui::Slider::new(&mut self.kb_breath, 10.0..=127.0).text("breath for the keys").fixed_decimals(0)).on_hover_text("How hard the keys blow, by mouse or computer keyboard.");
+                ui.add(egui::Slider::new(&mut self.kb_breath, 10.0..=127.0).text("breath for the keys").fixed_decimals(0)).on_hover_text("How hard the keys blow, by mouse or computer keyboard. A MIDI keyboard's velocity blows softer or harder around this.");
+                ui.add(egui::Slider::new(&mut self.kb_vib, 0..=100).text("vibrato")).on_hover_text("The player's vibrato on a held key: it comes in after a moment and widens as the breath runs out. 0 is a straight tone.");
+                ui.add(egui::Slider::new(&mut self.kb_lung, 2.0..=20.0).text("one breath (s)").fixed_decimals(0)).on_hover_text("How long a held key lasts before the player runs out of air and the note dies away. Louder notes use the air faster. The lungs fill again when all keys are up.");
+                sh.kb_vib.store(self.kb_vib, Ordering::Relaxed);
+                sh.kb_lung.store((self.kb_lung * 10.0) as u32, Ordering::Relaxed);
+                sh.kb_base.store(self.kb_breath as u32, Ordering::Relaxed);
                 ui.label(egui::RichText::new(format!("hold a key and drag up to tighten the lip, down to relax   computer keys: A W S E D F T G Y H U J K, Z/X octave ({:+})", self.kb_octave)).small().color(egui::Color32::from_gray(140)));
             });
             let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 86.0), egui::Sense::click_and_drag());
@@ -1073,12 +1086,12 @@ impl eframe::App for App {
                     if inp.key_pressed(Z) { self.kb_octave = (self.kb_octave - 1).max(-2) }
                     if inp.key_pressed(X) { self.kb_octave = (self.kb_octave + 1).min(2) }
                     for (i, k) in [A, W, S, E, D, F, T, G, Y, H, U, J, K].iter().enumerate() {
-                        if inp.key_down(*k) { want = Some(((60 + 12 * self.kb_octave + i as i32) as u32, self.kb_breath)) }
+                        if inp.key_down(*k) { want = Some(((60 + 12 * self.kb_octave + i as i32) as u32, if inp.modifiers.shift { (self.kb_breath * 1.3).min(127.0) } else { self.kb_breath })) }
                     }
                 }) }
             }
             match want {
-                Some((k, b)) => { sh.key.store(k, Ordering::Relaxed); sh.breath.store(b as u32, Ordering::Relaxed); sh.bend.store(lip, Ordering::Relaxed); self.kb_on = true }
+                Some((k, b)) => { sh.kb_play.store(true, Ordering::Relaxed); sh.key.store(k, Ordering::Relaxed); sh.breath.store(b as u32, Ordering::Relaxed); sh.bend.store(lip, Ordering::Relaxed); self.kb_on = true }
                 None => if self.kb_on { sh.breath.store(0, Ordering::Relaxed); sh.bend.store(0, Ordering::Relaxed); self.kb_on = false },
             }
             let held = if self.kb_on { Some(sh.key.load(Ordering::Relaxed)) } else { None };
@@ -1248,6 +1261,53 @@ impl App {
 }
 
 /// Open the sound card with the given buffer (frames at 48 kHz) and start playing the model from the shared controls.
+/// A player for keys that send no breath (ours, to confirm, 2026-12-10; owner: "fade with vibrato into nothing. Humans
+/// don't have enough breath to blow forever"). A held key starts with a quick attack, swells slightly, takes a vibrato after
+/// a moment that widens as the air runs out, and dies away to nothing when one breath is spent. A key let go tapers off;
+/// a new key while another is held is a slur on the same breath; with all keys up for a quarter second the lungs are full again.
+#[derive(Default)]
+struct KeyPlayer { held: bool, key: u32, air: f64, note_t: f64, off_t: f64, env: f64, last: f64, gain: f64, phase: f64, rate: f64, seed: u32 }
+
+impl KeyPlayer {
+    /// One sample: the breath asked for (0..1, 0 = keys up), the key, the time step, vibrato (1 = as fitted) and one breath's length (s).
+    /// Gives the breath to blow, the pitch vibrato in cents, and the gain the sound is heard at.
+    fn step(&mut self, want: f64, key: u32, dt: f64, vib: f64, lung: f64) -> (f64, f64, f64) {
+        if want > 0.0 {
+            if !self.held || key != self.key {
+                if !self.held && self.off_t > 0.25 { self.air = 0.0; self.env = 0.0 }           // a fresh breath
+                self.held = true; self.key = key; self.note_t = 0.0;
+                self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223 ^ key);
+                self.rate = 4.9 + 0.8 * (self.seed >> 8) as f64 / (1u32 << 24) as f64;             // each note its own vibrato speed, 4.9 to 5.7 Hz
+            }
+            self.off_t = 0.0;
+            self.note_t += dt;
+            // louder uses the air faster: at full breath a breath lasts 0.7 of the set time, at soft 1.3
+            let last = lung * (1.3 - 0.6 * want);
+            self.air += dt / last;
+            let x = self.air.min(1.0);
+            self.env += (1.0 - self.env) * (dt / 0.035).min(1.0);
+            let swell = 1.0 + 0.06 * (self.note_t / 0.4).min(1.0) * (-self.note_t / 1.5).exp();      // the note blooms a little after the attack
+            let sink = 1.0 - 0.5 * smooth((x - 0.1) / 0.9);                                    // pressure sinks as the lungs empty
+            self.gain = 1.0 - smooth((x - 0.55) / 0.45);                                       // and the sound dies to nothing
+            let vd = ((self.note_t - 0.35) / 0.7).clamp(0.0, 1.0) * vib * (1.0 + 0.8 * x);      // vibrato comes in late and widens
+            self.phase += std::f64::consts::TAU * self.rate * dt;
+            let s = self.phase.sin();
+            let breath = want * self.env * swell * sink * (1.0 + 0.05 * vd * s);
+            self.last = breath;
+            (breath, 10.0 * vd * s, self.gain)
+        } else {
+            if self.held { self.held = false; self.off_t = 0.0 }
+            self.off_t += dt;
+            let k = (-dt / 0.09).exp();                                                       // a released note tapers in about a tenth of a second
+            self.last *= k; self.gain *= k;
+            if self.last < 0.004 { self.last = 0.0 }
+            (self.last, 0.0, self.gain)
+        }
+    }
+}
+
+fn smooth(x: f64) -> f64 { let x = x.clamp(0.0, 1.0); x * x * (3.0 - 2.0 * x) }
+
 fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainParams, bend_range: f64, buffer: u32) -> Result<cpal::Stream, String> {
     let host = cpal::default_host();
     let dev = host.default_output_device().ok_or("no output device")?;
@@ -1258,6 +1318,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
     let cfg = if ok { want } else { let d = dev.default_output_config().map_err(|e| e.to_string())?; cpal::StreamConfig { channels: d.channels(), sample_rate: d.sample_rate(), buffer_size: cpal::BufferSize::Default } };
     let ch = cfg.channels as usize;
     let (mut vb_fast, mut vb_slow, mut vb_on) = (0.0f64, 0.0f64, 0.0f64);
+    let mut kp = KeyPlayer::default();
     let mut voice = Voice::new(model, 3.0, bend_range, ChainParams { match_bare: true, ..chain.clone() });
     voice.set_params(params);
     voice.rate = 48000.0 / cfg.sample_rate.0 as f64;
@@ -1289,8 +1350,13 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         let note = if key == 255 { 255 } else { (key as i32 + s3.transpose.load(Ordering::Relaxed)).clamp(0, 127) as u32 };
         s3.note.store(note, Ordering::Relaxed);
         voice.set_note(if note == 255 { None } else { Some(note as u8) });
-        let b = (s3.breath.load(Ordering::Relaxed) as f64 / 127.0 * s3.breath_pct.load(Ordering::Relaxed) as f64 / 100.0).min(1.0);
-        let lip = s3.bend.load(Ordering::Relaxed) as f64 / 8192.0;
+        let pct = s3.breath_pct.load(Ordering::Relaxed) as f64 / 100.0;
+        let raw = s3.breath.load(Ordering::Relaxed) as f64 / 127.0;
+        let b = (raw * pct).min(1.0);
+        let lip0 = s3.bend.load(Ordering::Relaxed) as f64 / 8192.0;
+        let keys = s3.kb_play.load(Ordering::Relaxed);
+        let (kvib, klung) = (s3.kb_vib.load(Ordering::Relaxed) as f64 / 50.0, s3.kb_lung.load(Ordering::Relaxed) as f64 / 10.0);
+        let dt = 1.0 / cfg_rate;
         let mut pk = 0.0f64;
         local.clear();
         let vib = s3.vib.load(Ordering::Relaxed) as f64;
@@ -1301,8 +1367,9 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
             vb_on = if b < 0.02 { 0.0 } else { vb_on + 1.0 / 48000.0 };
             let gate = ((vb_on - 0.15) / 0.15).clamp(0.0, 1.0);
             voice.extra = if vib == 0.0 { 0.0 } else { (gate * vib / 100.0 * (vb_fast - vb_slow) / vb_slow.max(0.1) / 0.1).clamp(-1.0, 1.0) };
+            let (b, lip, g) = if keys { let (kb, cents, g) = kp.step(raw, key, dt, kvib, klung); ((kb * pct).min(1.0), lip0 + cents / 200.0, g) } else { (b, lip0, 1.0) };
             let (l, r) = voice.sample_stereo(b, lip);
-            let (l, r) = ((l * volume).tanh(), (r * volume).tanh());
+            let (l, r) = ((l * volume * g).tanh(), (r * volume * g).tanh());
             pk = pk.max(l.abs()).max(r.abs());
             fr.fill(0.0);
             if ch == 1 { fr[0] = (0.5 * (l + r)) as f32 } else { fr[0] = l as f32; fr[1] = r as f32 }
@@ -1434,7 +1501,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let transpose0 = instruments[start].transpose;
     let sh = Arc::new(Shared {
-        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), breath_pct: AtomicI32::new(100), vib: AtomicI32::new(0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), fine: std::sync::atomic::AtomicBool::new(false),
+        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), breath_pct: AtomicI32::new(100), vib: AtomicI32::new(0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), fine: std::sync::atomic::AtomicBool::new(false), kb_play: std::sync::atomic::AtomicBool::new(false), kb_vib: AtomicI32::new(50), kb_lung: AtomicU32::new(70), kb_base: AtomicU32::new(90),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
         xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0), gaps: AtomicU32::new(0),
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
@@ -1462,12 +1529,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     state = fingered(state, ev);
                     if !wind {
                         match ev {
-                            Event::Breath(_) => wind = true,
+                            Event::Breath(_) => { wind = true; s2.kb_play.store(false, Ordering::Relaxed) }
                             Event::NoteOn { .. } | Event::NoteOff { .. } => {
                                 down.retain(|k| *k != msg[1]);
                                 if msg[0] >> 4 == 9 && msg[2] > 0 { down.push(msg[1]) }
                                 match down.last() {
-                                    Some(k) => { s2.key.store(*k as u32, Ordering::Relaxed); s2.breath.store(90, Ordering::Relaxed) }
+                                    Some(k) => {
+                                        // velocity blows softer or harder around the keys' breath; a slur (a key under a held one) keeps the breath
+                                        if msg[0] >> 4 == 9 && msg[2] > 0 {
+                                            let base = s2.kb_base.load(Ordering::Relaxed) as f64;
+                                            s2.breath.store((base * (0.45 + 0.75 * msg[2] as f64 / 127.0)).clamp(10.0, 127.0) as u32, Ordering::Relaxed);
+                                        }
+                                        s2.kb_play.store(true, Ordering::Relaxed);
+                                        s2.key.store(*k as u32, Ordering::Relaxed);
+                                    }
                                     None => s2.breath.store(0, Ordering::Relaxed),
                                 }
                                 return;
@@ -1476,7 +1551,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                     }
                     match ev {
-                        Event::Breath(v) => s2.breath.store(v as u32, Ordering::Relaxed),
+                        Event::Breath(v) => { s2.kb_play.store(false, Ordering::Relaxed); s2.breath.store(v as u32, Ordering::Relaxed) }
                         Event::Bend(v) => s2.bend.store(v as i32, Ordering::Relaxed),
                         Event::NoteOn { .. } => {
                             if let Some(k) = state { s2.key.store(k as u32, Ordering::Relaxed) }
@@ -1494,7 +1569,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let app = App {
         sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, breath_pct: 100, vib: 0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), fine: false,
-        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,
+        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, kb_vib: 50, kb_lung: 7.0, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
     };
     let opts = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([1250.0, 860.0]).with_title("OpenHorn").with_app_id("openhorn")
