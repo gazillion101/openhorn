@@ -106,6 +106,7 @@ impl Panel {
             Kind::Ney => &[(Panel::Player, "Player"), (Panel::Horn, "Ney"), (Panel::Tuning, "Tuning")],
             Kind::Quena => &[(Panel::Player, "Player"), (Panel::Horn, "Quena"), (Panel::Tuning, "Tuning")],
             Kind::Siku => &[(Panel::Player, "Player"), (Panel::Horn, "Pan flute"), (Panel::Tuning, "Tuning")],
+            Kind::Kalyuka => &[(Panel::Player, "Player"), (Panel::Horn, "Kalyuka"), (Panel::Tuning, "Tuning")],
             Kind::Trumpet => &[(Panel::Player, "Player"), (Panel::Horn, "Trumpet"), (Panel::Tuning, "Tuning")],
             Kind::Trombone => &[(Panel::Player, "Player"), (Panel::Horn, "Trombone"), (Panel::Tuning, "Tuning")],
             Kind::Horn => &[(Panel::Player, "Player"), (Panel::Horn, "French horn"), (Panel::Tuning, "Tuning")],
@@ -150,6 +151,8 @@ fn words(kind: Kind) -> Words {
             about: "A flute as physics: a tube open at both ends with its tone holes, and the player's air jet crossing the embouchure hole and splitting on its edge, solved sample by sample. No reed; the jet's speed and length choose the register. No samples, no oscillators." },
         Kind::Siku => Words { upper: "Second register (it has none)", vents: "register vents (it has none)", neck: "top", mouth: "open top", gap: "", straight: "grey: a straight tube",
             about: "A pan flute as physics: a pipe stopped at the far end for every key, and the player's air jet crossing its open top and splitting on the rim, solved sample by sample. No reed, no tone holes. No samples, no oscillators." },
+        Kind::Kalyuka => Words { upper: "Second register (the breath walks the harmonics)", vents: "register vents (it has none)", neck: "top", mouth: "open top", gap: "", straight: "grey: a straight tube",
+            about: "A set of kalyukas as physics: a long open pipe for every key, and the player's air jet crossing its sharpened top edge, solved sample by sample. Soft breath sounds the pipe's own note; more breath walks up its harmonics, by the pipe itself. No reed, no tone holes. No samples, no oscillators." },
     }
 }
 
@@ -375,7 +378,7 @@ fn eq_graph(ui: &mut egui::Ui, eq: &mut [[f64; 3]; 5]) -> bool {
 fn family(kind: Kind) -> Option<&'static str> {
     match kind {
         Kind::Recorder | Kind::Ganassi => Some("Recorders"),
-        Kind::Kaval | Kind::Ney | Kind::Quena | Kind::Siku => Some("End-blown flutes"),
+        Kind::Kaval | Kind::Ney | Kind::Quena | Kind::Siku | Kind::Kalyuka => Some("End-blown flutes"),
         _ => None,
     }
 }
@@ -1344,6 +1347,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (Kind::Ney, _) => ("Ney", "ney", 12 + m.pitch),
             (Kind::Quena, _) => ("Quena", "quena", 12 + m.pitch),
             (Kind::Siku, _) => ("Pan flute", "siku", 12 + m.pitch),
+            (Kind::Kalyuka, _) => ("Kalyuka set", "kalyuka", 12 + m.pitch),
             (Kind::Recorder, _) => ("Baroque recorder", "recorder", 12 + m.pitch),
             (Kind::Ganassi, _) => ("Renaissance recorder", "ganassi", 12 + m.pitch),
             (Kind::Fistula, _) => ("Flûtiau bourru", "fistula", 12 + m.pitch),

@@ -66,6 +66,9 @@
 --    no vent to open. The file holds one pipe, the one for the lowest note. It is blown across its open top; the
 --    opening is in the file as an embouchure hole and judged as the flute's is. The far end is stopped: that is
 --    WxControl's `stopped`, not a mark in the file. Pitch is counted against the siku whose lowest pipe is E4.
+--  * A set of kalyukas (owner, 2026-12-10; ours, to confirm 2026-12-10) likewise has no tone holes and no vent; the
+--    file holds the pipe of the lowest key (G3), open at the far end, blown across its top edge (an embouchure hole,
+--    judged as the flute's is). Pitch is counted against the set whose lowest pipe is G3.
 --  * The brass (WxControl: trumpet, trombone, horn, tuba) have no tone holes and no vents to open; vents a file
 --    lists are judged as for the other kinds. Pitch is counted against the instrument in its own key.
 --    The lips of a brass file may name one stretch of notes played with another lip ratio (`band`: from Hz, to Hz,
@@ -96,7 +99,7 @@ open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _<ᵇ_; _≡ᵇ_)
-open import WxControl using (Kind; saxophone; clarinet; duduk; flute; kaval; ney; trumpet; trombone; horn; tuba; recorder; ganassi; fistula; chindinkalu; fujara; oboe; quena; siku; lowNote; firstTop)
+open import WxControl using (Kind; saxophone; clarinet; duduk; flute; kaval; ney; trumpet; trombone; horn; tuba; recorder; ganassi; fistula; chindinkalu; fujara; oboe; quena; siku; kalyuka; lowNote; firstTop)
 
 toneHoles palmHoles : Kind → ℕ
 toneHoles saxophone = firstTop saxophone ∸ lowNote saxophone     -- one for each step of the first register
@@ -104,6 +107,7 @@ toneHoles clarinet  = firstTop clarinet ∸ lowNote clarinet
 toneHoles oboe      = firstTop oboe ∸ lowNote oboe
 toneHoles quena     = 7                                          -- G major by the holes, and the thumb hole (WxControl)
 toneHoles siku      = 0                                          -- a pipe for every key, no holes (WxControl)
+toneHoles kalyuka   = 0                                          -- a pipe for every key, no holes (WxControl)
 toneHoles duduk     = firstTop duduk ∸ lowNote duduk
 toneHoles flute     = firstTop flute ∸ lowNote flute
 toneHoles kaval     = 11                                         -- fewer holes than semitones (WxControl)
@@ -122,6 +126,7 @@ palmHoles clarinet  = 0
 palmHoles oboe      = 0
 palmHoles quena     = 0
 palmHoles siku      = 0
+palmHoles kalyuka   = 0
 palmHoles duduk     = 0
 palmHoles flute     = 0
 palmHoles kaval     = 0
@@ -241,6 +246,10 @@ quena-valid = refl
 -- A siku has no holes: a file with none and the embouchure hole at cell 1 is accepted, with one hole it is not.
 siku-valid : valid siku 60 0 0 [] (1 ∷ []) ∧ not (valid siku 60 0 0 (30 ∷ []) (1 ∷ [])) ≡ true
 siku-valid = refl
+
+-- A set of kalyukas has no holes either: a file with none is accepted, with one hole it is not.
+kalyuka-valid : valid kalyuka 210 0 0 [] (1 ∷ []) ∧ not (valid kalyuka 210 0 0 (100 ∷ []) (1 ∷ [])) ≡ true
+kalyuka-valid = refl
 
 -- A trumpet has no holes: a file with none is accepted, with one it is not.
 brass-valid : valid trumpet 300 0 0 [] [] ∧ not (valid trumpet 300 0 0 (30 ∷ []) []) ∧ valid tuba 300 301 300 [] [] ≡ true

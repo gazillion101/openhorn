@@ -95,6 +95,18 @@
 --    (`scaled`). The harmonic's number is 0 (half of 1, rounded down), so `blown` does not apply: the breath changes
 --    no register in the rule. What a real stopped pipe does when overblown (its twelfth) is not decided.
 --
+-- A set of kalyukas (калюки; owner, 2026-12-09: "we can also create a pan flute of kalyukas", "imagine you have 2
+-- octaves of kaljukas, the rest is transposed", "and on quiet it should be just playable on base fewquencies"; 2026-12-10:
+-- "kalyuka set is a different one" from the siku). Ours, to confirm (2026-12-10):
+--  * `kalyuka`: a row of long open pipes without holes, each blown across its sharpened top edge. One pipe for every
+--    key (chromatic) over two octaves, its own range 55 (G3) to 79 (G5); outside it the horn is scaled by octaves.
+--    No tone holes, no vent, no half hole, no lip bend; the far end is open.
+--  * No new rule: an overtone flute by the rules below. Every note of its range is the 2nd multiple of half the open
+--    pipe's fundamental (`overtone` 2: the open pipe's own lowest note, not `stopped`), with the pipe's length set by
+--    the key (`scaled`). Its horn file says `free_blow` 1 (the fourth reading, below): quiet breath sounds the pipe's
+--    own note, the key's, and more breath walks up the open pipe's harmonics by the pipe and the jet themselves, so
+--    `blown` and `between` are not used. A file without `free_blow` would get the bands of `blown` around harmonic 1.
+--
 -- The brass (owner, 2026-12-06: "let's start building the brass section: trumpet, trombone, french horn, tuba",
 -- then "build me a draft"). Ours, to confirm (2026-12-06):
 --  * No tone holes and no vent. The lips choose a resonance (a partial) of the tube; valves or the slide lengthen the
@@ -138,7 +150,7 @@
 --    its own range, 67 (G4) to 86 (D6): fundamental G2 (43), no holes, the end always open, every note on the
 --    nearest harmonic (`overtone`, even numbers only) with the pipe's length changed to bring it in tune (`scaled`).
 --  * `overtone` gives, for a note on the horn, which multiple of HALF the fundamental sounds; an odd number would
---    need the far end stopped (`stopped`): the siku's pipes (above); the chindinkalu and the fujara never. 0 for the kinds that are not overtone flutes.
+--    need the far end stopped (`stopped`): the siku's pipes (above); the chindinkalu, the fujara and the kalyuka never. 0 for the kinds that are not overtone flutes.
 -- Fujara (owner, 2026-12-06: "Our Fujara should just be an overtone scalable thing. No good fingering exists, so
 -- we should modify the length"). Ours, to confirm (2026-12-06):
 --  * `fujara`: an overtone flute with a G2 (43) fundamental and no fingering: no holes are used and the end stays
@@ -163,7 +175,7 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _*_; _<ᵇ_; _≡�
 
 -- The kinds of instrument (a horn file names one; Oracle: "wx.kinds").
 data Kind : Set where
-  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula chindinkalu fujara oboe quena siku : Kind
+  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula chindinkalu fujara oboe quena siku kalyuka : Kind
 
 lowNote firstTop register : Kind → ℕ
 lowNote  saxophone = 49
@@ -171,6 +183,7 @@ lowNote  clarinet  = 50
 lowNote  oboe       = 58
 lowNote  quena      = 67
 lowNote  siku       = 64
+lowNote  kalyuka    = 55
 lowNote  duduk     = 54
 lowNote  flute     = 60
 lowNote  kaval     = 62
@@ -189,6 +202,7 @@ firstTop clarinet  = 68
 firstTop oboe       = 73
 firstTop quena      = 79
 firstTop siku       = 88      -- its only register: a pipe for every key
+firstTop kalyuka    = 79      -- its only register: a pipe for every key
 firstTop duduk     = 71      -- its only register
 firstTop flute     = 73
 firstTop kaval     = 73
@@ -207,6 +221,7 @@ register clarinet  = 19
 register oboe       = 12
 register quena      = 12
 register siku       = 12      -- never used: no note on the horn is above its first register
+register kalyuka    = 12      -- never used: no note on the horn is above its first register
 register duduk     = 12      -- never used: no note on the horn is above its first register
 register flute     = 12
 register kaval     = 12
@@ -229,6 +244,7 @@ topNote clarinet  h = 82
 topNote oboe       h = 82
 topNote quena      h = 91
 topNote siku       h = 88
+topNote kalyuka    h = 79
 topNote duduk     h = 71
 topNote flute     h = 85
 topNote kaval     h = 85
@@ -326,6 +342,7 @@ rung clarinet  s = s
 rung oboe       s = s
 rung quena      s = quenaRung s
 rung siku       s = 0
+rung kalyuka    s = 0
 rung duduk     s = s
 rung flute     s = s
 rung kaval     s = if s <ᵇ 2 then 3 else (s + 2) ⊓ 11
@@ -346,6 +363,7 @@ halfAt clarinet  s = false
 halfAt oboe       s = false
 halfAt quena      s = (s ≡ᵇ 1) ∨ (s ≡ᵇ 3) ∨ (s ≡ᵇ 6) ∨ (s ≡ᵇ 8) ∨ (s ≡ᵇ 10)
 halfAt siku       s = false
+halfAt kalyuka    s = false
 halfAt duduk     s = false
 halfAt flute     s = false
 halfAt kaval     s = s ≡ᵇ 1
@@ -366,6 +384,7 @@ lipAt clarinet  s = 0
 lipAt oboe       s = 0
 lipAt quena      s = 0
 lipAt siku       s = 0
+lipAt kalyuka    s = 0
 lipAt duduk     s = 0
 lipAt flute     s = 0
 lipAt kaval     s = s ∸ 9
@@ -531,6 +550,7 @@ secondPartial clarinet  = 0
 secondPartial oboe       = 0
 secondPartial quena      = 0
 secondPartial siku       = 0
+secondPartial kalyuka    = 0
 secondPartial duduk     = 0
 secondPartial flute     = 0
 secondPartial kaval     = 0
@@ -588,6 +608,7 @@ closedChart clarinet  = []
 closedChart oboe       = []
 closedChart quena      = []
 closedChart siku       = []
+closedChart kalyuka    = []
 closedChart duduk     = []
 closedChart flute     = []
 closedChart kaval     = []
@@ -606,6 +627,7 @@ halvedChart clarinet  = []
 halvedChart oboe       = []
 halvedChart quena      = []
 halvedChart siku       = []
+halvedChart kalyuka    = []
 halvedChart duduk     = []
 halvedChart flute     = []
 halvedChart kaval     = []
@@ -641,6 +663,7 @@ overtoneChart clarinet    = []
 overtoneChart oboe         = []
 overtoneChart quena        = []
 overtoneChart siku         = 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ 1 ∷ []    -- 64 to 88: the stopped pipe's own lowest note
+overtoneChart kalyuka      = 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ 2 ∷ []    -- 55 to 79: the open pipe's own lowest note
 overtoneChart duduk       = []
 overtoneChart flute       = []
 overtoneChart kaval       = []
@@ -670,6 +693,7 @@ scaled clarinet    = false
 scaled oboe         = false
 scaled quena        = false
 scaled siku         = true
+scaled kalyuka      = true
 scaled duduk       = false
 scaled flute       = false
 scaled kaval       = false
@@ -703,6 +727,15 @@ siku-notes : inRange siku (topNote siku 0) ∧ pitchKept siku (topNote siku 0) 2
            ∧ (holes siku 64 ≡ᵇ 0) ∧ (holes siku 88 ≡ᵇ 0) ∧ not (half siku 70) ∧ not (vent siku 88) ∧ (lipUp siku 88 ≡ᵇ 0)
            ∧ (Place.onHorn (place siku 88 52) ≡ᵇ 64) ∧ (Place.onHorn (place siku 88 89) ≡ᵇ 77) ∧ not (stopped quena 70) ≡ true
 siku-notes = refl
+
+-- A set of kalyukas: every key from G3 to G5 its own open pipe (the 2nd multiple: the open pipe's own note), no hole,
+-- no half hole, no vent; G2 is played an octave lower on the pipe of G3, A5 an octave higher on the pipe of A4.
+kalyuka-notes : inRange kalyuka (topNote kalyuka 0) ∧ pitchKept kalyuka (topNote kalyuka 0) 19 84
+              ∧ (overtone kalyuka 55 ≡ᵇ 2) ∧ (overtone kalyuka 79 ≡ᵇ 2) ∧ not (stopped kalyuka 55) ∧ not (stopped kalyuka 67) ∧ scaled kalyuka
+              ∧ (Data.List.Base.length (overtoneChart kalyuka) ≡ᵇ 25) ∧ (overtone kalyuka 67 / 2 ≡ᵇ 1)
+              ∧ (holes kalyuka 55 ≡ᵇ 0) ∧ (holes kalyuka 79 ≡ᵇ 0) ∧ not (half kalyuka 60) ∧ not (vent kalyuka 79) ∧ (lipUp kalyuka 79 ≡ᵇ 0)
+              ∧ (Place.onHorn (place kalyuka 79 43) ≡ᵇ 55) ∧ (Place.onHorn (place kalyuka 79 81) ≡ᵇ 69) ≡ true
+kalyuka-notes = refl
 
 -- Overblowing (owner, 2026-12-06: "does fujara overblow? It must!", "overblow into not octaves"). Ours, to confirm
 -- (2026-12-06): on a scaled overtone flute the key sets the pipe's length and the harmonic that speaks over the
@@ -751,7 +784,7 @@ between-ex = refl
 -- what the pipe and the jet do. The key sets the pipe's length: `free_blow` names the harmonic of the pipe that is
 -- the key's note (a fujara: the one a medium breath sounds; a set of kalyukas, owner, 2026-12-09: "imagine you
 -- have 2 octaves of kaljukas, the rest is transposed ... on quiet it should be just playable on base frequencies":
--- 1, the pipe's own note). Files without it keep the bands above.
+-- 1, the pipe's own note: the kind `kalyuka`, 2026-12-10, above). Files without it keep the bands above.
 --
 -- Fujara's range (owner, 2026-12-06, comparing the two by ear: "the chindinkalu sounds more like a real fujara").
 -- Ours, to confirm (2026-12-06): the difference was the low keys, which the fujara played on the 2nd and 3rd

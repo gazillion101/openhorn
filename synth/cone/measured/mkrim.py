@@ -1,4 +1,4 @@
-"""Rim-blown flutes: a kaval in D and a Persian ney in C from published makers' tables, a quena in G and a siku of typical sizes
+"""Rim-blown flutes: a kaval in D and a Persian ney in C from published makers' tables, a quena in G, a siku and a kalyuka set of typical sizes
 (see SPEC), and their playing test.
   kaval  hole places of a D kaval, mm from the blown end: W. Slama's table for a kaval of plastic pipe (his site, read
          2026-12-06), which agrees with M. Papuga's within 3 mm a hole. 635 mm long, a 16 mm cylinder, every hole 8 mm.
@@ -42,6 +42,12 @@ SPEC.update(
 SPEC.update(
     siku=dict(length=250.0, bore=[(0.0, 12.0), (250.0, 12.0)], low=64, top=88, pitch=0, holes=[],
               note="Siku (Andean pan flute). Typical sizes, not a measured instrument: the pipe of the lowest key, E4, a 12 mm cylinder 250 mm long stopped at the far end, cane 1 mm thick; every key has its own pipe, this one scaled to the key's note. "))
+# A set of kalyukas (калюки): typical sizes, not a measured instrument. The file holds the one open pipe of the lowest
+# key, G3; the engine sets the pipe's length by the key (spec/WxControl.agda `scaled`), the far end open.
+# Ours: a 20 mm cylinder 860 mm long, wall 1.5 mm. mkkalyuka.py makes and voices the model.
+SPEC.update(
+    kalyuka=dict(length=860.0, bore=[(0.0, 20.0), (860.0, 20.0)], low=55, top=79, pitch=0, holes=[],
+                 note="Kalyuka set. Typical sizes, not a measured instrument: the pipe of the lowest key, G3, a 20 mm cylinder 860 mm long open at the far end, wall 1.5 mm; every key has its own pipe, this one scaled to the key's note. "))
 SPEC.update(
     recorder=dict(length=435.0, bore=[(0.0, 19.3)] + [(x - 57.0, d) for x, d in _PB], low=65, top=89, pitch=0, window_mm2=11.0 * 4.1, jet=dict(w_min=4.1e-3, w_max=4.1e-3, b=11.0e-3, h=0.8e-3, widen=0.0, reach=0.0),
                   holes=[(409.5 - 57, 4.95), (383.0 - 57, 4.95), (357.0 - 57, 5.75), (325.0 - 57, 5.75), (287.0 - 57, 5.75), (255.0 - 57, 5.8), (225.5 - 57, 5.8), (207.0 - 57, 5.8)],
