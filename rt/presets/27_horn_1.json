@@ -39,7 +39,7 @@
  ],
  "res_wet": 0.0,
  "res_fb": 0.0,
- "gain": 0.55,
+ "gain": 0.24867915416192352,
  "dyn_db": 0.0,
  "echo_mix": 0.0,
  "echo_ms": 330.0,
@@ -49,5 +49,20 @@
  "rev_damp": 0.4,
  "name": "Room",
  "transpose": 0,
- "instrument": "horn"
+ "instrument": "horn",
+ "lvl_db": [
+  -13.9,
+  -13.9,
+  -11.16,
+  -8.43,
+  -6.0,
+  -3.95,
+  -1.7,
+  0.3,
+  2.18,
+  4.3,
+  6.43
+ ],
+ "swell_hz": 727,
+ "swell_db": 51.8
 }

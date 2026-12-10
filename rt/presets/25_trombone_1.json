@@ -39,7 +39,7 @@
  ],
  "res_wet": 0.0,
  "res_fb": 0.0,
- "gain": 0.55,
+ "gain": 0.25788652786721045,
  "dyn_db": 0.0,
  "echo_mix": 0.0,
  "echo_ms": 330.0,
@@ -49,5 +49,20 @@
  "rev_damp": 0.4,
  "name": "Room",
  "transpose": 0,
- "instrument": "trombone"
+ "instrument": "trombone",
+ "lvl_db": [
+  -12.14,
+  -12.14,
+  -9.59,
+  -7.04,
+  -4.96,
+  -3.4,
+  -1.55,
+  0.27,
+  2.07,
+  4.07,
+  6.22
+ ],
+ "swell_hz": 770,
+ "swell_db": 37.8
 }

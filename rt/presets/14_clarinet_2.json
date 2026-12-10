@@ -49,5 +49,20 @@
  "rev_damp": 0.4,
  "name": "Hall",
  "transpose": 10,
- "instrument": "clarinet"
+ "instrument": "clarinet",
+ "lvl_db": [
+  11.31,
+  11.31,
+  9.73,
+  1.73,
+  -1.93,
+  -1.81,
+  -0.93,
+  0.16,
+  1.68,
+  3.58,
+  5.56
+ ],
+ "swell_hz": 1295,
+ "swell_db": 18.1
 }

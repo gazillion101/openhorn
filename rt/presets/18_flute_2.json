@@ -49,5 +49,20 @@
  "rev_damp": 0.4,
  "name": "Hall",
  "transpose": 12,
- "instrument": "flute"
+ "instrument": "flute",
+ "lvl_db": [
+  1.39,
+  1.39,
+  -0.81,
+  -8.81,
+  -7.97,
+  -5.16,
+  -2.29,
+  0.4,
+  3.02,
+  5.74,
+  8.49
+ ],
+ "swell_hz": 1831,
+ "swell_db": 23.6
 }
