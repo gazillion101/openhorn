@@ -1,0 +1,53 @@
+{
+ "enabled": true,
+ "enh_drive": 0.6,
+ "enh_drive_breath": 0.0,
+ "enh_wet": 0.4,
+ "enh_hpf_hz": 250.0,
+ "filt_lo_hz": 20000.0,
+ "filt_hi_hz": 20000.0,
+ "filt_curve": 1.0,
+ "filt_q": 0.707,
+ "noise": 0.0,
+ "hpf_hz": 40.0,
+ "eq": [
+  [
+   250.0,
+   1.4,
+   1.0
+  ],
+  [
+   400.0,
+   9.6,
+   1.0
+  ],
+  [
+   1300.0,
+   9.0,
+   0.8
+  ],
+  [
+   2600.0,
+   -0.7,
+   0.8
+  ],
+  [
+   4800.0,
+   12.0,
+   0.7
+  ]
+ ],
+ "res_wet": 0.0,
+ "res_fb": 0.0,
+ "gain": 0.7,
+ "dyn_db": 0.0,
+ "echo_mix": 0.0,
+ "echo_ms": 330.0,
+ "echo_fb": 0.0,
+ "rev_mix": 0.3,
+ "rev_size": 0.6,
+ "rev_damp": 0.4,
+ "name": "Hall",
+ "transpose": 12,
+ "instrument": "fujara2"
+}
