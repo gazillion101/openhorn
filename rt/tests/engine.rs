@@ -382,6 +382,19 @@ fn kaval_and_ney_load() {
     assert_eq!(place(n.kind, 84, n.top()), Place { on_horn: 72, oct: 1 });
 }
 
+/// The built-in quena: a notch flute in G, 7 holes (the thumb hole the highest), G major by the holes, half holes between.
+#[test]
+fn quena_loads() {
+    use openhorn_rt::control::{half, lip_up};
+    let q = Model::parse(include_str!("../quena_v1.json"), "quena").unwrap();
+    assert_eq!((q.kind, q.holes.len(), q.top(), q.vents.len()), (Kind::Quena, 7, 91, 0));
+    assert!(q.embouchure.is_some());
+    assert_eq!((holes(q.kind, 67), half(q.kind, 67), holes(q.kind, 68), half(q.kind, 68)), (0, false, 0, true));
+    assert_eq!((holes(q.kind, 72), half(q.kind, 73), holes(q.kind, 78), holes(q.kind, 79), vent(q.kind, 79), lip_up(q.kind, 79)), (3, true, 6, 7, false, 0));
+    assert_eq!((holes(q.kind, 80), half(q.kind, 80), vent(q.kind, 80), holes(q.kind, 91)), (0, true, true, 7));
+    assert_eq!(place(q.kind, 92, q.top()), Place { on_horn: 80, oct: 1 });
+}
+
 /// The built-in brass drafts: no holes, no vents; the slide and the partial from the chart; each speaks.
 #[test]
 fn brass_models_load() {

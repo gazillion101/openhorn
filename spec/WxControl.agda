@@ -76,6 +76,14 @@
 --    first an octave up by the jet alone (`vent` flags it, as for the flute; no vent hole). Top note: kaval 85,
 --    ney 83. Beyond that the horn is scaled by octaves. Not decided: the registers at the twelfth and above.
 --
+-- A notch flute, the quena (owner, 2026-12-10: "quena - a common one"). Ours, to confirm (2026-12-10):
+--  * Quena in G. Lowest note 67 (G4), its 7 holes closed (6 finger holes and the thumb hole, the highest). The holes
+--    opened in order give G major: A 1 hole open, B 2, C 3, D 4, E 5, F sharp 6, and G (79) all 7, the thumb hole too.
+--    G sharp, B flat, C sharp, E flat and F have the next hole half open, as on the kaval and the ney. No lip bend.
+--  * The first register so runs 67 to 79, one note more than an octave. The second register is the first an octave
+--    up by the jet alone (`vent` flags it; no vent hole): 80 (G sharp 5, the half hole) to 91 (G6, all holes open).
+--    Top note 91; beyond, the horn is scaled by octaves. Not decided: the third register's own fingerings.
+--
 -- The brass (owner, 2026-12-06: "let's start building the brass section: trumpet, trombone, french horn, tuba",
 -- then "build me a draft"). Ours, to confirm (2026-12-06):
 --  * No tone holes and no vent. The lips choose a resonance (a partial) of the tube; valves or the slide lengthen the
@@ -144,12 +152,13 @@ open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _*_; _<ᵇ_; _≡�
 
 -- The kinds of instrument (a horn file names one; Oracle: "wx.kinds").
 data Kind : Set where
-  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula chindinkalu fujara oboe : Kind
+  saxophone clarinet duduk flute kaval ney trumpet trombone horn tuba recorder ganassi fistula chindinkalu fujara oboe quena : Kind
 
 lowNote firstTop register : Kind → ℕ
 lowNote  saxophone = 49
 lowNote  clarinet  = 50
 lowNote  oboe       = 58
+lowNote  quena      = 67
 lowNote  duduk     = 54
 lowNote  flute     = 60
 lowNote  kaval     = 62
@@ -166,6 +175,7 @@ lowNote  fujara      = 67
 firstTop saxophone = 64      -- top of the first register
 firstTop clarinet  = 68
 firstTop oboe       = 73
+firstTop quena      = 79
 firstTop duduk     = 71      -- its only register
 firstTop flute     = 73
 firstTop kaval     = 73
@@ -182,6 +192,7 @@ firstTop fujara      = 86
 register saxophone = 12      -- semitones the second register sounds above the first with the same fingering
 register clarinet  = 19
 register oboe       = 12
+register quena      = 12
 register duduk     = 12      -- never used: no note on the horn is above its first register
 register flute     = 12
 register kaval     = 12
@@ -202,6 +213,7 @@ topNote : Kind → (toneHoles : ℕ) → ℕ
 topNote saxophone h = 61 + h
 topNote clarinet  h = 82
 topNote oboe       h = 82
+topNote quena      h = 91
 topNote duduk     h = 71
 topNote flute     h = 85
 topNote kaval     h = 85
@@ -277,10 +289,27 @@ neyRung 7 = 5
 neyRung 8 = 5
 neyRung n = 6
 
+-- A quena: G major from its holes, the thumb hole (the 7th) for the G an octave up.
+quenaRung : ℕ → ℕ
+quenaRung 0 = 0
+quenaRung 1 = 0
+quenaRung 2 = 1
+quenaRung 3 = 1
+quenaRung 4 = 2
+quenaRung 5 = 3
+quenaRung 6 = 3
+quenaRung 7 = 4
+quenaRung 8 = 4
+quenaRung 9 = 5
+quenaRung 10 = 5
+quenaRung 11 = 6
+quenaRung n = 7
+
 rung : Kind → ℕ → ℕ
 rung saxophone s = s
 rung clarinet  s = s
 rung oboe       s = s
+rung quena      s = quenaRung s
 rung duduk     s = s
 rung flute     s = s
 rung kaval     s = if s <ᵇ 2 then 3 else (s + 2) ⊓ 11
@@ -299,6 +328,7 @@ halfAt : Kind → ℕ → Bool
 halfAt saxophone s = false
 halfAt clarinet  s = false
 halfAt oboe       s = false
+halfAt quena      s = (s ≡ᵇ 1) ∨ (s ≡ᵇ 3) ∨ (s ≡ᵇ 6) ∨ (s ≡ᵇ 8) ∨ (s ≡ᵇ 10)
 halfAt duduk     s = false
 halfAt flute     s = false
 halfAt kaval     s = s ≡ᵇ 1
@@ -317,6 +347,7 @@ lipAt : Kind → ℕ → ℕ
 lipAt saxophone s = 0
 lipAt clarinet  s = 0
 lipAt oboe       s = 0
+lipAt quena      s = 0
 lipAt duduk     s = 0
 lipAt flute     s = 0
 lipAt kaval     s = s ∸ 9
@@ -466,11 +497,21 @@ ney-notes : inRange ney (topNote ney 6) ∧ pitchKept ney (topNote ney 6) 24 84
           ∧ (holes ney 72 ≡ᵇ 0) ∧ vent ney 72 ∧ (holes ney 83 ≡ᵇ 6) ∧ (lipUp ney 83 ≡ᵇ 2) ≡ true
 ney-notes = refl
 
+-- A quena: G4 all closed, G major by the holes, the notes between by a half hole, G5 with the thumb hole, then the
+-- second register from G sharp 5 (the lowest hole half open, overblown) to G6 with all holes open.
+quena-notes : inRange quena (topNote quena 7) ∧ pitchKept quena (topNote quena 7) 31 84
+            ∧ (holes quena 67 ≡ᵇ 0) ∧ not (half quena 67) ∧ half quena 68 ∧ (holes quena 69 ≡ᵇ 1) ∧ half quena 70 ∧ (holes quena 71 ≡ᵇ 2)
+            ∧ (holes quena 72 ≡ᵇ 3) ∧ not (half quena 72) ∧ half quena 73 ∧ (holes quena 74 ≡ᵇ 4) ∧ (holes quena 76 ≡ᵇ 5) ∧ half quena 77
+            ∧ (holes quena 78 ≡ᵇ 6) ∧ (holes quena 79 ≡ᵇ 7) ∧ not (vent quena 79) ∧ (lipUp quena 79 ≡ᵇ 0)
+            ∧ vent quena 80 ∧ (holes quena 80 ≡ᵇ 0) ∧ half quena 80 ∧ (holes quena 81 ≡ᵇ 1) ∧ (holes quena 91 ≡ᵇ 7) ≡ true
+quena-notes = refl
+
 -- Brass: the second partial of the open tube (the others: 0, not used).
 secondPartial : Kind → ℕ
 secondPartial saxophone = 0
 secondPartial clarinet  = 0
 secondPartial oboe       = 0
+secondPartial quena      = 0
 secondPartial duduk     = 0
 secondPartial flute     = 0
 secondPartial kaval     = 0
@@ -526,6 +567,7 @@ closedChart halvedChart : Kind → List ℕ
 closedChart saxophone = []
 closedChart clarinet  = []
 closedChart oboe       = []
+closedChart quena      = []
 closedChart duduk     = []
 closedChart flute     = []
 closedChart kaval     = []
@@ -542,6 +584,7 @@ closedChart fujara      = []
 halvedChart saxophone = []
 halvedChart clarinet  = []
 halvedChart oboe       = []
+halvedChart quena      = []
 halvedChart duduk     = []
 halvedChart flute     = []
 halvedChart kaval     = []
@@ -575,6 +618,7 @@ overtoneChart : Kind → List ℕ
 overtoneChart saxophone   = []
 overtoneChart clarinet    = []
 overtoneChart oboe         = []
+overtoneChart quena        = []
 overtoneChart duduk       = []
 overtoneChart flute       = []
 overtoneChart kaval       = []
@@ -602,6 +646,7 @@ scaled : Kind → Bool
 scaled saxophone   = false
 scaled clarinet    = false
 scaled oboe         = false
+scaled quena        = false
 scaled duduk       = false
 scaled flute       = false
 scaled kaval       = false

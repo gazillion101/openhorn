@@ -59,6 +59,9 @@
 --  * A kaval has exactly 11 tone holes (WxControl: the bottom holes as 3, then 8 finger holes), a ney exactly 6. Both
 --    are blown across the rim; the opening left by the lips is in the file as an embouchure hole and judged as the
 --    flute's is. Pitch is counted against the kaval in D and the ney in C.
+--  * A quena (owner, 2026-12-10; ours, to confirm 2026-12-10) has exactly 7 tone holes (WxControl: 6 finger holes and
+--    the thumb hole). It is blown across a notch at the open end; the opening is in the file as an embouchure hole and
+--    judged as the flute's is. Pitch is counted against the quena in G.
 --  * The brass (WxControl: trumpet, trombone, horn, tuba) have no tone holes and no vents to open; vents a file
 --    lists are judged as for the other kinds. Pitch is counted against the instrument in its own key.
 --    The lips of a brass file may name one stretch of notes played with another lip ratio (`band`: from Hz, to Hz,
@@ -89,12 +92,13 @@ open import Data.Bool.Base using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Bool.ListAction using (all)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _∸_; _<ᵇ_; _≡ᵇ_)
-open import WxControl using (Kind; saxophone; clarinet; duduk; flute; kaval; ney; trumpet; trombone; horn; tuba; recorder; ganassi; fistula; chindinkalu; fujara; oboe; lowNote; firstTop)
+open import WxControl using (Kind; saxophone; clarinet; duduk; flute; kaval; ney; trumpet; trombone; horn; tuba; recorder; ganassi; fistula; chindinkalu; fujara; oboe; quena; lowNote; firstTop)
 
 toneHoles palmHoles : Kind → ℕ
 toneHoles saxophone = firstTop saxophone ∸ lowNote saxophone     -- one for each step of the first register
 toneHoles clarinet  = firstTop clarinet ∸ lowNote clarinet
 toneHoles oboe      = firstTop oboe ∸ lowNote oboe
+toneHoles quena     = 7                                          -- G major by the holes, and the thumb hole (WxControl)
 toneHoles duduk     = firstTop duduk ∸ lowNote duduk
 toneHoles flute     = firstTop flute ∸ lowNote flute
 toneHoles kaval     = 11                                         -- fewer holes than semitones (WxControl)
@@ -111,6 +115,7 @@ toneHoles fujara      = 0
 palmHoles saxophone = 5                  -- at most this many more above them (WxControl: palm keys)
 palmHoles clarinet  = 0
 palmHoles oboe      = 0
+palmHoles quena     = 0
 palmHoles duduk     = 0
 palmHoles flute     = 0
 palmHoles kaval     = 0
@@ -222,6 +227,10 @@ flute-at-cork-rejected = refl
 ney-valid : valid ney 40 0 0 (30 ∷ 27 ∷ 24 ∷ 22 ∷ 20 ∷ 17 ∷ []) (1 ∷ []) ∧ not (valid ney 40 0 0 (30 ∷ 27 ∷ 24 ∷ 22 ∷ 20 ∷ 17 ∷ 15 ∷ []) (1 ∷ []))
           ∧ valid kaval 40 0 0 (38 ∷ 36 ∷ 34 ∷ 30 ∷ 28 ∷ 26 ∷ 24 ∷ 22 ∷ 20 ∷ 18 ∷ 16 ∷ []) (1 ∷ []) ∧ not (valid kaval 40 0 0 (30 ∷ 27 ∷ 24 ∷ 22 ∷ 20 ∷ 17 ∷ []) (1 ∷ [])) ≡ true
 ney-valid = refl
+
+-- A quena with its 7 holes is accepted, with 6 it is not.
+quena-valid : valid quena 100 0 0 (80 ∷ 72 ∷ 65 ∷ 58 ∷ 52 ∷ 46 ∷ 40 ∷ []) (1 ∷ []) ∧ not (valid quena 100 0 0 (80 ∷ 72 ∷ 65 ∷ 58 ∷ 52 ∷ 46 ∷ []) (1 ∷ [])) ≡ true
+quena-valid = refl
 
 -- A trumpet has no holes: a file with none is accepted, with one it is not.
 brass-valid : valid trumpet 300 0 0 [] [] ∧ not (valid trumpet 300 0 0 (30 ∷ []) []) ∧ valid tuba 300 301 300 [] [] ≡ true
