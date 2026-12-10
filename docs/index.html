@@ -33,7 +33,7 @@
   .b { background: #15161a; height: 60%; z-index: 1; }
   .w.on, .b.on { background: var(--brass); }
   .w span { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 10px; color: #77746d; }
-  canvas { width: 100%; height: 120px; background: #101114; border-radius: 6px; margin-top: 12px; display: block; }
+  canvas { width: 100%; height: 220px; background: #101114; border-radius: 6px; margin-top: 12px; display: block; }
   ul { padding-left: 20px; max-width: 70ch; }
   li { margin: 4px 0; }
 </style>
@@ -63,7 +63,10 @@
     <div id="midinote" class="dim"></div>
     <div id="keys" aria-label="Keyboard"></div>
     <div class="dim" style="margin-top:8px">Hold a key and drag up to bite the reed, down to relax it. Computer keys: A W S E D F T G Y H U J K, Z and X shift the octave.</div>
-    <canvas id="scope" width="940" height="120" aria-label="Spectrum of the sound"></canvas>
+    <canvas id="scope" aria-label="Spectrum of the sound"></canvas>
+    <div class="dim" style="margin-top:6px">The spectrum: how loud the sound is at each pitch, low on the left, high on the right. The tallest
+    peaks are the harmonics of the note, numbered 1 (the note itself), 2, 3… How tall each one stands is the
+    instrument's tone colour: a flute's fall away fast, a saxophone's and a trumpet's stay strong far up. The haze between the peaks is breath noise.</div>
   </div>
 
   <h2>What you are hearing</h2>
@@ -179,7 +182,7 @@ async function choose() {
   const e = list.find((x) => x.id === $("inst").value); if (!e || !node) return;
   noteOff(); status("Loading the " + e.name.toLowerCase() + "…");
   const [model, chain] = await Promise.all([bytes(e.model), e.chain ? bytes(e.chain) : Promise.resolve(defaultChain)]);
-  cur = e; node.port.postMessage({ load: { id: e.id, model, chain } });
+  node.port.postMessage({ load: { id: e.id, model, chain } });      // cur changes when the engine says it is built
 }
 fetch("instruments.json").then((r) => r.json()).then((l) => {
   list = l; const sel = $("inst"), groups = {};
@@ -206,7 +209,7 @@ $("start").onclick = async () => {
     node = new AudioWorkletNode(ctx, "openhorn", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
     node.port.onmessage = (e) => {
       if (e.data.ready === false) status("The instrument file was refused by the engine.");
-      if (e.data.ready === true) { status(cur.name + ": ready. Play the keys below." + (/iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.audioSession ? " If you hear nothing, switch off silent mode (the switch on the side of the phone)." : "")); settings(); }
+      if (e.data.ready === true) { cur = list.find((x) => x.id === e.data.id) || cur; status(cur.name + ": ready. Play the keys below." + (/iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.audioSession ? " If you hear nothing, switch off silent mode (the switch on the side of the phone)." : "")); settings(); }
       if (e.data.load !== undefined) status("Playing. The model takes " + Math.round(e.data.load * 100) + " % of real time on this device" + (e.data.load > 0.8 ? ": too slow, expect dropouts." : "."));
     };
     analyser = new AnalyserNode(ctx, { fftSize: 4096, smoothingTimeConstant: 0.6 });
@@ -245,14 +248,59 @@ $("midi").onclick = async () => {
     $("midinote").textContent = ("The browser refused MIDI (" + err.name + (err.message ? ": " + err.message : "") + "). " + (/Firefox/.test(navigator.userAgent) ? "Firefox refuses without asking when it sees no MIDI device. Plug the device in, restart Firefox, and try again; when it sees one, it asks to add a small permission add-on, which you accept. On Ubuntu, Firefox installed as a snap may not see MIDI devices at all: use Chrome there." : "Check the site permissions at the address bar."));
   }
 };
+// The spectrum, readable: pitch across on a log scale (octaves equally wide) with note names and hertz, loudness up in
+// decibels, and the harmonics of the sounding note numbered.
+const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 function draw() {
   const c = $("scope"), g = c.getContext("2d"), bins = new Float32Array(analyser.frequencyBinCount);
+  const F0 = 60, F1 = 10000, DB0 = -100, DB1 = -10, L = 44, B = 22, T = 26;
   (function frame() {
+    const dpr = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+    if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     analyser.getFloatFrequencyData(bins);
-    g.clearRect(0, 0, c.width, c.height); g.strokeStyle = "#d69e48"; g.lineWidth = 1.5; g.beginPath();
-    const top = Math.round(8000 / (ctx.sampleRate / 2) * bins.length);
-    for (let i = 1; i < top; i++) { const x = i / top * c.width, y = (1 - (Math.max(-110, bins[i]) + 110) / 100) * c.height; i === 1 ? g.moveTo(x, y) : g.lineTo(x, y); }
+    const hz = ctx.sampleRate / analyser.fftSize;
+    const X = (f) => L + Math.log(f / F0) / Math.log(F1 / F0) * (W - L - 8), Y = (db) => T + (1 - (db - DB0) / (DB1 - DB0)) * (H - T - B);
+    g.font = "11px system-ui, sans-serif"; g.lineWidth = 1;
+    for (let db = -100; db <= -20; db += 20) {               // loudness lines
+      g.strokeStyle = "#24262c"; g.beginPath(); g.moveTo(L, Y(db)); g.lineTo(W - 8, Y(db)); g.stroke();
+      g.fillStyle = "#77746d"; g.textAlign = "right"; g.fillText(db + " dB", L - 4, Y(db) + 4);
+    }
+    g.textAlign = "center";
+    for (let oct = 2; oct <= 9; oct++) {                     // a line at every C, labelled with its octave and its hertz
+      const f = 440 * Math.pow(2, (12 * (oct + 1) - 69) / 12);
+      if (f < F0 || f > F1) continue;
+      g.strokeStyle = "#2a2c33"; g.beginPath(); g.moveTo(X(f), T); g.lineTo(X(f), H - B); g.stroke();
+      g.fillStyle = "#77746d"; g.fillText("C" + oct + "  " + (f < 1000 ? Math.round(f) + " Hz" : (f / 1000).toFixed(1) + " kHz"), X(f), H - 6);
+    }
+    g.strokeStyle = "#d69e48"; g.lineWidth = 1.5; g.beginPath();
+    const i0 = Math.ceil(F0 / hz), i1 = Math.min(bins.length - 1, Math.floor(F1 / hz));
+    let pk = i0;
+    for (let i = i0; i <= i1; i++) {
+      const y = Y(Math.max(DB0, Math.min(DB1, bins[i])));
+      i === i0 ? g.moveTo(X(i * hz), y) : g.lineTo(X(i * hz), y);
+      if (bins[i] > bins[pk]) pk = i;
+    }
     g.stroke();
+    // the sounding note: the lowest strong peak (the loudest one may be a harmonic)
+    let f0 = 0;
+    if (bins[pk] > -75) {
+      for (let i = i0 + 1; i < pk; i++) if (bins[i] > bins[pk] - 18 && bins[i] >= bins[i - 1] && bins[i] >= bins[i + 1]) { pk = i; break; }
+      const a = bins[pk - 1], b = bins[pk], d = bins[pk + 1], off = (a - d) / (2 * (a - 2 * b + d) || 1);   // between bins
+      f0 = (pk + off) * hz;
+    }
+    g.textAlign = "left"; g.fillStyle = "#e6e3dc"; g.font = "13px system-ui, sans-serif";
+    if (f0 > 0) {
+      const m = 69 + 12 * Math.log2(f0 / 440), n = Math.round(m), cents = Math.round(100 * (m - n));
+      g.fillText("Sounding " + NAMES[n % 12] + (Math.floor(n / 12) - 1) + ", " + f0.toFixed(1) + " Hz" + (Math.abs(cents) > 3 ? " (" + (cents > 0 ? "+" : "") + cents + " cents)" : ""), L, 16);
+      g.font = "11px system-ui, sans-serif"; g.textAlign = "center";
+      for (let k = 1; k * f0 < F1 && k <= 16; k++) {          // number the harmonics
+        const x = X(k * f0), i = Math.round(k * f0 / hz);
+        let v = -200; for (let j = i - 2; j <= i + 2; j++) if (bins[j] > v) v = bins[j];
+        if (v < DB0 + 8) continue;
+        g.fillStyle = k === 1 ? "#d69e48" : "#b9b5ac"; g.fillText(String(k), x, Math.max(T + 10, Y(Math.min(DB1, v)) - 5));
+      }
+    } else { g.fillStyle = "#77746d"; g.fillText("Play a note to see its spectrum", L, 16); }
     requestAnimationFrame(frame);
   })();
 }
