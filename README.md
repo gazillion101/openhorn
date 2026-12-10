@@ -15,7 +15,7 @@ MIDI wind controller in Chrome or Edge).
 Linux: build from source, below.
 Both are signed; the macOS one is notarized by Apple. Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays.
-Instrument and preset are chosen from one menu: first the instrument (four saxophones, a clarinet, a duduk, a flute, a kaval, a ney, a quena, an oboe (provisional, `synth/cone/measured/oboe/README.md`), a baroque and a renaissance recorder, a fujara played as an overtone flute without fingering (`synth/cone/measured/fujara/README.md`), drafts of a trumpet, a trombone, a French horn and a tuba, and under "Fictitious instruments" the flûtiau bourru of Boris Vian's story "L'Écrevisse" (in Russian «гнус фистула»): a small pipe with a buzzing membrane, our invention, see `synth/cone/measured/fistula/README.md`, and the chindinkalu flute of the Star Wars films as an overtone flute, see `synth/cone/measured/chindinkalu/README.md`), then one of its
+Instrument and preset are chosen from one menu: first the instrument (four saxophones, a clarinet, a duduk, a flute, a kaval, a ney, a quena, a pan flute, an oboe (provisional, `synth/cone/measured/oboe/README.md`), a baroque and a renaissance recorder, a fujara played as an overtone flute without fingering (`synth/cone/measured/fujara/README.md`), drafts of a trumpet, a trombone, a French horn and a tuba, and under "Fictitious instruments" the flûtiau bourru of Boris Vian's story "L'Écrevisse" (in Russian «гнус фистула»): a small pipe with a buzzing membrane, our invention, see `synth/cone/measured/fistula/README.md`, and the chindinkalu flute of the Star Wars films as an overtone flute, see `synth/cone/measured/chindinkalu/README.md`), then one of its
 preset tones (`rt/presets/`). Each preset is a starting position for the same controls, and every control keeps working
 from it. Each instrument brings its own pages of controls (player, horn, tuning); effects, EQ, room and audio follow.
 
@@ -110,6 +110,9 @@ The horns have no tuning table and no per-register corrections: what you hear is
   all holes open with the lip, as the players do. Both are tuned by a table and have not been compared with recordings.
 - Quena in G (`quena_v1`): a notch flute of typical sizes, not a measured one: an 18.5 mm cylinder 405 mm long, six
   finger holes and a thumb hole placed by playing the model. 67 to 91; the notes between the holes by a half hole.
+- Pan flute (`siku_v1`): an Andean siku of typical sizes, not a measured one. A stopped pipe for every key from E4 to
+  E6 (chromatic; a real siku is diatonic, in two rows): the file holds the E4 pipe, a 12 mm cylinder 250 mm long, and
+  the engine scales it to the key. The breath changes no register.
 - Recorders (`recorder_v1`, a baroque alto in F; `ganassi_v1`, a renaissance alto in G): measured originals, with the
   flute's jet across the window at a fixed distance. Fingerings are a chart with forks and a pinched thumb. The baroque
   alto plays F4 to F6; the renaissance alto's top three notes and its lowest do not speak yet.

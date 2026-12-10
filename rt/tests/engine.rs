@@ -395,6 +395,29 @@ fn quena_loads() {
     assert_eq!(place(q.kind, 92, q.top()), Place { on_horn: 80, oct: 1 });
 }
 
+/// The built-in siku (pan flute): one stopped pipe, scaled to every key from E4 to E6; no holes, no vents; it speaks its note.
+#[test]
+fn siku_loads() {
+    use openhorn_rt::control::{half, overtone, scaled, stopped};
+    use openhorn_rt::{chain::ChainParams, voice::Voice};
+    let s = Model::parse(include_str!("../siku_v1.json"), "siku").unwrap();
+    assert_eq!((s.kind, s.holes.len(), s.top(), s.vents.len()), (Kind::Siku, 0, 88, 0));
+    assert!(s.embouchure.is_some() && s.fundamental_hz.is_some() && s.free_blow.is_none());
+    for n in 64..=88u8 { assert_eq!((overtone(s.kind, n), stopped(s.kind, n), holes(s.kind, n), half(s.kind, n), vent(s.kind, n)), (1, true, 0, false, false)) }
+    assert!(scaled(s.kind) && !stopped(Kind::Quena, 70));
+    assert_eq!(place(s.kind, 52, s.top()), Place { on_horn: 64, oct: -1 });
+    assert_eq!(place(s.kind, 89, s.top()), Place { on_horn: 77, oct: 1 });
+    // A4 at a middle breath sounds A4: count the cycles of the held note
+    let mut v = Voice::new(&s, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
+    v.set_note(Some(69));
+    let x: Vec<f64> = (0..48000).map(|i| v.sample((i as f64 / 960.0).min(1.0) * 0.6, 0.0)).collect();
+    let tail = &x[24000..];
+    let mean = tail.iter().sum::<f64>() / tail.len() as f64;
+    let ups = tail.windows(2).filter(|w| w[0] - mean < 0.0 && w[1] - mean >= 0.0).count() as f64;
+    assert!(tail.iter().map(|y| (y - mean).abs()).fold(0.0, f64::max) > 1e-3, "the siku does not speak");
+    assert!((ups * 2.0 - 440.0).abs() < 12.0, "the siku's A4 sounds {} Hz", ups * 2.0);
+}
+
 /// The built-in brass drafts: no holes, no vents; the slide and the partial from the chart; each speaks.
 #[test]
 fn brass_models_load() {
