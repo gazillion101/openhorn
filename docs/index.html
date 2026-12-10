@@ -33,6 +33,7 @@
   .b { background: #15161a; height: 60%; z-index: 1; }
   .w.on, .b.on { background: var(--brass); }
   .w span { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 10px; color: #77746d; }
+  #breathview { height: 70px; }
   canvas { width: 100%; height: 220px; background: #101114; border-radius: 6px; margin-top: 12px; display: block; }
   ul { padding-left: 20px; max-width: 70ch; }
   li { margin: 4px 0; }
@@ -56,13 +57,18 @@
         <select id="inst" title="Every instrument of the native application, with its room preset. Keys and wind-controller fingerings play as on the real instrument."></select>
       </label>
       <label>Volume <input id="vol" type="range" min="0.2" max="6" step="0.1" value="2.5"></label>
-      <label>Breath <input id="breath" type="range" min="10" max="127" step="1" value="92" title="How hard the keys blow"></label>
+      <label>Breath <input id="breath" type="range" min="10" max="127" step="1" value="92" title="How hard the keys blow; move it while a note sounds to swell or fade"></label>
+      <label>Vibrato <input id="vib" type="range" min="0" max="100" step="1" value="25" title="The breath vibrato the keys play with, after the note has settled"></label>
       <button id="midi" disabled title="Play from a wind controller or any MIDI keyboard">Connect MIDI</button>
     </div>
     <div id="status">Press “Start sound”. Nothing plays until you do.</div>
     <div id="midinote" class="dim"></div>
     <div id="keys" aria-label="Keyboard"></div>
-    <div class="dim" style="margin-top:8px">Hold a key and drag up to bite the reed, down to relax it. Computer keys: A W S E D F T G Y H U J K, Z and X shift the octave.</div>
+    <canvas id="breathview" aria-label="Breath over the last seconds"></canvas>
+    <div class="dim" style="margin-top:8px">The keys blow as a player does: a tongued start, a breath that lives while the note is held, vibrato once it
+    has settled, and a taper when you let go. Slide to another key, or press the next one before letting go of the last, for a slur. On a MIDI keyboard,
+    how hard you strike sets how hard it blows. A wind controller's own breath is used as it comes. Hold a key and drag up to bite the reed, down to relax
+    it. Computer keys: A W S E D F T G Y H U J K, Z and X shift the octave. The strip above shows the breath of the last four seconds.</div>
     <canvas id="scope" aria-label="Spectrum of the sound"></canvas>
     <div class="dim" style="margin-top:6px">The spectrum: how loud the sound is at each pitch, low on the left, high on the right. The tallest
     peaks are the harmonics of the note, numbered 1 (the note itself), 2, 3… How tall each one stands is the
@@ -131,10 +137,45 @@ const LO = 48, HI = 84, BLACK = [1, 3, 6, 8, 10];
 // ---- keyboard on the page: it sends the same three MIDI messages a wind controller does
 let list = [], cur = null;
 // breath (controller 2) is scaled by the instrument's preset sensitivity, as the native application does
-const midi = (s, a, b) => { if (!node) return; if ((s & 0xF0) === 0xB0 && a === 2 && cur) b = Math.min(127, Math.round(b * cur.breath_gain)); node.port.postMessage({ midi: [s, a, b] }); };
+const trace = [];          // [time, breath] as sent, and [time, -1] at each note start, for the breath strip
+const midi = (s, a, b) => {
+  if (!node) return;
+  if ((s & 0xF0) === 0xB0 && a === 2) { if (cur) b = Math.min(127, Math.round(b * cur.breath_gain)); trace.push([performance.now(), b]); }
+  if ((s & 0xF0) === 0x90 && b > 0) trace.push([performance.now(), -1]);
+  node.port.postMessage({ midi: [s, a, b] });
+};
 const breath = () => +$("breath").value;
-function noteOn(k) { held = k; midi(0x90, k, 100); midi(0xB0, 2, breath()); paint(); }
-function noteOff() { if (held === null) return; midi(0xB0, 2, 0); midi(0xE0, 0, 64); held = null; paint(); }
+// ---- a player's breath for keys, which have none: a tongued start that overshoots a little and settles, a slow wander and
+// the lungs emptying while the note is held, vibrato once it has settled, and a taper at the end. A new key while one
+// still sounds is a slur: the breath goes on. The breath slider is live: move it during a note to swell or fade.
+const player = { on: false, rel: 0, t0: 0, vel: 1, lvl: 0, relFrom: 0, last: -1, ph1: 0, ph2: 0 };
+function noteOn(k, vel) {
+  const fresh = !player.on || player.rel > 0;
+  held = k; midi(0x90, k, 100);
+  if (fresh) Object.assign(player, { on: true, rel: 0, t0: performance.now(), vel: vel === undefined ? 1 : 0.55 + 0.45 * vel, ph1: Math.random() * 6.3, ph2: Math.random() * 6.3 });
+  paint();
+}
+function noteOff() { if (held === null && !player.on) return; held = null; paint(); if (player.on && !player.rel) { player.rel = performance.now(); player.relFrom = player.lvl; } }
+function silence() { if (player.on) { midi(0xB0, 2, 0); midi(0xE0, 0, 64); } Object.assign(player, { on: false, rel: 0, lvl: 0, last: -1 }); held = null; paint(); }
+setInterval(() => {
+  if (!player.on) return;
+  const now = performance.now(), t = (now - player.t0) / 1000;
+  let v;
+  if (player.rel) {
+    v = player.relFrom * Math.exp(-(now - player.rel) / 40);                   // the taper: about a fifth of a second
+    if (v < 1.5) { silence(); return; }
+  } else {
+    const A = 0.04 / player.vel;                                               // a harder stroke, a quicker tongue
+    const env = t < A ? 1.08 * Math.pow(t / A, 0.6) : 1 + 0.08 * Math.exp(-(t - A) / 0.15);
+    const wander = 0.025 * Math.sin(1.4 * t + player.ph1) + 0.015 * Math.sin(3.9 * t + player.ph2);
+    const empty = Math.max(0.88, 1 - 0.01 * t);
+    const vd = (+$("vib").value / 100) * 0.09 * Math.min(1, Math.max(0, (t - 0.45) / 0.7));
+    v = breath() * player.vel * env * (1 + wander) * empty * (1 + vd * Math.sin(2 * Math.PI * 5.3 * t));
+  }
+  v = Math.max(1, Math.min(127, Math.round(v)));
+  player.lvl = v;
+  if (v !== player.last) { player.last = v; midi(0xB0, 2, v); }
+}, 10);
 function bend(units) { const v = Math.max(0, Math.min(16383, Math.round(units) + 8192)); midi(0xE0, v & 127, v >> 7); }
 function paint() { for (const el of $("keys").children) el.classList.toggle("on", +el.dataset.k === held); }
 (function build() {
@@ -172,7 +213,7 @@ addEventListener("keydown", (e) => {
   if (i >= 0 && c.length === 1) { down = c; noteOn(60 + 12 * octave + i); }
 });
 addEventListener("keyup", (e) => { if (e.key.toLowerCase() === down) { down = null; noteOff(); } });
-addEventListener("blur", () => { down = null; noteOff(); });      // never leave a note hanging when the page loses focus
+addEventListener("blur", () => { down = null; silence(); });      // never leave a note hanging when the page loses focus
 
 // ---- settings
 function settings() { if (node && cur) node.port.postMessage({ set: { transpose: cur.transpose, size: cur.size, volume: +$("vol").value, bare: $("bare").getAttribute("aria-pressed") === "true" } }); }
@@ -180,7 +221,8 @@ const bytes = async (u) => { const r = await fetch(u); if (!r.ok) throw new Erro
 let defaultChain = null;
 async function choose() {
   const e = list.find((x) => x.id === $("inst").value); if (!e || !node) return;
-  noteOff(); status("Loading the " + e.name.toLowerCase() + "…");
+  silence(); status("Loading the " + e.name.toLowerCase() + "…");
+  $("vib").value = e.family === "Flutes" ? 40 : e.family === "Brass" ? 12 : 22;     // a flute player's breath vibrato is deeper
   const [model, chain] = await Promise.all([bytes(e.model), e.chain ? bytes(e.chain) : Promise.resolve(defaultChain)]);
   node.port.postMessage({ load: { id: e.id, model, chain } });      // cur changes when the engine says it is built
 }
@@ -222,19 +264,19 @@ $("start").onclick = async () => {
     draw();
   } catch (err) { status("Could not start: " + err.message); $("start").disabled = false; if (ctx) ctx.close(); ctx = null; }
 };
-// A wind controller sends breath (controller 2) itself. A keyboard never does, so its keys blow at the slider's breath,
-// and the last key still held sounds when another is let go.
+// A wind controller sends breath (controller 2) itself, and everything it sends goes through as it is. A keyboard never
+// does: its keys blow with the player's breath above, its velocity setting how hard, and the last key still held sounds
+// when another is let go (a slur).
 const devices = {};
 function fromDevice(id, d) {
   if (d.length < 2 || d[0] < 0x80 || d[0] >= 0xF0) return;
   const dev = devices[id] || (devices[id] = { wind: false, down: [] }), kind = d[0] >> 4, a = d[1], b = d.length > 2 ? d[2] : 0;
-  if (kind === 11 && a === 2) dev.wind = true;
-  midi(d[0], a, b);
-  if (dev.wind || (kind !== 8 && kind !== 9)) return;
+  if (kind === 11 && a === 2 && !dev.wind) { dev.wind = true; Object.assign(player, { on: false, rel: 0, last: -1 }); }
+  if (dev.wind || (kind !== 8 && kind !== 9)) { midi(d[0], a, b); return; }
   dev.down = dev.down.filter((k) => k !== a);
-  if (kind === 9 && b > 0) { dev.down.push(a); midi(0xB0, 2, breath()); }
-  else if (dev.down.length) midi(0x90, dev.down[dev.down.length - 1], 100);
-  else midi(0xB0, 2, 0);
+  if (kind === 9 && b > 0) { dev.down.push(a); noteOn(a, b / 127); }
+  else if (dev.down.length) noteOn(dev.down[dev.down.length - 1]);
+  else noteOff();
 }
 $("midi").onclick = async () => {
   try {
@@ -301,8 +343,31 @@ function draw() {
         g.fillStyle = k === 1 ? "#d69e48" : "#b9b5ac"; g.fillText(String(k), x, Math.max(T + 10, Y(Math.min(DB1, v)) - 5));
       }
     } else { g.fillStyle = "#77746d"; g.fillText("Play a note to see its spectrum", L, 16); }
+    strip();
     requestAnimationFrame(frame);
   })();
+}
+function strip() {
+  const c = $("breathview"), g = c.getContext("2d"), dpr = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight, L = 44, SPAN = 4000;
+  if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const now = performance.now(), X = (t) => L + (1 - (now - t) / SPAN) * (W - L - 8), Y = (v) => 6 + (1 - v / 127) * (H - 12);
+  while (trace.length > 2 && trace[1][0] < now - SPAN) trace.shift();
+  g.font = "11px system-ui, sans-serif"; g.textAlign = "right"; g.lineWidth = 1;
+  for (const v of [0, 64, 127]) { g.strokeStyle = "#24262c"; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - 8, Y(v)); g.stroke(); }
+  g.fillStyle = "#77746d"; g.fillText("breath", L - 4, Y(64) + 4); g.fillText("127", L - 4, Y(127) + 8); g.fillText("0", L - 4, Y(0));
+  g.strokeStyle = "#d69e48"; g.lineWidth = 1.5; g.beginPath();
+  let v = 0, started = false;
+  for (const [t, b] of trace) {
+    if (b < 0) continue;
+    const x = Math.max(L, X(t));
+    if (!started) { g.moveTo(x, Y(b)); started = true; } else { g.lineTo(x, Y(v)); g.lineTo(x, Y(b)); }
+    v = b;
+  }
+  if (started) g.lineTo(W - 8, Y(v));
+  g.stroke();
+  g.fillStyle = "#e6e3dc";
+  for (const [t, b] of trace) if (b < 0 && t > now - SPAN) g.fillRect(X(t) - 0.5, 2, 1.5, 6);   // each note start
 }
 </script>
 </body>
