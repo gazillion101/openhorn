@@ -93,10 +93,14 @@ Instrument Samples.
 The horns have no tuning table and no per-register corrections: what you hear is the geometry, the reed and one embouchure.
 
 - Low D and its neighbours can jump an octave on a hard attack, as on a real horn played with one fixed embouchure.
-- The tenor's lowest notes start in the wrong register more often than a real tenor's (2026-12: work in progress). The
-  engine's physics passes the published test (Colinot et al. 2021, below): with the published reed its lowest seven
-  notes start in the first register 28–88 % of the time. The fault is in how the player's breath and lip are mapped
-  onto pressure and reed opening.
+- The reed is fitted to playing, not measured. The engine passes the published start test (Colinot et al. 2021,
+  below): with the published reed the tenor's lowest seven notes start in the first register 28–88 % of the time.
+  But the published reed values come from one low note, and on every note they flatten the second register by
+  100–200 cents against the first: octaves some 100 cents narrow, which no real horn plays. So the horns keep a reed
+  fitted to playing (resonance well above the notes, a facing it wraps onto), whose octaves stay within about 10 cents.
+  Measuring the reed note by note while playing is what the instrumented mouthpiece (`hardware/mouthpiece/`) is for.
+- A few tenor notes (44, 66, 76) sometimes start wrong in ordinary playing (tongued or swelled, soft or medium breath);
+  slips at full breath or on an abrupt breath step are kept as the horn's expression.
 - The bottom of the tone is thinner than a real alto's (the bands below 600 Hz are 3-9 dB low).
 - Soft playing is brighter and noisier than a real alto.
 - Tuning is within about 16 cents on the alto and 18 on the soprano; the tenor goes up to 48 cents flat at the top of
@@ -182,7 +186,11 @@ The model and its checks follow these papers. Each entry says what we took from 
   first register, double two-step, then second register. Used to judge our resonators and our start checks.
 - A. Muñoz Arancón, B. Gazengel, J.-P. Dalmont and E. Conan, "Estimation of saxophone reed parameters during
   playing", *J. Acoust. Soc. Am.* 139(5), 2754–2765 (2016). The reed measured while playing (resonance 672 Hz, damping
-  0.88, stiffness 4.8 MPa per metre), used by `synth/takes/fit_reed.py`.
+  0.88, stiffness 4.8 MPa per metre). Our engine with these values passes the published start test, but they flatten
+  the second register too far to play the whole range (see Known faults); `synth/takes/fit_reed.py` tries them.
+- F. Avanzini and M. van Walstijn, "Modelling the mechanical response of the reed-mouthpiece-lip system of a
+  clarinet. Part I. A one-dimensional distributed model", *Acta Acustica united with Acustica* 90(3), 537–547 (2004):
+  the reed growing stiffer as it wraps onto the curved facing, the idea behind our facing law (`Params::lay_c`).
 - P. Gaillard, M. Koehl and B. Gazengel, review of single-reed models, *Acta Acustica* (2024),
   doi:10.1051/aacus/2024050: its tables of reed values (Table A7) are where we found the figures above.
 - J.-M. Chen, J. Smith and J. Wolfe, "Saxophone acoustics: introducing a compendium of impedance and sound spectra",
