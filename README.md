@@ -111,7 +111,14 @@ The horns have no tuning table and no per-register corrections: what you hear is
 - Against the measured input impedance of a tenor (UNSW; `synth/cone/measured/unsw_tenor.py`), our tenor's
   resonances fall within about 10 cents of each other as measured, but stand too tall: the first 1.3-2 times the
   measured height, the third often 2-4 times. Our horn loses too little, the more so the higher the frequency, which
-  makes the upper registers too easy to fall into.
+  makes the upper registers too easy to fall into. The engine's own impedance (`rt/target/release/zin_engine HORN.json
+  N_OPEN`, a pulse of flow into the bore with the reed held shut) showed the same, more so. Two losses were missing:
+  an open tone hole radiates (its end, like the bell's, a mass of air in parallel with the radiation resistance;
+  `hole_rad`), and a closed hole's air is reached through a lossy throat (`closed_loss`, the loss tangent at 300 Hz).
+  With both, and the wall friction x1.8, the engine's resonance heights fall within about 0.3 in log of the measured
+  (0.9 before), and the low notes, with every hole closed, no longer stand out. `tenor_v7.json` is that tenor,
+  voiced again: octaves -6 cents (median), 7 faults in ordinary playing. Ours, to confirm (2026-12-11): the
+  closed-hole loss and the wall factor are fitted, not derived.
 - A few tenor notes (44, 66, 76) sometimes start wrong in ordinary playing (tongued or swelled, soft or medium breath);
   slips at full breath or on an abrupt breath step are kept as the horn's expression.
 - The bottom of the tone is thinner than a real alto's (the bands below 600 Hz are 3-9 dB low).

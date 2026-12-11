@@ -527,3 +527,40 @@ fn recorder_models_load() {
     }
     assert_eq!((chart(Kind::Recorder, 70), chart(Kind::Recorder, 81), chart(Kind::Flute, 70)), (Some((251, 0)), Some((124, 128)), None));
 }
+
+/// Open holes that radiate and closed holes that lose through their throat (Model::hole_rad, closed_loss): the
+/// resonances stand lower (the energy of a pulse of flow dies away sooner), and a note still plays, without a reset.
+#[test]
+fn hole_losses_lower_the_resonances() {
+    use openhorn_rt::{chain::ChainParams, voice::Voice};
+    let base = Model::parse(include_str!("../tenor_v5.json"), "tenor").unwrap();
+    let ring = |m: &Model, n_open: usize| -> f64 {
+        let mut e = Engine::new(m, 0.0);
+        e.set_params(&m.params);
+        e.set_fingering(n_open, None, true);
+        e.tongue_on = true;
+        let d = Drive { pm: 0.0, h: m.params.H_mf, qr: m.params.qr_mf, lip_pos: 1.0 };
+        let mut late = 0.0;
+        for k in 0..(0.3 * FS) as usize {
+            e.probe_u = if k < 8 { 1e-6 } else { 0.0 };
+            e.step(d);
+            if k as f64 > 0.1 * FS { late += e.p0() * e.p0() }
+        }
+        late
+    };
+    let mut lossy = base.clone();
+    lossy.hole_rad = true;
+    lossy.closed_loss = 0.2;
+    for n_open in [1usize, 7, 14] {
+        assert!(ring(&lossy, n_open) < 0.8 * ring(&base, n_open), "{n_open} holes open");
+    }
+    let m = Model::parse(include_str!("../tenor_v7.json"), "tenor").unwrap();
+    assert!(m.hole_rad && m.closed_loss > 0.0);
+    for note in [48u8, 60, 72] {
+        let mut v = Voice::new(&m, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
+        v.set_note(Some(note));
+        let x: Vec<f64> = (0..48000).map(|_| v.sample(0.6, 0.0)).collect();
+        assert!(x.iter().all(|a| a.is_finite()) && x[24000..].iter().map(|a| a * a).sum::<f64>() > 1e-4, "note {note}");
+        assert_eq!(v.resets(), 0, "note {note}");
+    }
+}

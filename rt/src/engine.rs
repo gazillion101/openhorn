@@ -400,6 +400,17 @@ pub struct Model {
     /// large in a narrow register vent. 0 = off (models up to v4).
     #[serde(default)]
     pub hole_nl: f64,
+    /// An open tone hole radiates: its outer end is the end inertance (0.6 radius) in parallel with rho c / its area,
+    /// as the bell's (alto.py's end). false = a plain inertance, no radiation loss (models up to tenor v6).
+    /// Fitted to UNSW's measured tenor impedance (synth/cone/measured/unsw_tenor.py), 2026-12-11.
+    #[serde(default)]
+    pub hole_rad: bool,
+    /// A closed tone hole's air is reached through a lossy throat (the pad's seat, felt, leather): a resistance in
+    /// series with the closed chimney, given as the loss tangent it makes at 300 Hz (resistance x 2 pi 300 Hz x the
+    /// chimney's compliance). 0 = a lossless volume added to the bore (models up to tenor v6). Fitted to UNSW's
+    /// measured tenor impedance: about 0.4. Ours, to confirm (2026-12-11).
+    #[serde(default)]
+    pub closed_loss: f64,
     /// Output level of this model relative to the v4 alto (1.0), so that models are equally loud at full breath.
     #[serde(default = "one")]
     pub out_gain: f64,
@@ -626,6 +637,14 @@ pub struct Engine {
     hb: Vec<f64>,
     lh: Vec<f64>,
     hvol: Vec<f64>,
+    /// Open-hole radiation (Model::hole_rad): end inertance and radiation resistance per hole, the flow through the end
+    /// inertance, and the decay per step of that flow toward the hole's (exp(-DT R/L)).
+    h_le: Vec<f64>,
+    h_ul: Vec<f64>,
+    h_dec: Vec<f64>,
+    /// Closed-hole loss (Model::closed_loss): the throat's resistance per hole and the chimney's pressure.
+    c_r: Vec<f64>,
+    c_p: Vec<f64>,
     target: Vec<bool>,
     /// A tone hole held half open (a kaval's or a ney's note between two holes), and how far open that is.
     half: Option<usize>,
@@ -702,6 +721,9 @@ pub struct Engine {
     /// and pressure builds in the mouth; let go, the reed springs open against it and the note speaks at once, as a
     /// tongued note does, instead of growing from nothing out of a rising breath. Set by a player of keys (Voice::set_tongue).
     pub tongue_on: bool,
+    /// A volume flow (m^3/s) added to the reed's at the top of the bore: for measuring the horn's input impedance
+    /// with the reed held shut (`zin_engine`). 0 in playing.
+    pub probe_u: f64,
     /// How far the tongue still holds the reed shut (1 held, 0 free), and how fast it comes away once let go (ms):
     /// a tongue peels off the reed over a few milliseconds; snapped off at once, the burst throws a low note into a higher register.
     tongue_hold: f64,
@@ -727,6 +749,9 @@ pub struct Engine {
 }
 
 impl Engine {
+    /// The pressure in the top cell of the bore (Pa), where the reed is.
+    pub fn p0(&self) -> f64 { self.p[0] as f64 }
+
     pub fn new(m: &Model, pad_time: f64) -> Engine {
         let n = m.n_cells;
         let (c, rho) = air(m.air_c);
@@ -766,6 +791,10 @@ impl Engine {
         // closed tone holes add their chimney volume; closed vents are taken as sealed flush (no volume)
         let hvol: Vec<f64> = (0..nh).map(|j| if j < m.holes.len() { sho[j] * t_closed } else { 0.0 }).collect();
         let nl: Vec<f64> = (0..nh).map(|j| m.hole_nl * rho / (sho[j] * sho[j] * lh[j])).collect();
+        let h_le: Vec<f64> = (0..nh).map(|j| if m.hole_rad { rho * 0.6 * hb[j] / sho[j] } else { 0.0 }).collect();
+        let h_dec: Vec<f64> = (0..nh).map(|j| if m.hole_rad { (-DT * (rho * c / sho[j]) / h_le[j]).exp() } else { 1.0 }).collect();
+        let c_r: Vec<f64> = (0..nh).map(|j| if m.closed_loss > 0.0 && hvol[j] > 0.0 {
+            m.closed_loss / (2.0 * PI * 300.0 * hvol[j] / (rho * c * c)) } else { 0.0 }).collect();
         let a = rp[n];
         let se = PI * a * a;
         let mut e = Engine {
@@ -788,6 +817,11 @@ impl Engine {
             hb,
             lh,
             hvol,
+            h_ul: vec![0.0; nh],
+            h_le,
+            h_dec,
+            c_p: vec![0.0; nh],
+            c_r,
             target: vec![false; nh],
             half: None,
             goals: None,
@@ -847,6 +881,7 @@ impl Engine {
             held: false,
             since_tongue: 1.0,
             tongue_on: false,
+            probe_u: 0.0,
             tongue_hold: 0.0,
             tongue_ms: 4.0,
             jet_goal: 440.0,
@@ -892,7 +927,7 @@ impl Engine {
             self.cap[self.hnode[j]] = self.cap_base[self.hnode[j]];
         }
         for j in 0..self.hnode.len() {
-            self.cap[self.hnode[j]] += (1.0 - self.open[j]) * self.hvol[j];       // holes may share a node
+            if self.c_r[j] == 0.0 { self.cap[self.hnode[j]] += (1.0 - self.open[j]) * self.hvol[j] }      // holes may share a node
         }
         if !self.kcap.is_empty() {
             for j in 0..self.hnode.len() {
@@ -1075,6 +1110,7 @@ impl Engine {
             self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
             ur *= 1.0 + self.reed_noise * self.noise_gain * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
         }
+        ur += self.probe_u;
         // flows (u_new = s1*u - s2*(p[i+1]-p[i]) - DT*a_phys*acc/r, acc from the 5 loss sections on the old u)
         if self.a_phys > 0.0 {
             self.acc.iter_mut().for_each(|a| *a = 0.0);
@@ -1102,7 +1138,17 @@ impl Engine {
             let o = self.open[j];
             if o > 0.0 {
                 let closing = if self.half == Some(j) || self.goals.map_or(false, |(_, h)| j < 8 && h >> j & 1 == 1) { 0.0 } else { (1.0 - o) * 3000.0 };      // a pad on its way; a finger half over a hole stays
-                self.uh[j] += DT * (o * self.p[self.hnode[j]] as f64 / self.lh[j] - (self.a_lo / self.hb[j] + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs());
+                if self.h_le[j] > 0.0 {
+                    // the end: its inertance carries h_ul, the rest of the hole's flow goes out as radiation; the end's
+                    // pressure is what moves h_ul this step (exact for a held hole flow, so stable at any hole size)
+                    let ul = self.uh[j] + (self.h_ul[j] - self.uh[j]) * self.h_dec[j];
+                    let pe = self.h_le[j] * (ul - self.h_ul[j]) / DT;
+                    self.h_ul[j] = ul;
+                    let li = self.lh[j] - self.h_le[j];
+                    self.uh[j] += DT * ((o * self.p[self.hnode[j]] as f64 - pe) / li - (self.a_lo / self.hb[j] + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs() * self.lh[j] / li);
+                } else {
+                    self.uh[j] += DT * (o * self.p[self.hnode[j]] as f64 / self.lh[j] - (self.a_lo / self.hb[j] + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs());
+                }
                 if self.ring.is_empty() {
                     rad += self.uh[j];
                 } else {
@@ -1253,6 +1299,20 @@ impl Engine {
                 let nd = self.hnode[j];
                 self.p[nd] -= self.kcap[nd] * self.uh[j] as Fl;
             }
+            if self.c_r[j] > 0.0 {
+                // the closed part of the chimney, reached through its throat's resistance: its pressure relaxes toward
+                // the bore's (exactly, for the bore's pressure held over the step), and the air that moved is the flow
+                let nd = self.hnode[j];
+                let cc = (1.0 - self.open[j]) * self.hvol[j] / (self.rho * self.c * self.c);
+                if cc > 0.0 {
+                    let pc = self.p[nd] as f64 + (self.c_p[j] - self.p[nd] as f64) * (-DT / (self.c_r[j] * cc)).exp();
+                    let q = cc * (pc - self.c_p[j]) / DT;
+                    self.c_p[j] = pc;
+                    self.p[nd] -= self.kcap[nd] * q as Fl;
+                } else {
+                    self.c_p[j] = self.p[nd] as f64;
+                }
+            }
         }
         if let Some(e) = &self.emb {
             self.p[e.node] -= self.kcap[e.node] * self.e_u as Fl;
@@ -1389,6 +1449,8 @@ impl Engine {
         self.p.iter_mut().for_each(|x| *x = 0.0);
         self.u.iter_mut().for_each(|x| *x = 0.0);
         self.uh.iter_mut().for_each(|x| *x = 0.0);
+        self.h_ul.iter_mut().for_each(|x| *x = 0.0);
+        self.c_p.iter_mut().for_each(|x| *x = 0.0);
         self.aq.iter_mut().for_each(|x| *x = 0.0);
         self.ap.iter_mut().for_each(|x| *x = 0.0);
         for z in self.z.iter_mut() {
