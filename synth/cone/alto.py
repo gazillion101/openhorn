@@ -285,8 +285,9 @@ def add_palm(N, order, bore, radii, apex=0, bmin=0.4, bmax=0.98, n1=600, voicing
 
 # ---------------------------------------------------------------- time domain
 @numba.njit(cache=True)
-def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=False, a_phys=0.0, sched_t=None, sched_open=None, napex=0, hole_nl=0.0, lay=0.0, rnoise=0.0, layc=0.0, rp=None, rh=None, X0=R0 / TAN, VMP=VMP, T_HOLE=T_HOLE, T_CLOSED=-1.0, c=C, rho=RHO, ec=0.61, ldel=None, rspan=1, rfrac=0.0):
-    """drive_flow: pm is a volume flow injected at the mouthpiece (no reed) -> p[0] gives the input impedance."""
+def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=False, a_phys=0.0, sched_t=None, sched_open=None, napex=0, hole_nl=0.0, lay=0.0, rnoise=0.0, layc=0.0, rp=None, rh=None, X0=R0 / TAN, VMP=VMP, T_HOLE=T_HOLE, T_CLOSED=-1.0, c=C, rho=RHO, ec=0.61, ldel=None, rspan=1, rfrac=0.0, kc=0.0):
+    """kc > 0: the reed's contact with the facing as Colinot et al. 2021 (rt Params::contact_kc), in place of lay and layc.
+    drive_flow: pm is a volume flow injected at the mouthpiece (no reed) -> p[0] gives the input impedance."""
     n = len(pm); nh = len(hnode); hopen = hopen0.copy(); si = 0
     xs = np.arange(N + 1) * DX; xh = (np.arange(N) + 0.5) * DX
     if rp is None: rp = R0 + TAN * xs; rh = R0 + TAN * xh
@@ -332,15 +333,18 @@ def run(N, hnode, hb, hopen0, pm, H, wr, qr, pM, a_lo, a_hi, wid, drive_flow=Fal
         # lay > 0: the reed rolls onto the curved facing once it is half closed (uniform beam, uniform pressure, facing of
         # constant curvature): spring force K*y up to H/2, then K*H^2/(4*gap); near full closure it continues as a straight line (end stop)
         ys = y
-        if lay > 0.0 and y > 0.5 * H:
+        if kc > 0.0: pass
+        elif lay > 0.0 and y > 0.5 * H:
             gap = H - y; gm = 0.5 * H / np.sqrt(kstop)
             ys = H * H / (4.0 * gap) if gap > gm else H * H / (4.0 * gm) + kstop * (gm - gap)
         # layc > 1: the usual lumped form of the same thing for a reed that does shut: extra contact force growing with the
         # square of the travel past half closure, sized so the reed closes at layc times the linear closing pressure
-        if lay == 0.0 and layc > 1.0 and y > 0.5 * H:
+        if kc == 0.0 and lay == 0.0 and layc > 1.0 and y > 0.5 * H:
             q = (min(y, H) - 0.5 * H) / (0.5 * H); ys = y + (layc - 1.0) * H * q * q
         f = dp / mu - qr * wr * v - wr * wr * ys
-        if lay == 0.0 and y > H: f -= kstop * wr * wr * (y - H)
+        if kc > 0.0:
+            if y > H: f -= kc * wr * wr * (y - H) ** 2 / H
+        elif lay == 0.0 and y > H: f -= kstop * wr * wr * (y - H)
         v += DT * f; y += DT * v
         h = H - y; ur = 0.0
         if drive_flow: ur = pm[k]

@@ -128,6 +128,11 @@ pub struct Params {
     /// to, so a tighter lip means a stiffer reed that lands on the lay more gently.
     #[serde(default)]
     pub tip_open: f64,
+    /// > 0: the reed meets the facing as in Colinot et al. 2021 (Acta Acustica 5, 33, eq. 4): a linear spring up to
+    /// closure, then a contact force of `contact_kc` times the reed's stiffness times (travel past closure)^2 / opening;
+    /// the reed beds into the facing (their value: 100). Replaces `lay` and `lay_c` when set.
+    #[serde(default)]
+    pub contact_kc: f64,
     #[serde(default = "one")]
     pub vent_open: f64,
     #[serde(default = "hundred")]
@@ -618,6 +623,7 @@ pub struct Engine {
     rs: i64,
     lay_c: f64,
     tip_open: f64,
+    contact_kc: f64,
     a_lo: f64,
     a_phys: f64,
     wid: f64,
@@ -776,6 +782,7 @@ impl Engine {
             rs: 12345,
             lay_c: m.params.lay_c,
             tip_open: m.params.tip_open,
+            contact_kc: m.params.contact_kc,
             a_lo: m.params.a_lo,
             a_phys: m.params.a_phys,
             wid: m.params.wid,
@@ -959,11 +966,13 @@ impl Engine {
         // end stop stiffness in units of the reed's own; the newer reed laws keep it inside what the time step can carry
         let kstop = if self.lay > 0.0 || self.lay_c > 1.0 { (1.4 / (wr * DT)).powi(2).min(100.0) } else { 100.0 };
         let mut ys = self.y;
-        if self.lay > 0.0 && self.y > 0.5 * d.h {
+        if self.contact_kc > 0.0 {
+        } else if self.lay > 0.0 && self.y > 0.5 * d.h {
             let (gap, gm) = (d.h - self.y, 0.5 * d.h / kstop.sqrt());
             ys = if gap > gm { d.h * d.h / (4.0 * gap) } else { d.h * d.h / (4.0 * gm) + kstop * (gm - gap) };
         }
-        if self.lay == 0.0 && self.lay_c > 1.0 && self.tip_open > 0.0 {
+        if self.contact_kc > 0.0 {
+        } else if self.lay == 0.0 && self.lay_c > 1.0 && self.tip_open > 0.0 {
             // the lip has pressed the reed from the open tip (h0) to the opening played (d.h); the spring force is the
             // facing curve taken at the reed's whole displacement, less what the lip's force holds
             let h0 = self.tip_open.max(d.h);
@@ -979,7 +988,9 @@ impl Engine {
         // and the lip far in: the model blew up and was reset some 300 times a second)
         let damp = (d.qr * wr).min(1.0 / DT);
         let mut f = dp / mu - damp * self.v - wr * wr * ys;
-        if self.lay == 0.0 && self.y > d.h {
+        if self.contact_kc > 0.0 {
+            if self.y > d.h { f -= self.contact_kc * wr * wr * (self.y - d.h) * (self.y - d.h) / d.h; }
+        } else if self.lay == 0.0 && self.y > d.h {
             f -= kstop * wr * wr * (self.y - d.h);
         }
         self.v += DT * f;
@@ -1272,6 +1283,7 @@ impl Engine {
         self.reed_noise = par.reed_noise;
         self.lay_c = par.lay_c;
         self.tip_open = par.tip_open;
+        self.contact_kc = par.contact_kc;
         self.wid = par.wid;
         if par.a_lo != self.a_lo || par.a_phys != self.a_phys {
             self.a_lo = par.a_lo;
