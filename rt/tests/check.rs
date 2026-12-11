@@ -32,3 +32,21 @@ fn reed_strength_keeps_the_effort() {
     assert!(hard.k_reed > own.k_reed && soft.k_reed < own.k_reed);
     assert!((hard.k_reed / own.k_reed - 1.1f64.powi(2)).abs() < 1e-12);
 }
+
+#[test]
+fn a_horn_loaded_with_a_reed_plays_that_reed() {
+    // a preset or horn file that names a reed (or a cork setting) sounds as if it had been chosen while playing
+    use openhorn_rt::{engine::Model, voice::Voice, chain::ChainParams};
+    let mut m = Model::load("tenor_v5.json").unwrap();
+    let play = |v: &mut Voice| -> Vec<f64> { v.set_note(Some(60)); (0..4800).map(|_| v.sample(0.6, 0.0)).collect() };
+    let mut own = Voice::new(&m, 3.0, 2.0, ChainParams::default());
+    let a = play(&mut own);
+    m.params.reed_strength = 4.0;
+    m.params.cork_dv = 0.4e-6;
+    let mut loaded = Voice::new(&m, 3.0, 2.0, ChainParams::default());
+    let mut chosen = Voice::new(&Model { params: Model::load("tenor_v5.json").unwrap().params, ..m.clone() }, 3.0, 2.0, ChainParams::default());
+    chosen.set_params(&m.params);
+    let (b, c) = (play(&mut loaded), play(&mut chosen));
+    assert_eq!(b, c);
+    assert_ne!(a, b);
+}

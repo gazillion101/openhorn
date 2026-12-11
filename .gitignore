@@ -7,3 +7,4 @@ __pycache__/
 *.flac
 *.mp3
 *.mp4
+/data/

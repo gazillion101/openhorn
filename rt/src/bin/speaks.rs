@@ -1,5 +1,5 @@
 //! The start check (openhorn_rt::check) from the command line: every note of a horn started five ways at three breaths.
-//! usage: speaks MODEL.json [--threads N] [--reed S]       prints a row per note (. = clean, otherwise the wrong starts), then totals
+//! usage: speaks MODEL.json [--threads N] [--reed S] [--notes A-B]       prints a row per note (. = clean, otherwise the wrong starts), then totals
 use openhorn_rt::check::{self, Horn};
 use openhorn_rt::engine::{Model, Params};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
@@ -22,8 +22,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4));
     let h = Horn { model: &model, params: &model.params, size: model.pitch };
     let t0 = std::time::Instant::now();
-    let rows = check::run(&h, threads, &AtomicUsize::new(0), &AtomicBool::new(false));
-    for n in check::notes(&model, model.pitch) {
+    // --notes A-B: only these sounding notes
+    let range = match a.iter().position(|x| x == "--notes").and_then(|i| a.get(i + 1)) {
+        Some(v) => { let (lo, hi) = v.split_once('-').unwrap_or((v, v)); lo.parse::<u8>()?..=hi.parse::<u8>()? }
+        None => check::notes(&model, model.pitch),
+    };
+    let rows = check::run_notes(&h, range.clone(), threads, &AtomicUsize::new(0), &AtomicBool::new(false));
+    for n in range {
         let tag: Vec<String> = rows.iter().filter(|r| r.note == n && r.wrong()).map(|r| format!("{}{}:{}", r.start.name(), r.breath, r.verdict.short())).collect();
         println!("{n:3}  {}", if tag.is_empty() { ".".into() } else { tag.join(" ") });
     }

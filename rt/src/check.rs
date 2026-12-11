@@ -213,8 +213,13 @@ impl Row {
 /// Every start of every note of the horn, on `threads` threads. `done` counts the starts judged so far (for a progress
 /// bar), `stop` ends it early (the rows judged by then are returned).
 pub fn run(h: &Horn, threads: usize, done: &std::sync::atomic::AtomicUsize, stop: &std::sync::atomic::AtomicBool) -> Vec<Row> {
+    run_notes(h, notes(h.model, h.size), threads, done, stop)
+}
+
+/// As `run`, on the given notes only.
+pub fn run_notes(h: &Horn, notes: impl Iterator<Item = u8>, threads: usize, done: &std::sync::atomic::AtomicUsize, stop: &std::sync::atomic::AtomicBool) -> Vec<Row> {
     use std::sync::atomic::Ordering;
-    let jobs: Vec<(u8, Start, f64)> = notes(h.model, h.size).flat_map(|n| STARTS.iter().flat_map(move |&s| BREATHS.iter().map(move |&b| (n, s, b)))).collect();
+    let jobs: Vec<(u8, Start, f64)> = notes.flat_map(|n| STARTS.iter().flat_map(move |&s| BREATHS.iter().map(move |&b| (n, s, b)))).collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let out = std::sync::Mutex::new(Vec::with_capacity(jobs.len()));
     std::thread::scope(|sc| {
