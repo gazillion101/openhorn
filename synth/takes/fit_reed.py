@@ -3,7 +3,7 @@
 4.8e6 Pa/m, damping 0.88; also used by Colinot et al. 2021 for the alto); the lip stays where those were measured
 (lip_pos 1) and the reed as wide as the model has it. Free: the breath pressures and reed openings at three breaths
 (the opening growing with the breath, as a player's does), the lip damping at three breaths (0.5 .. 1.5 around the
-measured 0.88), the facing curve, and the two register vents (size and places), which no figure fixes.
+measured 0.88) and the two register vents (size and places), which no figure fixes.
 Cost: the start check (speaks.weighted: every note started five ways at three breaths) plus 0.2 times the steady fit
 of tune_reed.py (pitch of every note, cold and slurred, at three breaths; loudness held to the starting horn's).
 Run from rt/:  python ../synth/takes/fit_reed.py HORN.json OUT.json [evals=150] [--fr 672] [--k 4.8e6]
@@ -25,11 +25,12 @@ REF = None             # the loudness to hold: the horn as it was (set in __main
 #    qr_pp, qr_mf, qr_ff (absolute 0.5 .. 1.5), lay_c (log2 factor +-1), vent radius (log2 +-0.6), vent nodes (log2 +-0.15)
 LO = np.array([-1, -1, -1, -2, 0, 0, 0.5, 0.5, 0.5, -1, -0.6, -0.15, -0.15])
 HI = np.array([1, 1, 1, 2, 2, 2, 1.5, 1.5, 1.5, 1, 0.6, 0.15, 0.15])
+LO[9] = HI[9] = 0.0     # lay_c: unused with the published contact (Params::contact_kc)
 
 
 def build(z):
     v = LO + np.clip(z, 0, 1) * (HI - LO); m = json.loads(json.dumps(m0)); p = m["params"]; q = m0["params"]
-    p["fr"], p["k_reed"], p["lip_pos"] = FR, K, 1.0
+    p["fr"], p["k_reed"], p["lip_pos"], p["contact_kc"] = FR, K, 1.0, 100.0     # the published reed and its contact
     for k, d in zip(("g_pp", "g_mf", "g_ff"), v[:3]): p[k] = q[k] * 2 ** d
     p["H_pp"] = q["H_pp"] * 2 ** v[3]; p["H_mf"] = p["H_pp"] * 2 ** v[4]; p["H_ff"] = p["H_mf"] * 2 ** v[5]
     p["qr_pp"], p["qr_mf"], p["qr_ff"] = (float(x) for x in v[6:9])
@@ -57,7 +58,7 @@ def z_of(m):
     """The starting point: the horn's own settings where they fit in the ranges."""
     q = m["params"]; v = np.array([0, 0, 0, 0, np.log2(q["H_mf"] / q["H_pp"]), np.log2(q["H_ff"] / q["H_mf"]),
                                    q["qr_pp"], q["qr_mf"], q["qr_ff"], 0, 0, 0, 0], float)
-    return np.clip((v - LO) / (HI - LO), 0, 1)
+    return np.clip((v - LO) / np.where(HI > LO, HI - LO, 1.0), 0, 1)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,28 @@ mf = lambda m: 440 * 2 ** ((m - 69) / 12)
 
 
 def judge(seg, f0):
+    """One 40 ms window against the note's frequency f0, from its periodicity (normalised autocorrelation), which does
+    not depend on how strong the radiated fundamental is (a low tenor note radiates little of it): 'ok' (the sound
+    repeats every period of the note), 'up' (it repeats every half or third period as well: a higher register), 'low'
+    (it repeats only every two periods: the register below, or not at all: quasi-periodic), or None when too quiet.
+    Ours, to confirm (2026-12-11): the thresholds (0.6 periodic, 0.9 of the note's own for a higher register).
+    The spectral judge before it (judge_spectral) called the lowest tenor notes 'low' when they were right."""
+    x = seg - seg.mean()
+    if np.sqrt(np.mean(x ** 2)) < 1e-3: return None
+    T = FS / f0
+    def r(L0):
+        best = -1.0
+        for L in range(max(1, int(L0 * 0.97)), int(np.ceil(L0 * 1.03)) + 1):
+            if L >= len(x) - 64: break
+            a, b = x[:-L], x[L:]; best = max(best, float(np.dot(a, b) / np.sqrt(np.dot(a, a) * np.dot(b, b) + 1e-30)))
+        return best
+    rT = r(T)
+    if max(r(T / 2), r(T / 3)) > 0.9 * rT and rT > 0.6: return "up"
+    if rT > 0.6: return "ok"
+    return "low"
+
+
+def judge_spectral(seg, f0):
     """One 40 ms window against the note's frequency f0: 'ok', 'low' (the register below sounds: energy at half the note
     and its odd multiples, as etude.py judges), 'up' (a higher register: the fundamental gone, or the odd harmonics gone,
     an octave up), or None when too quiet to say."""
