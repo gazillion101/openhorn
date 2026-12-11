@@ -133,6 +133,18 @@ pub struct Params {
     /// the reed beds into the facing (their value: 100). Replaces `lay` and `lay_c` when set.
     #[serde(default)]
     pub contact_kc: f64,
+    /// Reed strength as reeds are sold, 2 (soft) to 4 (hard); 0 = the horn's own reed, taken as a 3. Each half
+    /// strength is 10 % stiffer (`reed_factor`). With it the mouthpiece is fitted for the same effort: the tip opening
+    /// (`H_*`, `tip_open`) closes by the same factor, so the pressure that shuts the reed stays (owner, 2026-12-11). The
+    /// reed's mass stays, so its resonance rises as the square root; its give, the air volume it stands for at the top
+    /// of the bore (the bore's `vmp`), falls as 1 / the factor. Ours, to confirm (2026-12-11): 10 % per half strength,
+    /// the horn's own reed a 3, the mass unchanged.
+    #[serde(default)]
+    pub reed_strength: f64,
+    /// The mouthpiece moved on the cork from where the horn was built: the air volume it adds at the top of the bore
+    /// (m^3; negative = pushed in). Set by retuning after a change of reed (owner, 2026-12-11: retune as a player does).
+    #[serde(default)]
+    pub cork_dv: f64,
     #[serde(default = "one")]
     pub vent_open: f64,
     #[serde(default = "hundred")]
@@ -496,6 +508,29 @@ fn bore0() -> Bore {
     Bore::Cone([R0, TAN, T_HOLE])
 }
 
+impl Params {
+    /// Stiffness of the reed chosen against the horn's own (`reed_strength`): 1.1 per half strength from a 3.
+    pub fn reed_factor(&self) -> f64 {
+        if self.reed_strength <= 0.0 { 1.0 } else { 1.1f64.powf((self.reed_strength - 3.0) / 0.5) }
+    }
+
+    /// The settings as played with the reed chosen: stiffness and resonance up, the tip opening closed to match
+    /// (`reed_strength`). The same settings when the horn's own reed is chosen.
+    pub fn as_played(&self) -> Params {
+        let f = self.reed_factor();
+        let mut p = self.clone();
+        if f != 1.0 {
+            p.k_reed *= f;
+            p.fr *= f.sqrt();
+            p.H_pp /= f;
+            p.H_mf /= f;
+            p.H_ff /= f;
+            p.tip_open /= f;
+        }
+        p
+    }
+}
+
 impl Model {
     /// The horn's top note. Saxophone: 76 with the 15 tone holes of the first register, one more for each palm-key
     /// hole. Clarinet: 82.
@@ -570,6 +605,9 @@ pub struct Engine {
     rh: Vec<f64>,
     cap_base: Vec<f64>,
     cap: Vec<f64>,
+    /// The first cell's volume as built, and the reed's give in it (the bore's vmp): Params::reed_strength, cork_dv.
+    cap0: f64,
+    vmp: f64,
     sig: Vec<f64>,
     hnode: Vec<usize>,
     /// Listening direction other than square-on: travel-time delay (whole samples, fraction) of each hole and, last,
@@ -732,6 +770,8 @@ impl Engine {
             sh,
             rh,
             cap: cap_base.clone(),
+            cap0: cap_base[0],
+            vmp,
             cap_base,
             hnode: m.holes.iter().map(|h| h.node).chain(m.vents.iter().map(|v| v.node)).collect(),
             ring: Vec::new(),
@@ -1285,6 +1325,14 @@ impl Engine {
         self.tip_open = par.tip_open;
         self.contact_kc = par.contact_kc;
         self.wid = par.wid;
+        // the reed's give follows its stiffness; the mouthpiece moved on the cork adds or takes air at the top
+        let c0 = (self.cap0 + self.vmp * (1.0 / par.reed_factor() - 1.0) + par.cork_dv).max(0.2 * self.cap0);
+        if c0 != self.cap_base[0] {
+            self.cap_base[0] = c0;
+            self.cap[0] = c0;
+            self.refresh_caps();
+            if !self.kcap.is_empty() { self.kcap[0] = (DT * self.rho * self.c * self.c / self.cap[0]) as Fl }
+        }
         if par.a_lo != self.a_lo || par.a_phys != self.a_phys {
             self.a_lo = par.a_lo;
             self.a_phys = par.a_phys;

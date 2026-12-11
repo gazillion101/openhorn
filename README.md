@@ -99,6 +99,10 @@ The horns have no tuning table and no per-register corrections: what you hear is
   100–200 cents against the first: octaves some 100 cents narrow, which no real horn plays. So the horns keep a reed
   fitted to playing (resonance well above the notes, a facing it wraps onto), whose octaves stay within about 10 cents.
   Measuring the reed note by note while playing is what the instrumented mouthpiece (`hardware/mouthpiece/`) is for.
+- The start check (Horn tab, "Check how every note starts"; `rt/target/release/speaks HORN.json`), faults in
+  ordinary playing (tongued or swelled, soft or medium breath), 2026-12-11: tenor 14 of 132, alto 23, soprano 49 of
+  124 (its notes 56-66 jump up), baritone 22 of 128 (its top note starts late). The palm-key notes of the alto and
+  soprano start late on every start.
 - A few tenor notes (44, 66, 76) sometimes start wrong in ordinary playing (tongued or swelled, soft or medium breath);
   slips at full breath or on an abrupt breath step are kept as the horn's expression.
 - The bottom of the tone is thinner than a real alto's (the bands below 600 Hz are 3-9 dB low).

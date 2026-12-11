@@ -15,3 +15,20 @@ fn judge_tells_the_register() {
     assert_eq!(judge(&tone(f0 / 2.0, &[1.0, 0.3, 0.6]), f0), Some(Window::Low)); // the register below
     assert_eq!(judge(&vec![0.0; 1920], f0), None);                              // silence
 }
+
+#[test]
+fn reed_strength_keeps_the_effort() {
+    use openhorn_rt::engine::Model;
+    let m = Model::load("tenor_v5.json").unwrap();
+    let own = m.params.clone();
+    assert_eq!(own.as_played(), own);                                           // 0: the horn's own reed, unchanged
+    let hard = openhorn_rt::engine::Params { reed_strength: 4.0, ..own.clone() }.as_played();
+    let soft = openhorn_rt::engine::Params { reed_strength: 2.0, ..own.clone() }.as_played();
+    for p in [&hard, &soft] {
+        // the pressure that shuts the reed (stiffness x tip opening) stays; the mass stays (resonance^2 / stiffness)
+        assert!((p.k_reed * p.H_mf / (own.k_reed * own.H_mf) - 1.0).abs() < 1e-12);
+        assert!((p.fr * p.fr / p.k_reed / (own.fr * own.fr / own.k_reed) - 1.0).abs() < 1e-12);
+    }
+    assert!(hard.k_reed > own.k_reed && soft.k_reed < own.k_reed);
+    assert!((hard.k_reed / own.k_reed - 1.1f64.powi(2)).abs() < 1e-12);
+}

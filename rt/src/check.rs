@@ -243,3 +243,59 @@ pub fn weighted(rows: &[Row]) -> f64 {
     let lo = rows.iter().map(|r| r.note).min().unwrap_or(0);
     rows.iter().filter(|r| r.wrong()).map(|r| if r.note < lo.saturating_add(7) { LOW_W } else { 1.0 } * r.start.weight(r.breath)).sum()
 }
+
+/// The pitch of a steady stretch, Hz: the autocorrelation's peak within a fifth of `f0`, refined by a parabola.
+pub fn pitch(x: &[f64], f0: f64) -> Option<f64> {
+    let m = x.iter().sum::<f64>() / x.len() as f64;
+    let x: Vec<f64> = x.iter().map(|v| v - m).collect();
+    let t = FS / f0;
+    let (lo, hi) = ((t / 1.25) as usize, (t * 1.25) as usize + 1);
+    if hi + 2 >= x.len() { return None }
+    let r = |l: usize| { let (a, b) = (&x[..x.len() - l], &x[l..]); let (mut ab, mut aa, mut bb) = (0.0, 0.0, 0.0); for (u, v) in a.iter().zip(b) { ab += u * v; aa += u * u; bb += v * v } ab / (aa * bb + 1e-30).sqrt() };
+    let rs: Vec<f64> = (lo - 1..=hi + 1).map(r).collect();
+    let i = (1..rs.len() - 1).max_by(|&a, &b| rs[a].partial_cmp(&rs[b]).unwrap())?;
+    if rs[i] < 0.6 { return None }
+    let (a, b, c) = (rs[i - 1], rs[i], rs[i + 1]);
+    let d = if (a - 2.0 * b + c).abs() > 1e-12 { 0.5 * (a - c) / (a - 2.0 * b + c) } else { 0.0 };
+    Some(FS / ((lo - 1 + i) as f64 + d))
+}
+
+/// Mean pitch, in cents from the tempered notes, of eight notes across both registers, tongued at medium breath.
+pub fn mean_cents(h: &Horn) -> f64 {
+    let ns: Vec<u8> = notes(h.model, h.size).collect();
+    // evenly from the third note to the third from the top: the lowest and the palm notes are the least steady
+    let (a, b) = (2.min(ns.len() - 1), ns.len().saturating_sub(3).max(2.min(ns.len() - 1)));
+    let pick: Vec<u8> = (0..8).map(|k| ns[a + k * (b - a) / 7]).collect();
+    let c: Vec<f64> = std::thread::scope(|sc| {
+        let hs: Vec<_> = pick.iter().map(|&n| sc.spawn(move || {
+            let x = render(h, n, Start::Tongue, 0.6);
+            pitch(&x[(0.25 * FS) as usize..], hz(n as f64)).map(|f| 1200.0 * (f / hz(n as f64)).log2())
+        })).collect();
+        hs.into_iter().filter_map(|j| j.join().ok().flatten()).collect()
+    });
+    if c.is_empty() { 0.0 } else { c.iter().sum::<f64>() / c.len() as f64 }
+}
+
+/// Retune after a change of reed, as a player does: the mouthpiece moved on the cork (Params::cork_dv, m^3) until the
+/// horn plays, on average, where it plays with its own reed. Returns the settings with `cork_dv` set.
+pub fn retune(model: &Model, params: &Params, size: i32) -> Params {
+    let mut p = params.clone();
+    p.cork_dv = 0.0;
+    if params.reed_strength <= 0.0 { return p }
+    let own = Params { reed_strength: 0.0, cork_dv: 0.0, ..params.clone() };
+    let target = mean_cents(&Horn { model, params: &own, size });
+    let at = |dv: f64| { let q = Params { cork_dv: dv, ..p.clone() }; mean_cents(&Horn { model, params: &q, size }) - target };
+    // the volume at the top of the bore lowers the pitch: secant steps from no move and a move of a fifth of a cm^3
+    let mut x0 = 0.0;
+    let mut e0 = at(x0);
+    if e0.abs() < 1.0 { return p }
+    let mut x1 = 0.2e-6 * e0.signum();          // sharp: more volume
+    let mut e1 = at(x1);
+    for _ in 0..5 {
+        if e1.abs() < 1.0 || (e1 - e0).abs() < 1e-6 { break }
+        let x2 = (x1 - e1 * (x1 - x0) / (e1 - e0)).clamp(-3e-6, 3e-6);
+        x0 = x1; e0 = e1; x1 = x2; e1 = at(x1);
+    }
+    p.cork_dv = if e1.abs() <= e0.abs() { x1 } else { x0 };
+    p
+}

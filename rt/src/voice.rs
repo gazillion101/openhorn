@@ -73,9 +73,11 @@ impl Voice {
     pub fn resets(&self) -> u32 { self.eng.resets }
 
     /// Change reed, loss and player settings while running.
+    /// The reed chosen (Params::reed_strength) is applied here: the engine and player get the settings as played.
     pub fn set_params(&mut self, par: &Params) {
-        self.eng.set_params(par);
-        self.player.set_params(par);
+        let p = par.as_played();
+        self.eng.set_params(&p);
+        self.player.set_params(&p);
     }
 
     /// Listening direction in degrees from the bore's axis, 0 to 180 (spec/HornFile.agda).

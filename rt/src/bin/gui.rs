@@ -215,6 +215,9 @@ struct App {
     fft: Arc<dyn rustfft::Fft<f32>>,
     /// The start check (Horn tab): the one running or last run, if any.
     check: Option<Arc<CheckJob>>,
+    /// Retuning after a change of reed (check::retune), running in the background: the reed strength it is for, and its
+    /// answer when done.
+    retune: Option<(f64, Arc<Mutex<Option<Params>>>)>,
 }
 
 /// A start check running in the background on a copy of the horn and player (openhorn_rt::check).
@@ -761,6 +764,14 @@ impl eframe::App for App {
         let pk = f64::from_bits(sh.peak.swap(0, Ordering::Relaxed));
         self.peak_hold = (self.peak_hold * 0.9).max(pk);
         let (mut chain_changed, mut params_changed) = (false, false);
+        // a retune finished: the mouthpiece goes where it found, if the reed is still the one it was for
+        if let Some((st, r)) = &self.retune {
+            let got = r.lock().unwrap().take();
+            if let Some(p) = got {
+                if *st == self.params.reed_strength { self.params.cork_dv = p.cork_dv; params_changed = true }
+                self.retune = None;
+            }
+        }
 
         let mut top_chain_changed = false;
         egui::TopBottomPanel::top("status").show(ctx, |ui| {
@@ -1025,6 +1036,33 @@ impl eframe::App for App {
 
                 } else {
                 ui.label(if kind.brass() { "The physical model itself: what the player does, the lips, the air in the bore." } else { "The physical model itself: what the player does, the reed, the air in the bore." });
+                if kind == Kind::Saxophone {
+                    group(ui, "Reed and mouthpiece");
+                    let st = if self.params.reed_strength > 0.0 { self.params.reed_strength } else { 3.0 };
+                    let mut pick = st;
+                    ui.horizontal(|ui| {
+                        ui.label("Reed strength");
+                        for v in [2.0, 2.5, 3.0, 3.5, 4.0] {
+                            ui.selectable_value(&mut pick, v, if v == 3.0 { "3 (the horn's own)".to_string() } else { format!("{v}") })
+                              .on_hover_text("Each half strength is 10 % stiffer. The mouthpiece is fitted to it for the same effort: a harder reed on a closer tip, a softer one on a more open tip. Harder: more resistant and darker, slower to speak. Softer: freer and brighter.");
+                        }
+                    });
+                    if pick != st {
+                        self.params.reed_strength = if pick == 3.0 { 0.0 } else { pick };
+                        self.params.cork_dv = 0.0;
+                        params_changed = true;
+                        if self.params.reed_strength > 0.0 {
+                            let slot = Arc::new(Mutex::new(None));
+                            let (m, p, s2, size) = (self.model.clone(), self.params.clone(), slot.clone(), self.size());
+                            std::thread::spawn(move || { let q = check::retune(&m, &p, size); *s2.lock().unwrap() = Some(q) });
+                            self.retune = Some((self.params.reed_strength, slot));
+                        } else { self.retune = None }
+                    }
+                    let tip = 1.0 / self.params.reed_factor();
+                    ui.label(egui::RichText::new(if self.retune.is_some() { "Retuning: moving the mouthpiece on the cork…".to_string() }
+                        else if self.params.reed_strength > 0.0 { format!("Reed {:.0} % as stiff as the horn's own; tip opening {:.0} %; mouthpiece moved {} on the cork ({:+.2} cm³ of air) to keep the horn at pitch.", 100.0 / tip, 100.0 * tip, if self.params.cork_dv < 0.0 { "in" } else { "out" }, self.params.cork_dv * 1e6) }
+                        else { "The reed and mouthpiece the horn was built with.".to_string() }).small().color(egui::Color32::from_gray(140)));
+                }
                 group(ui, if kind.brass() { "Player (what breath does to the lips)" } else { "Player (what breath does to the reed)" });
                 let p = &mut self.params;
                 ui.label(if p.g_thr > 0.0 { format!("Three anchors: soft (breath {:.0} %), medium ({:.0} %), full (100 %). The note starts to speak at {:.0} %.", p.b_pp * 100.0, p.b_mf * 100.0, p.b_thr * 100.0) } else { format!("Three anchors: soft (breath {:.0} %), medium ({:.0} %), full (100 %).", p.b_pp * 100.0, p.b_mf * 100.0) });
@@ -1695,6 +1733,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, kb_vib: 50, kb_lung: 7.0, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
         check: None,
+        retune: None,
     };
     let opts = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([1250.0, 860.0]).with_title("OpenHorn").with_app_id("openhorn")
         .with_icon(egui::IconData { rgba: include_bytes!("../../assets/openhorn_256.rgba").to_vec(), width: 256, height: 256 }), ..Default::default() };
