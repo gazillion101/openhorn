@@ -11,6 +11,7 @@ use egui_plot::{Line, Plot, PlotPoints};
 use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use openhorn_rt::chain::{self, ChainParams};
+use openhorn_rt::check;
 use openhorn_rt::control::{decode, fingered, holes, place, vent, Event, Kind};
 use openhorn_rt::engine::{air, Bore, Model, Params, Player, DX};
 use openhorn_rt::voice::Voice;
@@ -212,6 +213,96 @@ struct App {
     /// Audio buffer in frames (48 kHz); the stream is reopened when it changes.
     buffer: u32,
     fft: Arc<dyn rustfft::Fft<f32>>,
+    /// The start check (Horn tab): the one running or last run, if any.
+    check: Option<Arc<CheckJob>>,
+}
+
+/// A start check running in the background on a copy of the horn and player (openhorn_rt::check).
+struct CheckJob {
+    /// Which horn it checks: the instrument's name and its size (semitones), to tell when the results are of another.
+    horn: (String, i32),
+    total: usize,
+    done: std::sync::atomic::AtomicUsize,
+    stop: std::sync::atomic::AtomicBool,
+    rows: Mutex<Option<Vec<check::Row>>>,
+    secs: Mutex<f64>,
+}
+
+fn note_name(n: u8) -> String {
+    const NAMES: [&str; 12] = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+    format!("{}{}", NAMES[n as usize % 12], n as i32 / 12 - 1)
+}
+
+/// The Horn tab's start check: a button, its progress, and the grid of every note against every start.
+fn check_view(ui: &mut egui::Ui, job: &mut Option<Arc<CheckJob>>, model: &Model, params: &Params, size: i32, name: &str) {
+    use std::sync::atomic::Ordering;
+    group(ui, "Does every note start cleanly?");
+    ui.label(egui::RichText::new("Plays every note of this horn, with the player settings in use, silently: started five ways (breath stepped on, tongued, swelled over 20 ms, and two smooth rises) at soft, medium and full breath, and judges the first 0.4 s of each. Green: clean. Amber: a slip when the horn is pushed (full breath, an abrupt step, the smooth rises), kept as expression. Red: a fault in ordinary playing (tongued or swelled, soft or medium breath).").small().color(egui::Color32::from_gray(140)));
+    let running = job.as_ref().map_or(false, |j| j.rows.lock().unwrap().is_none());
+    ui.horizontal(|ui| {
+        if running {
+            let j = job.as_ref().unwrap();
+            let d = j.done.load(Ordering::Relaxed);
+            ui.add(egui::ProgressBar::new(d as f32 / j.total.max(1) as f32).desired_width(260.0).text(format!("{d} of {} starts", j.total)));
+            if ui.button("Stop").clicked() { j.stop.store(true, Ordering::Relaxed) }
+        } else if ui.button("Check how every note starts").on_hover_text("About half a minute; the sound keeps playing meanwhile (the check uses all but two of the computer's cores).").clicked() {
+            let j = Arc::new(CheckJob { horn: (name.to_string(), size), total: check::count(model, size), done: Default::default(), stop: Default::default(), rows: Mutex::new(None), secs: Mutex::new(0.0) });
+            let (m, p, jj) = (model.clone(), params.clone(), j.clone());
+            let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).saturating_sub(2).max(1);
+            std::thread::spawn(move || {
+                let t0 = std::time::Instant::now();
+                let rows = check::run(&check::Horn { model: &m, params: &p, size }, threads, &jj.done, &jj.stop);
+                *jj.secs.lock().unwrap() = t0.elapsed().as_secs_f64();
+                *jj.rows.lock().unwrap() = Some(rows);
+            });
+            *job = Some(j);
+        }
+    });
+    let Some(j) = job.as_ref() else { return };
+    let guard = j.rows.lock().unwrap();
+    let Some(rows) = guard.as_ref() else { return };
+    if rows.is_empty() { ui.label("Stopped before any start was judged."); return }
+    let other = j.horn != (name.to_string(), size);
+    let (wrong, faults) = (rows.iter().filter(|r| r.wrong()).count(), rows.iter().filter(|r| r.fault()).count());
+    let ordinary = rows.iter().filter(|r| r.start.weight(r.breath) >= 1.0).count();
+    ui.label(format!("{}{}: {faults} faults in ordinary playing (of {ordinary} starts); {wrong} wrong starts in all (of {}); weighted {:.1}.{}",
+        j.horn.0, if j.horn.1 != 0 { format!(" at size {:+}", j.horn.1) } else { String::new() }, rows.len(), check::weighted(rows),
+        if j.stop.load(std::sync::atomic::Ordering::Relaxed) { " Stopped early." } else { "" }))
+        .on_hover_text(format!("Took {:.0} s. Weighted: a fault in ordinary playing counts 1, a slip at full breath or on a smooth rise 1/2, on an abrupt step 1/4; on the lowest seven notes a quarter of that, as they are unstable on a real saxophone too.", *j.secs.lock().unwrap()));
+    if other { ui.label(egui::RichText::new("These results are of another horn or size: check again.").color(egui::Color32::from_rgb(230, 160, 60))); }
+    // the grid: a row per note, highest at the top; a column per start and breath
+    let notes: Vec<u8> = { let mut v: Vec<u8> = rows.iter().map(|r| r.note).collect(); v.dedup(); v.reverse(); v };
+    let (cw, ch, lw, top) = (15.0f32, 12.0f32, 52.0f32, 30.0f32);
+    let cols = check::STARTS.len() * check::BREATHS.len();
+    let (resp, painter) = ui.allocate_painter(egui::vec2(lw + cols as f32 * cw + 4.0 * 6.0, top + notes.len() as f32 * ch), egui::Sense::hover());
+    let o = resp.rect.min;
+    let font = egui::FontId::proportional(10.0);
+    let col_x = |si: usize, bi: usize| o.x + lw + (si * check::BREATHS.len() + bi) as f32 * cw + si as f32 * 6.0;
+    for (si, st) in check::STARTS.iter().enumerate() {
+        painter.text(egui::pos2(col_x(si, 0), o.y), egui::Align2::LEFT_TOP, st.name(), font.clone(), egui::Color32::from_gray(170));
+        for (bi, b) in check::BREATHS.iter().enumerate() {
+            painter.text(egui::pos2(col_x(si, bi) + cw / 2.0, o.y + 14.0), egui::Align2::CENTER_TOP, ["p", "m", "f"][bi], font.clone(), egui::Color32::from_gray(130));
+            let _ = b;
+        }
+    }
+    let mut hover = None;
+    for (ri, &n) in notes.iter().enumerate() {
+        let y = o.y + top + ri as f32 * ch;
+        painter.text(egui::pos2(o.x, y), egui::Align2::LEFT_TOP, format!("{n} {}", note_name(n)), font.clone(), egui::Color32::from_gray(170));
+        for r in rows.iter().filter(|r| r.note == n) {
+            let si = check::STARTS.iter().position(|s| *s == r.start).unwrap();
+            let bi = check::BREATHS.iter().position(|b| *b == r.breath).unwrap();
+            let rect = egui::Rect::from_min_size(egui::pos2(col_x(si, bi), y), egui::vec2(cw - 2.0, ch - 2.0));
+            let c = if !r.wrong() { egui::Color32::from_rgb(70, 150, 80) } else if r.fault() { egui::Color32::from_rgb(210, 70, 60) } else { egui::Color32::from_rgb(220, 160, 60) };
+            painter.rect_filled(rect, 2.0, c);
+            if resp.hover_pos().map_or(false, |p| rect.contains(p)) { hover = Some(*r); painter.rect_stroke(rect, 2.0, egui::Stroke::new(1.5, egui::Color32::WHITE)); }
+        }
+    }
+    let line = match hover {
+        Some(r) => format!("{} ({}), {}, breath {:.2}: {}", r.note, note_name(r.note), r.start.words(), r.breath, r.verdict.words()),
+        None => "Point at a square for what happened.".into(),
+    };
+    ui.label(egui::RichText::new(line).small());
 }
 
 static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
@@ -818,6 +909,9 @@ impl eframe::App for App {
                     // the picture shows what is fingered on the horn: the sounding note less the horn size
                     let fingered = if note == 255 { 255 } else { (note as i32 - self.size()).clamp(0, 127) as u32 };
                     horn_view(ui, &self.model, &self.params, fingered, breath as f64, lip as f64);
+                    let name = self.instruments[self.inst].name;
+                    let size = self.size();
+                    check_view(ui, &mut self.check, &self.model, &self.params, size, &name);
                 } else if self.tab == Panel::Audio {
                 ui.label("The sound card and the controller.");
                 group(ui, "Output");
@@ -1600,6 +1694,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, breath_pct: 100, vib: 0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), fine: false,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, kb_vib: 50, kb_lung: 7.0, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
+        check: None,
     };
     let opts = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([1250.0, 860.0]).with_title("OpenHorn").with_app_id("openhorn")
         .with_icon(egui::IconData { rgba: include_bytes!("../../assets/openhorn_256.rgba").to_vec(), width: 256, height: 256 }), ..Default::default() };
