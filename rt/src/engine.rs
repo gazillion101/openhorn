@@ -147,6 +147,16 @@ pub struct Params {
     /// (m^3; negative = pushed in). Set by retuning after a change of reed (owner, 2026-12-11: retune as a player does).
     #[serde(default)]
     pub cork_dv: f64,
+    /// The player's airway (throat and mouth) as one resonance between the lungs and the reed, which the reed's flow
+    /// sets ringing: peak impedance (Pa s/m^3; 0 = none, the mouth a steady pressure as in every horn so far), its Q,
+    /// and its frequency as a multiple of the note played (players tune it to the note for the top register; Chen,
+    /// Smith & Wolfe 2008). Ours, to confirm (2026-12-11): an experiment, one mode, tuned on every note alike.
+    #[serde(default)]
+    pub tract_z: f64,
+    #[serde(default)]
+    pub tract_q: f64,
+    #[serde(default)]
+    pub tract_ratio: f64,
     #[serde(default = "one")]
     pub vent_open: f64,
     #[serde(default = "hundred")]
@@ -724,6 +734,10 @@ pub struct Engine {
     /// A volume flow (m^3/s) added to the reed's at the top of the bore: for measuring the horn's input impedance
     /// with the reed held shut (`zin_engine`). 0 in playing.
     pub probe_u: f64,
+    /// The player's airway (Params::tract_z): peak impedance, Q, frequency / note; its state (x' = p_tract).
+    tract: (f64, f64, f64),
+    tr_x: f64,
+    tr_p: f64,
     /// How far the tongue still holds the reed shut (1 held, 0 free), and how fast it comes away once let go (ms):
     /// a tongue peels off the reed over a few milliseconds; snapped off at once, the burst throws a low note into a higher register.
     tongue_hold: f64,
@@ -882,6 +896,9 @@ impl Engine {
             since_tongue: 1.0,
             tongue_on: false,
             probe_u: 0.0,
+            tract: (m.params.tract_z, m.params.tract_q, m.params.tract_ratio),
+            tr_x: 0.0,
+            tr_p: 0.0,
             tongue_hold: 0.0,
             tongue_ms: 4.0,
             jet_goal: 440.0,
@@ -1041,7 +1058,7 @@ impl Engine {
         let sw = span as f64 + sfrac;
         let p_reed = if span == 1 && sfrac == 0.0 { self.p[0] as f64 } else if sfrac == 0.0 { self.p[..span].iter().map(|v| *v as f64).sum::<f64>() / span as f64 }
             else { (self.p[..span].iter().map(|v| *v as f64).sum::<f64>() + sfrac * self.p[span] as f64) / sw };
-        let dp = d.pm - p_reed;
+        let dp = d.pm - self.tr_p - p_reed;
         // end stop stiffness in units of the reed's own; the newer reed laws keep it inside what the time step can carry
         let kstop = if self.lay > 0.0 || self.lay_c > 1.0 { (1.4 / (wr * DT)).powi(2).min(100.0) } else { 100.0 };
         let mut ys = self.y;
@@ -1109,6 +1126,14 @@ impl Engine {
         if self.reed_noise > 0.0 {
             self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
             ur *= 1.0 + self.reed_noise * self.noise_gain * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
+        }
+        if self.tract.0 > 0.0 {
+            // x'' + (w/Q) x' + w^2 x = Z (w/Q) u, p = x': at w the airway's pressure is Z u, against the flow
+            let (z, q, r) = self.tract;
+            let w = 2.0 * PI * r * self.jet_f;
+            let a = z * w / q * ur - w / q * self.tr_p - w * w * self.tr_x;
+            self.tr_p += DT * a;
+            self.tr_x += DT * self.tr_p;
         }
         ur += self.probe_u;
         // flows (u_new = s1*u - s2*(p[i+1]-p[i]) - DT*a_phys*acc/r, acc from the 5 loss sections on the old u)
@@ -1389,6 +1414,7 @@ impl Engine {
         self.tip_open = par.tip_open;
         self.contact_kc = par.contact_kc;
         self.wid = par.wid;
+        self.tract = (par.tract_z, par.tract_q, par.tract_ratio);
         // the reed's give follows its stiffness; the mouthpiece moved on the cork adds or takes air at the top
         let c0 = (self.cap0 + self.vmp * (1.0 / par.reed_factor() - 1.0) + par.cork_dv).max(0.2 * self.cap0);
         if c0 != self.cap_base[0] {
