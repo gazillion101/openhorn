@@ -88,7 +88,7 @@ are then fitted so that the radiated spectrum, noise level and attack time match
 alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
 Instrument Samples.
 
-## Known faults (models `alto_v23`, `soprano_v6`, `tenor_v5`, `baritone_v2`)
+## Known faults (models `alto_v23`, `soprano_v6`, `tenor_v7`, `baritone_v2`)
 
 The horns have no tuning table and no per-register corrections: what you hear is the geometry, the reed and one embouchure.
 
@@ -100,14 +100,15 @@ The horns have no tuning table and no per-register corrections: what you hear is
   fitted to playing (resonance well above the notes, a facing it wraps onto), whose octaves stay within about 10 cents.
   Measuring the reed note by note while playing is what the instrumented mouthpiece (`hardware/mouthpiece/`) is for.
 - The start check (Horn tab, "Check how every note starts"; `rt/target/release/speaks HORN.json`), faults in
-  ordinary playing (tongued or swelled, soft or medium breath), 2026-12-11: tenor 14 of 132, alto 23, soprano 49 of
+  ordinary playing (tongued or swelled, soft or medium breath), 2026-12-11: tenor 7 of 132 (tenor_v7; 14 on tenor_v5), alto 23, soprano 49 of
   124 (its notes 56-66 jump up), baritone 22 of 128 (its top note starts late). The palm-key notes of the alto and
   soprano start late on every start.
 - Reed strength (Player tab, saxophones; `speaks HORN.json --reed S`): 2 to 4, each half strength 10 % stiffer, on
   the same mouthpiece and the same breath (a breath gives the same pressure in pascals whatever the reed), the
   mouthpiece then moved on the cork to keep the horn in tune. A softer reed speaks on less air, a harder one needs
   more and is quieter at full breath; the tone hardly changes. Faults in ordinary playing at reed 2 / the horn's own /
-  4, 2026-12-11: tenor 18 / 14 / 18, alto 23 / 23 / 37, soprano 41 / 49 / 63, baritone 16 / 22 / 33.
+  4, 2026-12-11: tenor (v7) 15 / 7 / 31, alto 23 / 23 / 37, soprano 41 / 49 / 63, baritone 16 / 22 / 33. Each horn's notes are voiced for its own reed, so another strength starts less cleanly
+  than its own.
 - Against the measured input impedance of a tenor (UNSW; `synth/cone/measured/unsw_tenor.py`), our tenor's
   resonances fall within about 10 cents of each other as measured, but stand too tall: the first 1.3-2 times the
   measured height, the third often 2-4 times. Our horn loses too little, the more so the higher the frequency, which
@@ -119,7 +120,7 @@ The horns have no tuning table and no per-register corrections: what you hear is
   (0.9 before), and the low notes, with every hole closed, no longer stand out. `tenor_v7.json` is that tenor,
   voiced again: octaves -6 cents (median), 7 faults in ordinary playing. Ours, to confirm (2026-12-11): the
   closed-hole loss and the wall factor are fitted, not derived.
-- A few tenor notes (44, 66, 76) sometimes start wrong in ordinary playing (tongued or swelled, soft or medium breath);
+- A few tenor notes (45, 74-76) sometimes start wrong in ordinary playing (tongued or swelled, soft or medium breath);
   slips at full breath or on an abrupt breath step are kept as the horn's expression.
 - The bottom of the tone is thinner than a real alto's (the bands below 600 Hz are 3-9 dB low).
 - Soft playing is brighter and noisier than a real alto.
