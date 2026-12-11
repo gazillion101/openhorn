@@ -13,7 +13,8 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 RT = Path(__file__).resolve().parents[2] / "rt"; FS = 48000
 BREATHS = (0.45, 0.7, 1.0)
-STARTS = ("step", "tongue", "swell")
+STARTS = ("step", "tongue", "swell", "riseT", "rise30")
+LOW_W = 0.25            # weight of a wrong start on the lowest seven notes of the range (weighted()): see the header
 RUN = 3                 # windows in a row (20 ms apart) in the wrong register that make a start wrong
 mf = lambda m: 440 * 2 ** ((m - 69) / 12)
 
@@ -36,13 +37,18 @@ def events(note, start, b):
     ev = [[0.0, 0x90, note, 100]]; t = 0.1; v = lambda x: int(min(127, max(1, round(x * 127))))
     if start == "step": ev.append([t, 0xB0, 2, v(b)])
     elif start == "tongue": ev += [[t - 0.0005, 255, 1], [t, 0xB0, 2, v(b)], [t + 0.02, 255, 0]]; t += 0.02
-    else: ev += [[t + 0.004 * k, 0xB0, 2, v(b * k / 5)] for k in range(1, 6)]
+    elif start == "swell": ev += [[t + 0.004 * k, 0xB0, 2, v(b * k / 5)] for k in range(1, 6)]
+    else:
+        # the breath rises as tanh, over a characteristic time of one period of the note (riseT) or 30 ms (rise30)
+        # (Colinot et al. 2021, eq. 17: gamma(t) = gamma_f / 2 (1 + tanh((t - 5 tau) / tau)); judged from its midpoint)
+        tau = 1 / mf(note) if start == "riseT" else 0.03; n = int(10 * tau / 0.001) + 1
+        ev += [[t + 0.001 * k, 0xB0, 2, v(b / 2 * (1 + np.tanh((0.001 * k - 5 * tau) / tau)))] for k in range(n)]; t += 5 * tau
     ev.append([t + 0.7, 0xB0, 2, 0]); ev.sort(key=lambda e: e[0]); return ev, t
 
 
 def one(mp, cp, note, start, b, d):
     ev, t = events(note, start, b); ep = os.path.join(d, f"e{note}{start}{b}.json"); wp = ep[:-5] + ".wav"; json.dump(ev, open(ep, "w"))
-    subprocess.run([os.environ.get("OPENHORN_REPLAY", str(RT / "target/release/replay")), mp, ep, wp, "--volume", "0.5"] + (["--chain", cp] if cp else []), check=True, capture_output=True)
+    subprocess.run([os.environ.get("OPENHORN_REPLAY", str(RT / "target/release/replay")), mp, ep, wp, "--volume", "0.5"] + (["--chain", cp] if cp else []) + (["--tongue-ms", os.environ["SPEAKS_TONGUE_MS"]] if os.environ.get("SPEAKS_TONGUE_MS") else []), check=True, capture_output=True)
     x, _ = sf.read(wp); x = x[int(t * FS):]
     f0 = mf(note)
     J = [judge(x[k * 960:k * 960 + 1920], f0) for k in range(20)]       # 20 ms hops, 40 ms windows: 0 .. 400 ms
@@ -74,6 +80,14 @@ def wrong(res):
     return sum(1 for rows in res.values() for r in rows if r[2] != "ok")
 
 
+def weighted(res, lo=None):
+    """Wrong starts, those on the lowest seven notes of the range counted LOW_W each: the lowest fingerings of a
+    saxophone are multistable on the real horn too (Colinot et al. 2021: 20-60 % first register over the player's
+    controls, near 100 % above them)."""
+    lo = min(res) if lo is None else lo
+    return sum((LOW_W if n < lo + 7 else 1.0) for n, rows in res.items() for r in rows if r[2] != "ok")
+
+
 def show(res):
     for n, rows in res.items():
         tag = " ".join(f"{s}{b}:{v}" for s, b, v, c in rows if v != "ok")
@@ -85,4 +99,4 @@ if __name__ == "__main__":
     if len(sys.argv) > 4:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tone_match")); from compare import as_app
         p = json.load(open(sys.argv[4])); m = as_app(m, p); chain = p
-    r = check(m, range(lo, hi + 1), chain); show(r); print("wrong starts:", wrong(r), "of", sum(len(v) for v in r.values()))
+    r = check(m, range(lo, hi + 1), chain); show(r); print("wrong starts:", wrong(r), "of", sum(len(v) for v in r.values()), "weighted:", weighted(r))
