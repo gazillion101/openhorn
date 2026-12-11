@@ -103,6 +103,15 @@ The horns have no tuning table and no per-register corrections: what you hear is
   ordinary playing (tongued or swelled, soft or medium breath), 2026-12-11: tenor 14 of 132, alto 23, soprano 49 of
   124 (its notes 56-66 jump up), baritone 22 of 128 (its top note starts late). The palm-key notes of the alto and
   soprano start late on every start.
+- Reed strength (Player tab, saxophones; `speaks HORN.json --reed S`): 2 to 4, each half strength 10 % stiffer, on
+  the same mouthpiece and the same breath (a breath gives the same pressure in pascals whatever the reed), the
+  mouthpiece then moved on the cork to keep the horn in tune. A softer reed speaks on less air, a harder one needs
+  more and is quieter at full breath; the tone hardly changes. Faults in ordinary playing at reed 2 / the horn's own /
+  4, 2026-12-11: tenor 18 / 14 / 18, alto 23 / 23 / 37, soprano 41 / 49 / 63, baritone 16 / 22 / 33.
+- Against the measured input impedance of a tenor (UNSW; `synth/cone/measured/unsw_tenor.py`), our tenor's
+  resonances fall within about 10 cents of each other as measured, but stand too tall: the first 1.3-2 times the
+  measured height, the third often 2-4 times. Our horn loses too little, the more so the higher the frequency, which
+  makes the upper registers too easy to fall into.
 - A few tenor notes (44, 66, 76) sometimes start wrong in ordinary playing (tongued or swelled, soft or medium breath);
   slips at full breath or on an abrupt breath step are kept as the horn's expression.
 - The bottom of the tone is thinner than a real alto's (the bands below 600 Hz are 3-9 dB low).

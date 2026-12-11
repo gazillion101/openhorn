@@ -17,17 +17,22 @@ fn judge_tells_the_register() {
 }
 
 #[test]
-fn reed_strength_keeps_the_effort() {
-    use openhorn_rt::engine::Model;
+fn reed_strength_keeps_the_mouthpiece_and_the_breath() {
+    use openhorn_rt::engine::{Model, Player};
     let m = Model::load("tenor_v5.json").unwrap();
     let own = m.params.clone();
     assert_eq!(own.as_played(), own);                                           // 0: the horn's own reed, unchanged
     let hard = openhorn_rt::engine::Params { reed_strength: 4.0, ..own.clone() }.as_played();
     let soft = openhorn_rt::engine::Params { reed_strength: 2.0, ..own.clone() }.as_played();
     for p in [&hard, &soft] {
-        // the pressure that shuts the reed (stiffness x tip opening) stays; the mass stays (resonance^2 / stiffness)
-        assert!((p.k_reed * p.H_mf / (own.k_reed * own.H_mf) - 1.0).abs() < 1e-12);
+        // the tip opening stays; the mass stays (resonance^2 / stiffness)
+        assert_eq!((p.H_pp, p.H_mf, p.H_ff, p.tip_open), (own.H_pp, own.H_mf, own.H_ff, own.tip_open));
         assert!((p.fr * p.fr / p.k_reed / (own.fr * own.fr / own.k_reed) - 1.0).abs() < 1e-12);
+        // every breath gives the same blowing pressure in pascals
+        for b in [0.05, 0.2, 0.4, 0.6, 0.9, 1.0] {
+            let (x, y) = (Player::drive_for(p, b, 0.0, false), Player::drive_for(&own, b, 0.0, false));
+            assert!((x.pm / y.pm - 1.0).abs() < 1e-12, "breath {b}: {} against {} Pa", x.pm, y.pm);
+        }
     }
     assert!(hard.k_reed > own.k_reed && soft.k_reed < own.k_reed);
     assert!((hard.k_reed / own.k_reed - 1.1f64.powi(2)).abs() < 1e-12);

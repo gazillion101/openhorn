@@ -1044,7 +1044,7 @@ impl eframe::App for App {
                         ui.label("Reed strength");
                         for v in [2.0, 2.5, 3.0, 3.5, 4.0] {
                             ui.selectable_value(&mut pick, v, if v == 3.0 { "3 (the horn's own)".to_string() } else { format!("{v}") })
-                              .on_hover_text("Each half strength is 10 % stiffer. The mouthpiece is fitted to it for the same effort: a harder reed on a closer tip, a softer one on a more open tip. Harder: more resistant and darker, slower to speak. Softer: freer and brighter.");
+                              .on_hover_text("Each half strength is 10 % stiffer, on the same mouthpiece and the same breath. Harder: needs more air to speak, holds more at the top, quieter at full breath. Softer: speaks sooner, shuts sooner when pushed. The mouthpiece is moved on the cork to keep the horn in tune.");
                         }
                     });
                     if pick != st {

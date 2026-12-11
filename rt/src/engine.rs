@@ -134,8 +134,10 @@ pub struct Params {
     #[serde(default)]
     pub contact_kc: f64,
     /// Reed strength as reeds are sold, 2 (soft) to 4 (hard); 0 = the horn's own reed, taken as a 3. Each half
-    /// strength is 10 % stiffer (`reed_factor`). With it the mouthpiece is fitted for the same effort: the tip opening
-    /// (`H_*`, `tip_open`) closes by the same factor, so the pressure that shuts the reed stays (owner, 2026-12-11). The
+    /// strength is 10 % stiffer (`reed_factor`). The mouthpiece and the player's lungs stay (owner, 2026-12-11): the tip
+    /// opening (`H_*`, `tip_open`) is unchanged and a breath gives the same blowing pressure in pascals, so a harder reed
+    /// shuts at a higher pressure, needs more breath to speak and holds more at the top; a softer one speaks sooner and
+    /// shuts sooner. (Fitted the other way, the tip closing to keep the shutting pressure, the reeds sounded alike.) The
     /// reed's mass stays, so its resonance rises as the square root; its give, the air volume it stands for at the top
     /// of the bore (the bore's `vmp`), falls as 1 / the factor. Ours, to confirm (2026-12-11): 10 % per half strength,
     /// the horn's own reed a 3, the mass unchanged.
@@ -514,18 +516,20 @@ impl Params {
         if self.reed_strength <= 0.0 { 1.0 } else { 1.1f64.powf((self.reed_strength - 3.0) / 0.5) }
     }
 
-    /// The settings as played with the reed chosen: stiffness and resonance up, the tip opening closed to match
-    /// (`reed_strength`). The same settings when the horn's own reed is chosen.
+    /// The settings as played with the reed chosen (`reed_strength`): stiffness and resonance up; the player's
+    /// pressures, given as fractions of the closing pressure (`g_*`, `g_thr`), scaled down to stay the same in pascals.
+    /// The same settings when the horn's own reed is chosen.
     pub fn as_played(&self) -> Params {
         let f = self.reed_factor();
         let mut p = self.clone();
         if f != 1.0 {
             p.k_reed *= f;
+            p.pM *= f;
             p.fr *= f.sqrt();
-            p.H_pp /= f;
-            p.H_mf /= f;
-            p.H_ff /= f;
-            p.tip_open /= f;
+            p.g_pp /= f;
+            p.g_mf /= f;
+            p.g_ff /= f;
+            p.g_thr /= f;
         }
         p
     }
