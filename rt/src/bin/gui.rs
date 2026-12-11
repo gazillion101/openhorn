@@ -1595,7 +1595,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut alto = built_in("Alto saxophone", "alto", include_str!("../../alto_v23.json"), 3)?;
         if std::path::Path::new(&model_path).exists() { alto.model = Model::load(&model_path)?; alto.path = model_path.clone() }
         (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v6.json"), 10)?, alto,
-              built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v5.json"), -2)?, built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v2.json"), -9)?,
+              built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v5.json"), -2)?, 
+              built_in("Tenor saxophone, every note voiced (to try)", "tenor_v6", include_str!("../../tenor_v6.json"), -2)?,
+              built_in("Tenor saxophone, light reed (to try)", "tenor_light", include_str!("../../tenor_v6_light.json"), -2)?,
+              built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v2.json"), -9)?,
               built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?,
               built_in("Oboe", "oboe", include_str!("../../oboe_v1.json"), 12)?,
               built_in("Duduk in A", "duduk", include_str!("../../duduk_v1.json"), 9)?,
