@@ -102,12 +102,27 @@ def wrong(res):
     return sum(1 for rows in res.values() for r in rows if r[2] != "ok")
 
 
+# How much a wrong start counts: playable means ordinary playing (tongued or swelled, soft or medium breath) answers
+# cleanly, while pushing the horn (full breath, an abrupt breath step, the published smooth rises) may make it slip
+# now and then: the instability a player uses for expression (owner, 2026-12-11: "we do want the horn to be somewhat
+# unstable, that's where the expressiveness comes from"). Ours, to confirm (2026-12-11): the weights.
+def start_weight(start, b):
+    if start in ("tongue", "swell"): return 1.0 if b < 0.9 else 0.5
+    if start == "step": return 0.25
+    return 0.5
+
+
 def weighted(res, lo=None):
-    """Wrong starts, those on the lowest seven notes of the range counted LOW_W each: the lowest fingerings of a
-    saxophone are multistable on the real horn too (Colinot et al. 2021: 20-60 % first register over the player's
-    controls, near 100 % above them)."""
+    """Wrong starts weighted by start_weight, and those on the lowest seven notes of the range LOW_W times that: the
+    lowest fingerings of a saxophone are multistable on the real horn too (Colinot et al. 2021: 20-60 % first register
+    over the player's controls, near 100 % above them)."""
     lo = min(res) if lo is None else lo
-    return sum((LOW_W if n < lo + 7 else 1.0) for n, rows in res.items() for r in rows if r[2] != "ok")
+    return sum((LOW_W if n < lo + 7 else 1.0) * start_weight(r[0], r[1]) for n, rows in res.items() for r in rows if r[2] != "ok")
+
+
+def clean_playing(res):
+    """Wrong starts among those that must be clean (start_weight 1): tongued or swelled, soft or medium breath."""
+    return sum(1 for rows in res.values() for r in rows if r[2] != "ok" and start_weight(r[0], r[1]) == 1.0)
 
 
 def show(res):
@@ -121,4 +136,4 @@ if __name__ == "__main__":
     if len(sys.argv) > 4:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tone_match")); from compare import as_app
         p = json.load(open(sys.argv[4])); m = as_app(m, p); chain = p
-    r = check(m, range(lo, hi + 1), chain); show(r); print("wrong starts:", wrong(r), "of", sum(len(v) for v in r.values()), "weighted:", weighted(r))
+    r = check(m, range(lo, hi + 1), chain); show(r); print("wrong starts:", wrong(r), "of", sum(len(v) for v in r.values()), "weighted:", weighted(r), "in ordinary playing:", clean_playing(r), "of", 4 * len(r))
