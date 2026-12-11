@@ -93,6 +93,10 @@ Instrument Samples.
 The horns have no tuning table and no per-register corrections: what you hear is the geometry, the reed and one embouchure.
 
 - Low D and its neighbours can jump an octave on a hard attack, as on a real horn played with one fixed embouchure.
+- The tenor's lowest notes start in the wrong register more often than a real tenor's (2026-12: work in progress). The
+  engine's physics passes the published test (Colinot et al. 2021, below): with the published reed its lowest seven
+  notes start in the first register 28–88 % of the time. The fault is in how the player's breath and lip are mapped
+  onto pressure and reed opening.
 - The bottom of the tone is thinner than a real alto's (the bands below 600 Hz are 3-9 dB low).
 - Soft playing is brighter and noisier than a real alto.
 - Tuning is within about 16 cents on the alto and 18 on the soprano; the tenor goes up to 48 cents flat at the top of
@@ -159,6 +163,42 @@ The duduk's sources are in `synth/cone/measured/duduk/README.md`. The flute's tu
 ney's dimensions K. van den Doel's table (persianney.com); see `synth/cone/measured/rim/README.md`. The trumpet's bore is from E. Poirson's thesis (Nantes 2005), the trombone's
 from A. Braden's (Edinburgh 2006); see `synth/cone/measured/brass/README.md`. The recorders are after a Poerschmann alto measured by T. Bergstroem (Danish
 Music Museum) and the Vienna alto SAM 135 measured by A. Brown; see `synth/cone/measured/recorder/README.md`.
+
+## Published work the model relies on
+
+The model and its checks follow these papers. Each entry says what we took from it; anything not listed here is ours.
+
+- T. Colinot, C. Vergez, P. Guillemain and J.-B. Doc, "Multistability of saxophone oscillation regimes and its
+  influence on sound production", *Acta Acustica* 5, 33 (2021), doi:10.1051/aacus/2021026.
+  `synth/cone/colinot2021.py` rebuilds their saxophone model (reed, contact with the facing, flow, and the 8 measured
+  modes of an alto's low D♯ in their Table 2) as a reference, and checks it against their oscillation threshold and
+  regime maps. Also taken: the reed's contact law (`Params::contact_kc`), the breath rise of their eq. 17 (the
+  `riseT` and `rise30` starts in `synth/takes/speaks.py`), and their way of judging a horn: the share of first-register
+  starts over a grid of breath, reed opening and rise time, which on the lowest seven notes of a real saxophone is
+  only some 20–60 %.
+- T. Colinot, P. Guillemain, C. Vergez, J.-B. Doc and P. Sanchez, "Multiple two-step oscillation regimes produced by
+  the alto saxophone", *J. Acoust. Soc. Am.* 147(4), 2406–2413 (2020), doi:10.1121/10.0001109. Measured on a real
+  alto's low B: the first impedance peak lower than the next three, and, as the breath rises with the embouchure held,
+  first register, double two-step, then second register. Used to judge our resonators and our start checks.
+- A. Muñoz Arancón, B. Gazengel, J.-P. Dalmont and E. Conan, "Estimation of saxophone reed parameters during
+  playing", *J. Acoust. Soc. Am.* 139(5), 2754–2765 (2016). The reed measured while playing (resonance 672 Hz, damping
+  0.88, stiffness 4.8 MPa per metre), used by `synth/takes/fit_reed.py`.
+- P. Gaillard, M. Koehl and B. Gazengel, review of single-reed models, *Acta Acustica* (2024),
+  doi:10.1051/aacus/2024050: its tables of reed values (Table A7) are where we found the figures above.
+- J.-M. Chen, J. Smith and J. Wolfe, "Saxophone acoustics: introducing a compendium of impedance and sound spectra",
+  *Acoustics Australia* 37 (2009), and the UNSW saxophone pages (https://newt.phys.unsw.edu.au/music/saxophone/): the
+  measured tenor and soprano resonances our horns are calibrated to, and the tenor's peak heights (read off their
+  graphs) that we compared ours with.
+- V. Chatziioannou, S. Schmutzhard, M. Pàmies-Vilà and A. Hofmann, "Investigating clarinet articulation using a
+  physical model and an artificial blowing machine", *Acta Acustica united with Acustica* 105(4) (2019), and
+  M. Pàmies-Vilà, A. Hofmann and V. Chatziioannou, "Analysis of tonguing and blowing actions during clarinet
+  performance", *Frontiers in Psychology* 9 (2018): the tongue as a soft contact released over tens of milliseconds,
+  and measured blowing pressures and attack times; guides the planned tongue model.
+- D. H. Keefe, "Acoustical wave propagation in cylindrical ducts: transmission line parameter approximations for
+  isothermal and nonisothermal boundary conditions", *J. Acoust. Soc. Am.* 75(1), 58–62 (1984): the wall losses in
+  the impedance used to place and size the tone holes (`alto.zin`).
+
+We thank these authors; none of them has reviewed this project, and any error in using their work is ours.
 
 ## Spec
 
