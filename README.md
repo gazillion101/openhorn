@@ -127,9 +127,11 @@ The horns have no tuning table and no per-register corrections: what you hear is
   them going. Its air column is not the cause: with the mouthpiece volume in, its resonances lie within about 45
   cents of a measured soprano's (Chen, Smith and Wolfe's data) and are about as tall. The reed is: it was made as the
   alto's scaled to the horn's size, which passes too little air for a tube whose resonances are no taller than a
-  tenor's. A reed passing three times the air, voiced again, leaves 2 faults in ordinary playing against 49, but
-  plays 20 to 30 cents flat at full breath; not in the app yet. Ours, to confirm (2026-12-12); the soprano keeps
-  `soprano_v6` until this is settled. (A player's airway, `tract_z`, `tract_q`, `tract_ratio`, is in the engine as
+  tenor's. `soprano_v7` (on the app's list, to try) has the losses and a reed passing three times the air, with less
+  lip damping and a higher reed resonance to hold the pitch at full breath, every note voiced again: 22 wrong starts
+  of 465 against 161, 5 against 49 in ordinary playing; the top note (86) still starts low at soft breath. The reed's
+  width is then no dimension of a real reed, only its air flow. Ours, to confirm (2026-12-12); the soprano's presets
+  stay on `soprano_v6` until this is settled. (A player's airway, `tract_z`, `tract_q`, `tract_ratio`, is in the engine as
   an experiment, off in every horn.)
 - A few tenor notes (45, 74-76) sometimes start wrong in ordinary playing (tongued or swelled, soft or medium breath);
   slips at full breath or on an abrupt breath step are kept as the horn's expression.

@@ -1595,6 +1595,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut alto = built_in("Alto saxophone", "alto", include_str!("../../alto_v24.json"), 3)?;
         if std::path::Path::new(&model_path).exists() { alto.model = Model::load(&model_path)?; alto.path = model_path.clone() }
         (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v6.json"), 10)?, alto,
+              built_in("Soprano saxophone, measured losses and a stronger reed (to try)", "soprano_v7", include_str!("../../soprano_v7.json"), 10)?,
               built_in("Alto saxophone, before the measured losses", "alto_v23", include_str!("../../alto_v23.json"), 3)?,
               built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v7.json"), -2)?, 
               built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v3.json"), -9)?,
