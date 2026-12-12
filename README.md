@@ -122,7 +122,8 @@ The horns have no tuning table and no per-register corrections: what you hear is
   closed-hole loss and the wall factor are fitted, not derived. The same losses are on the alto (`alto_v24`) and the
   baritone (`baritone_v3`), every note voiced again; the hole ends lengthen a horn, so each was warmed to stay in tune
   (tenor +2.8 C, alto +2.9, baritone +5.3), and octaves come out within about 10 cents. The presets fitted to
-  recordings were fitted again on these horns. The earlier horns stay on the app's list.
+  recordings were fitted again on these horns. The earlier baritone stays on the app's list; the earlier alto and soprano
+  files (`alto_v23`, `soprano_v6`) stay in `rt/`.
 - The soprano (`soprano_v6`) with the same losses stops sounding on its top notes (77-86 at medium breath): the reed cannot keep
   them going. Its air column is not the cause: with the mouthpiece volume in, its resonances lie within about 45
   cents of a measured soprano's (Chen, Smith and Wolfe's data) and are about as tall. The reed is: it was made as the
@@ -131,8 +132,7 @@ The horns have no tuning table and no per-register corrections: what you hear is
   lip damping and a higher reed resonance to hold the pitch at full breath, every note voiced again: 22 wrong starts
   of 465 against 161, 5 against 49 in ordinary playing; the top note (86) still starts low at soft breath. The reed's
   width is then no dimension of a real reed, only its air flow. Ours, to confirm (2026-12-12). The soprano's presets
-  were fitted again on it (starts on pitch with each preset's reed: 182 to 189 of 192); `soprano_v6` stays on the
-  app's list. (A player's airway, `tract_z`, `tract_q`, `tract_ratio`, is in the engine as
+  were fitted again on it (starts on pitch with each preset's reed: 182 to 189 of 192). (A player's airway, `tract_z`, `tract_q`, `tract_ratio`, is in the engine as
   an experiment, off in every horn.)
 - A few tenor notes (45, 74-76) sometimes start wrong in ordinary playing (tongued or swelled, soft or medium breath);
   slips at full breath or on an abrupt breath step are kept as the horn's expression.
