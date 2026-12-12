@@ -25,6 +25,10 @@ eframe = "0.29"
 egui_plot = "0.29"
 rustfft = "6"
 
+# how hard a Force Touch trackpad is pressed (the on-screen keyboard's breath): the window toolkit drops that event
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.5"
+
 [dev-dependencies]
 proptest = "1"
 

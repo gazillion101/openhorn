@@ -201,6 +201,8 @@ struct App {
     _midi: Option<midir::MidiInputConnection<()>>,
     /// On-screen keyboard: breath it plays with (0..127), octave shift of the computer keys, whether it is sounding.
     kb_breath: f64,
+    /// A Force Touch trackpad pressed on a key: how hard (0..1) since the click; None with a mouse, or no press.
+    kb_press: Option<f64>,
     kb_octave: i32,
     kb_on: bool,
     kb_vib: i32,
@@ -1187,7 +1189,8 @@ impl eframe::App for App {
                 sh.kb_vib.store(self.kb_vib, Ordering::Relaxed);
                 sh.kb_lung.store((self.kb_lung * 10.0) as u32, Ordering::Relaxed);
                 sh.kb_base.store(self.kb_breath as u32, Ordering::Relaxed);
-                ui.label(egui::RichText::new(format!("hold a key and drag up to tighten the lip, down to relax   computer keys: A W S E D F T G Y H U J K, Z/X octave ({:+})", self.kb_octave)).small().color(egui::Color32::from_gray(140)));
+                if let Some(l) = self.kb_press { ui.label(egui::RichText::new(format!("pressure {:.0} %", l * 100.0)).small().color(ACCENT)); }
+                ui.label(egui::RichText::new(format!("hold a key and drag up to tighten the lip, down to relax; on a trackpad press harder to blow harder   computer keys: A W S E D F T G Y H U J K, Z/X octave ({:+})", self.kb_octave)).small().color(egui::Color32::from_gray(140)));
             });
             let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 86.0), egui::Sense::click_and_drag());
             let p = ui.painter_at(rect);
@@ -1202,7 +1205,11 @@ impl eframe::App for App {
                 let key = black.or_else(|| whites.iter().enumerate().find(|(i, _)| white_rect(*i).contains(pos)).map(|(_, k)| *k));
                 if let Some(k) = key {
                     let r = if black.is_some() { black_rect(k) } else { white_rect(whites.iter().position(|w| *w == k).unwrap()) };
-                    want = Some((k, self.kb_breath));
+                    // a trackpad that feels pressure blows harder the harder it is pressed: the click gives the slider's breath,
+                    // a full press full breath (owner, 2026-12-12). A mouse sends no pressure and keeps the slider's breath.
+                    if let Some(l) = pad_pressure() { self.kb_press = Some(l) }
+                    want = Some((k, self.kb_breath + (127.0 - self.kb_breath) * self.kb_press.unwrap_or(0.0)));
+                    ctx.request_repaint();
                     // the lip starts neutral wherever you press; dragging up from there bites the reed, down relaxes it
                     let y0 = resp.interact_pointer_pos().and(ui.input(|inp| inp.pointer.press_origin())).map(|o| o.y).unwrap_or(pos.y);
                     // the first sixth of the travel does nothing: a hand that wobbles on the key must not bite the reed
@@ -1211,6 +1218,7 @@ impl eframe::App for App {
                     lip = (d.signum() * ((d.abs() - 0.17).max(0.0) / 0.83) * 8191.0) as i32;
                 }
             }
+            if want.is_none() { self.kb_press = None }
             if want.is_none() && !ctx.wants_keyboard_input() {
                 use egui::Key::*;
                 let typing = ctx.wants_keyboard_input();      // a name is being typed: the letters are not notes
@@ -1255,6 +1263,27 @@ impl eframe::App for App {
         if params_changed { *sh.new_params.lock().unwrap() = Some(self.params.clone()) }
     }
 }
+
+/// How hard a Force Touch trackpad is pressed, 0..1 from the click to a full press, read from the event the application
+/// is handling (macOS reports it in pressure events, which the window toolkit drops). The pad reports two stages, the
+/// click and the deep click, each 0..1; they are joined into one travel. None: the event at hand is not a pressure event
+/// (the caller keeps its last value), or not a Mac. Ours, to confirm (2026-12-12): the two stages as halves of the travel.
+#[cfg(target_os = "macos")]
+fn pad_pressure() -> Option<f64> {
+    use objc2::{class, msg_send, runtime::AnyObject};
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        if app.is_null() { return None }
+        let ev: *mut AnyObject = msg_send![app, currentEvent];
+        if ev.is_null() { return None }
+        let kind: usize = msg_send![ev, type];
+        if kind != 34 { return None }                         // NSEventTypePressure
+        let (p, stage): (f32, isize) = (msg_send![ev, pressure], msg_send![ev, stage]);
+        Some(if stage <= 0 { 0.0 } else { ((stage - 1) as f64 + p as f64) / 2.0 }.clamp(0.0, 1.0))
+    }
+}
+#[cfg(not(target_os = "macos"))]
+fn pad_pressure() -> Option<f64> { None }
 
 impl App {
     /// Semitones the horn in use is asked to sound against its family's reference (the voice's `size`): its own pitch
@@ -1734,7 +1763,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let app = App {
         sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, breath_pct: 100, vib: 0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), fine: false,
-        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, kb_vib: 50, kb_lung: 7.0, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,
+        status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), kb_press: None, tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, kb_vib: 50, kb_lung: 7.0, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
         check: None,
         retune: None,
