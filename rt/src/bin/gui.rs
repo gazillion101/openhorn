@@ -1553,7 +1553,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v23.json".into());
+    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v24.json".into());
     let chain_path = arg(&args, "--chain").unwrap_or_else(|| "chain.json".into());
     let buffer: u32 = arg(&args, "--buffer").map(|v| v.parse().unwrap()).unwrap_or(256);
     let want = arg(&args, "--midi").unwrap_or_else(|| "USB MIDI".into());
@@ -1592,13 +1592,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         (vec![Instrument { name, id, model: m, transpose, path: model_path.clone() }], 0)
     } else {
-        let mut alto = built_in("Alto saxophone", "alto", include_str!("../../alto_v23.json"), 3)?;
+        let mut alto = built_in("Alto saxophone", "alto", include_str!("../../alto_v24.json"), 3)?;
         if std::path::Path::new(&model_path).exists() { alto.model = Model::load(&model_path)?; alto.path = model_path.clone() }
         (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v6.json"), 10)?, alto,
-              built_in("Alto saxophone, measured losses (to try)", "alto_v24", include_str!("../../alto_v24.json"), 3)?,
+              built_in("Alto saxophone, before the measured losses", "alto_v23", include_str!("../../alto_v23.json"), 3)?,
               built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v7.json"), -2)?, 
-              built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v2.json"), -9)?,
-              built_in("Baritone saxophone, measured losses (to try)", "baritone_v3", include_str!("../../baritone_v3.json"), -9)?,
+              built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v3.json"), -9)?,
+              built_in("Baritone saxophone, before the measured losses", "baritone_v2", include_str!("../../baritone_v2.json"), -9)?,
               built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?,
               built_in("Oboe", "oboe", include_str!("../../oboe_v1.json"), 12)?,
               built_in("Duduk in A", "duduk", include_str!("../../duduk_v1.json"), 9)?,

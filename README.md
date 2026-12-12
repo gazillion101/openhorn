@@ -41,7 +41,7 @@ does.
 
 It also means the horn no longer has to be simplified to fit the method. The solver works on a bore of any
 profile, cell by cell, so the model can follow a real instrument: the neck's own taper, the bow, the flare of the
-bell. The current model (`alto_v23`) is built on the measured bore of a real alto. With the real bell, the bend of
+bell. The current model (`alto_v24`, `alto_v23` with the measured losses below) is built on the measured bore of a real alto. With the real bell, the bend of
 the bow, breath-warm air and nothing calibrated, the tone holes our tuner places land within about a centimetre of
 the real instrument's, and the top of the second register, which no straight cone could hold, simply plays.
 
@@ -88,7 +88,7 @@ are then fitted so that the radiated spectrum, noise level and attack time match
 alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
 Instrument Samples.
 
-## Known faults (models `alto_v23`, `soprano_v6`, `tenor_v7`, `baritone_v2`)
+## Known faults (models `alto_v24`, `soprano_v6`, `tenor_v7`, `baritone_v3`)
 
 The horns have no tuning table and no per-register corrections: what you hear is the geometry, the reed and one embouchure.
 
@@ -100,8 +100,8 @@ The horns have no tuning table and no per-register corrections: what you hear is
   fitted to playing (resonance well above the notes, a facing it wraps onto), whose octaves stay within about 10 cents.
   Measuring the reed note by note while playing is what the instrumented mouthpiece (`hardware/mouthpiece/`) is for.
 - The start check (Horn tab, "Check how every note starts"; `rt/target/release/speaks HORN.json`), faults in
-  ordinary playing (tongued or swelled, soft or medium breath), 2026-12-11: tenor 7 of 132 (tenor_v7; 14 on tenor_v5), alto 23, soprano 49 of
-  124 (its notes 56-66 jump up), baritone 22 of 128 (its top note starts late). The palm-key notes of the alto and
+  ordinary playing (tongued or swelled, soft or medium breath), 2026-12-11: tenor 7 of 132 (tenor_v7; 14 on tenor_v5), alto 29 (alto_v24; 23 on alto_v23), soprano 49 of
+  124 (its notes 56-66 jump up), baritone 13 of 128 (baritone_v3; 22 on baritone_v2, its top note late). The palm-key notes of the alto and
   soprano start late on every start.
 - Reed strength (Player tab, saxophones; `speaks HORN.json --reed S`): 2 to 4, each half strength 10 % stiffer, on
   the same mouthpiece and the same breath (a breath gives the same pressure in pascals whatever the reed), the
@@ -119,7 +119,18 @@ The horns have no tuning table and no per-register corrections: what you hear is
   With both, and the wall friction x1.8, the engine's resonance heights fall within about 0.3 in log of the measured
   (0.9 before), and the low notes, with every hole closed, no longer stand out. `tenor_v7.json` is that tenor,
   voiced again: octaves -6 cents (median), 7 faults in ordinary playing. Ours, to confirm (2026-12-11): the
-  closed-hole loss and the wall factor are fitted, not derived.
+  closed-hole loss and the wall factor are fitted, not derived. The same losses are on the alto (`alto_v24`) and the
+  baritone (`baritone_v3`), every note voiced again; the hole ends lengthen a horn, so each was warmed to stay in tune
+  (tenor +2.8 C, alto +2.9, baritone +5.3), and octaves come out within about 10 cents. The presets fitted to
+  recordings were fitted again on these horns. The earlier horns stay on the app's list.
+- The soprano with the same losses stops sounding on its top notes (77-86 at medium breath): the reed cannot keep
+  them going. Its air column is not the cause: with the mouthpiece volume in, its resonances lie within about 45
+  cents of a measured soprano's (Chen, Smith and Wolfe's data) and are about as tall. The reed is: it was made as the
+  alto's scaled to the horn's size, which passes too little air for a tube whose resonances are no taller than a
+  tenor's. A reed passing three times the air, voiced again, leaves 2 faults in ordinary playing against 49, but
+  plays 20 to 30 cents flat at full breath; not in the app yet. Ours, to confirm (2026-12-12); the soprano keeps
+  `soprano_v6` until this is settled. (A player's airway, `tract_z`, `tract_q`, `tract_ratio`, is in the engine as
+  an experiment, off in every horn.)
 - A few tenor notes (45, 74-76) sometimes start wrong in ordinary playing (tongued or swelled, soft or medium breath);
   slips at full breath or on an abrupt breath step are kept as the horn's expression.
 - The bottom of the tone is thinner than a real alto's (the bands below 600 Hz are 3-9 dB low).

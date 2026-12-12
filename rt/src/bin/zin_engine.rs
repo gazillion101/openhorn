@@ -2,17 +2,23 @@
 //! at the top of the bore, the pressure there recorded; Z = P / U. The reed's give is taken out (the measurement is
 //! of the bore alone).
 //! usage: zin_engine MODEL.json N_OPEN [VENT_NOTE] [--raw] > z.csv      prints f (Hz), Re Z, Im Z (Pa s / m^3) up to
-//! 4 kHz; --raw prints the flow and pressure at 96 kHz instead (u,p), for an FFT elsewhere
+//! 4 kHz; N_OPEN may be note=SOUNDING (the fingering the app plays for that note, vent included); --raw prints the flow and pressure at 96 kHz instead (u,p), for an FFT elsewhere
 use openhorn_rt::engine::{Bore, Drive, Engine, Model, DT, FS};
+use openhorn_rt::control::{holes, place, vent as vented};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 { eprintln!("usage: zin_engine MODEL.json N_OPEN [VENT_NOTE]"); std::process::exit(2) }
     let mut m = Model::load(&a[0])?;
-    let n_open: usize = a[1].parse()?;
-    let vent: Option<u8> = a.get(2).filter(|v| !v.starts_with("--")).map(|v| v.parse()).transpose()?;
+    let (n_open, vent): (usize, Option<u8>) = if let Some(n) = a[1].strip_prefix("note=") {
+        let pl = place(m.kind, (n.parse::<i32>()? - m.pitch).clamp(0, 127) as u8, m.top());
+        (holes(m.kind, pl.on_horn), if vented(m.kind, pl.on_horn) { Some(pl.on_horn) } else { None })
+    } else { (a[1].parse()?, a.get(2).filter(|v| !v.starts_with("--")).map(|v| v.parse()).transpose()?) };
     let raw = a.iter().any(|x| x == "--raw");
-    if let Bore::Profile { vmp, .. } = &m.bore { m.params.cork_dv = -*vmp }    // no reed give: the bore alone
+    eprintln!("open holes {n_open}, vent {vent:?}");
+    // no reed give: the bore alone; --with-vmp keeps the bore's vmp (the volume standing for the mouthpiece's chamber,
+    // which a measurement through the mouthpiece includes)
+    if !a.iter().any(|x| x == "--with-vmp") { if let Bore::Profile { vmp, .. } = &m.bore { m.params.cork_dv = -*vmp } }
     let mut e = Engine::new(&m, 0.0);
     e.set_params(&m.params);
     e.set_fingering(n_open, vent, true);

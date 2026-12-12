@@ -157,6 +157,16 @@ pub struct Params {
     pub tract_q: f64,
     #[serde(default)]
     pub tract_ratio: f64,
+    /// Where the player starts tuning the airway (sounding Hz; 0 = on every note). Below it the airway is the
+    /// untuned one of ordinary playing: `tract_z_low`, at the note + `tract_hz_low` (Chen, Smith & Wolfe: moderate
+    /// peaks, some 150 Hz above the note; experts tune a strong one, 10-40 MPa s/m^3, just above the note only for the
+    /// top register).
+    #[serde(default)]
+    pub tract_from_hz: f64,
+    #[serde(default)]
+    pub tract_z_low: f64,
+    #[serde(default)]
+    pub tract_hz_low: f64,
     #[serde(default = "one")]
     pub vent_open: f64,
     #[serde(default = "hundred")]
@@ -736,6 +746,7 @@ pub struct Engine {
     pub probe_u: f64,
     /// The player's airway (Params::tract_z): peak impedance, Q, frequency / note; its state (x' = p_tract).
     tract: (f64, f64, f64),
+    tract_low: (f64, f64, f64),
     tr_x: f64,
     tr_p: f64,
     /// How far the tongue still holds the reed shut (1 held, 0 free), and how fast it comes away once let go (ms):
@@ -897,6 +908,7 @@ impl Engine {
             tongue_on: false,
             probe_u: 0.0,
             tract: (m.params.tract_z, m.params.tract_q, m.params.tract_ratio),
+            tract_low: (m.params.tract_from_hz, m.params.tract_z_low, m.params.tract_hz_low),
             tr_x: 0.0,
             tr_p: 0.0,
             tongue_hold: 0.0,
@@ -1127,10 +1139,13 @@ impl Engine {
             self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
             ur *= 1.0 + self.reed_noise * self.noise_gain * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
         }
-        if self.tract.0 > 0.0 {
+        if self.tract.0 > 0.0 || self.tract_low.1 > 0.0 {
             // x'' + (w/Q) x' + w^2 x = Z (w/Q) u, p = x': at w the airway's pressure is Z u, against the flow
-            let (z, q, r) = self.tract;
-            let w = 2.0 * PI * r * self.jet_f;
+            let (zt, q, r) = self.tract;
+            let q = if q > 0.0 { q } else { 10.0 };
+            let (from, zl, hl) = self.tract_low;
+            let (z, f) = if self.jet_f >= from { (zt, r * self.jet_f) } else { (zl, self.jet_f + hl) };
+            let w = 2.0 * PI * f;
             let a = z * w / q * ur - w / q * self.tr_p - w * w * self.tr_x;
             self.tr_p += DT * a;
             self.tr_x += DT * self.tr_p;
@@ -1415,6 +1430,7 @@ impl Engine {
         self.contact_kc = par.contact_kc;
         self.wid = par.wid;
         self.tract = (par.tract_z, par.tract_q, par.tract_ratio);
+        self.tract_low = (par.tract_from_hz, par.tract_z_low, par.tract_hz_low);
         // the reed's give follows its stiffness; the mouthpiece moved on the cork adds or takes air at the top
         let c0 = (self.cap0 + self.vmp * (1.0 / par.reed_factor() - 1.0) + par.cork_dv).max(0.2 * self.cap0);
         if c0 != self.cap_base[0] {
@@ -1477,6 +1493,8 @@ impl Engine {
         self.uh.iter_mut().for_each(|x| *x = 0.0);
         self.h_ul.iter_mut().for_each(|x| *x = 0.0);
         self.c_p.iter_mut().for_each(|x| *x = 0.0);
+        self.tr_x = 0.0;
+        self.tr_p = 0.0;
         self.aq.iter_mut().for_each(|x| *x = 0.0);
         self.ap.iter_mut().for_each(|x| *x = 0.0);
         for z in self.z.iter_mut() {

@@ -21,11 +21,11 @@ DATA = ROOT / 'data' / 'unsw_tenor'
 FIRST = ['B3', 'C4', 'Cx4', 'D4', 'Dx4', 'E4', 'F4', 'Fx4norm', 'G4', 'Gx4', 'A4', 'Ax4norm', 'B4', 'C5norm', 'Cx5']
 
 
-def measured():
-    """(frequencies, impedance per fingering [Pa s / m^3], fingering names)."""
-    npz = DATA / 'impedance.npz'
+def measured(data=DATA, xlsx='ImpedTenorSax.xlsx'):
+    """(frequencies, impedance per fingering [Pa s / m^3], fingering names). Also the soprano's (unsw_soprano.py)."""
+    npz = data / 'impedance.npz'
     if not npz.exists():
-        z = zipfile.ZipFile(DATA / 'ImpedTenorSax.xlsx')
+        z = zipfile.ZipFile(data / xlsx)
         ns = {'m': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
         ss = [''.join(t.itertext()) for t in ET.fromstring(z.read('xl/sharedStrings.xml')).findall('m:si', ns)]
 
