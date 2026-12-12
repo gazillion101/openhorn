@@ -122,8 +122,8 @@ The horns have no tuning table and no per-register corrections: what you hear is
   closed-hole loss and the wall factor are fitted, not derived. The same losses are on the alto (`alto_v24`) and the
   baritone (`baritone_v3`), every note voiced again; the hole ends lengthen a horn, so each was warmed to stay in tune
   (tenor +2.8 C, alto +2.9, baritone +5.3), and octaves come out within about 10 cents. The presets fitted to
-  recordings were fitted again on these horns. The earlier baritone stays on the app's list; the earlier alto and soprano
-  files (`alto_v23`, `soprano_v6`) stay in `rt/`.
+  recordings were fitted again on these horns. The earlier horns' files (`alto_v23`, `soprano_v6`,
+  `baritone_v2`) stay in `rt/`, off the app's list.
 - The soprano (`soprano_v6`) with the same losses stops sounding on its top notes (77-86 at medium breath): the reed cannot keep
   them going. Its air column is not the cause: with the mouthpiece volume in, its resonances lie within about 45
   cents of a measured soprano's (Chen, Smith and Wolfe's data) and are about as tall. The reed is: it was made as the
