@@ -1,5 +1,5 @@
 {
- "note": "Tenor: measured bore (M. Postma's graphs and hole tables), mouthpiece as a duct (an open design's dimensions), calibrated and voiced by playing (synth/cone/measured/duct.py, voice2.py); a body vent and a neck vent; palm-key holes. Reed and player: tenor_v4.json Lip on the reed at the fitted free length, x0.75 on the palm keys; voiced with the lip there. Palm keys: all five. v7: the losses fitted to UNSW's measured tenor impedance (synth/cone/measured/unsw_tenor.py, rt zin_engine): open holes radiate (hole_rad), closed holes lose through their throat (closed_loss 0.2), wall friction x1.8; output +2.65 dB to stay as loud; every note voiced again by the start check. Ours, to confirm, 2026-12-11.",
+ "note": "Tenor: measured bore (M. Postma's graphs and hole tables), mouthpiece as a duct (an open design's dimensions), calibrated and voiced by playing (synth/cone/measured/duct.py, voice2.py); a body vent and a neck vent; palm-key holes. Reed and player: tenor_v4.json Lip on the reed at the fitted free length, x0.75 on the palm keys; voiced with the lip there. Palm keys: all five. v7: the losses fitted to UNSW's measured tenor impedance (synth/cone/measured/unsw_tenor.py, rt zin_engine): open holes radiate (hole_rad), closed holes lose through their throat (closed_loss 0.2), wall friction x1.8; output +2.65 dB to stay as loud; every note voiced again by the start check. Ours, to confirm, 2026-12-11. Air +2.8 C (2026-12-11): the hole ends had left it some 8 cents flat.",
  "n_cells": 365,
  "apex": 0,
  "holes": [
@@ -873,7 +873,7 @@
   "t_hole": 0.0095,
   "t_closed": 0.0045451739868680886
  },
- "air_c": 10.41729211807251,
+ "air_c": 13.21729211807251,
  "listen_deg": 20,
  "reed_span": 6,
  "pitch": -5,
