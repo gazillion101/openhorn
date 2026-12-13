@@ -148,6 +148,17 @@ The horns have no tuning table and no per-register corrections: what you hear is
   now missing from the model (a lump put back flattens the top by 30-100 cents). Its presets and blowing pressure
   are not refitted. The other horns have not been audited this way yet: the tenor runs on air at 13 degrees and the
   baritone has 9 cc lumped at the tip.
+- The tenor and baritone audited the same way (2026-12-13; ours, to confirm), both on the app's list to try.
+  `tenor_v9`: the old tenor's octaves already agreed with the measured tenor's within 10 cents sealed, but it ran on
+  air at 13 degrees to play in tune. Tone holes now sit on the measured first resonances (sealed, 24.5 degrees,
+  octaves within 9 cents), with 2.8 cc of reed give (published for a tenor reed: 3.2 +- 0.5) and air at 26.5
+  degrees: 63 wrong starts of 495, 7 in ordinary playing (`tenor_v8`: 50 and 7); first register +24 to -19 cents,
+  second +29 to -40. `baritone_v4`: no measured baritone was found; the 9 cc lumped at the tip (the old
+  calibration's limit) became 4.5 cc (a tenor reed's give scaled) with the mouthpiece at its design place on the
+  cork, and the register vents are smaller (4.4 mm, was 5.9) and placed again, the neck vent from 74: 25 wrong
+  starts of 480, 3 in ordinary playing (`baritone_v3`: 75 and 13); first register within 13 cents, second +22 to
+  -36 (was -34 to +53). Its air still calibrates to 22 degrees: the tube as digitised is about 1 % short. The
+  alto's calibration looks sane (air 28.5 degrees, 2.0 cc) and no measured alto resonances were found; unchanged.
 - Our reeds are blown harder and stand more open than a player's: the tenor at 2.5 / 5.4 / 9.6 kPa (soft / medium /
   full breath) with some 0.4 to 2 L/s of air (static estimate), where players are measured at 2 to 6 kPa (Fuks and
   Sundberg) and have a few tenths of a litre per second. The reed itself is right: 0.30 mm2 of opening per hPa
