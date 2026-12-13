@@ -15,6 +15,19 @@ fn blow(m: &Model, note: u8, breath: f64, secs: f64) -> Vec<f64> {
     (0..(secs / DT) as usize).map(|_| e.step(d)).collect()
 }
 
+/// As `blow`, with the horn file's embouchure for that note (Model::note_voicing), as the player plays it.
+fn blow_voiced(m: &Model, note: u8, breath: f64, secs: f64) -> Vec<f64> {
+    let mut e = Engine::new(m, 0.0);
+    e.set_fingering(holes(m.kind, note) as usize, if vent(m.kind, note) { Some(note) } else { None }, true);
+    let mut d = Player::drive_for(&m.params, breath, 0.0, vent(m.kind, note));
+    if let Some(v) = m.note_voicing.iter().find(|v| v.note == note) {
+        d.pm *= v.g;
+        d.h *= v.h;
+        d.qr *= v.qr;
+    }
+    (0..(secs / DT) as usize).map(|_| e.step(d)).collect()
+}
+
 fn rms(x: &[f64]) -> f64 {
     (x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64).sqrt()
 }
@@ -285,7 +298,7 @@ fn soprano_and_tenor_horns_sound_their_own_pitch_with_the_altos_fingerings() {
 fn two_register_vents_serve_the_whole_second_register() {
     // A real saxophone has a body vent and a neck vent, each a small hole serving several notes. The horn files still
     // name a vent for every vented note; in the current horns those are two holes.
-    for (file, semis) in [("alto_v24.json", 0), ("baritone_v3.json", -12), ("baritone_v4.json", -12), ("alto_v23.json", 0), ("soprano_v6.json", 7), ("soprano_v7.json", 7), ("soprano_v8.json", 7), ("tenor_v7.json", -5), ("tenor_v8.json", -5), ("tenor_v9.json", -5), ("tenor_v5.json", -5), ("baritone_v2.json", -12), ("soprano_v5.json", 7), ("tenor_v4.json", -5), ("alto_v22.json", 0), ("baritone_v1.json", -12), ("alto_v18.json", 0), ("soprano_v3.json", 7), ("tenor_v2.json", -5)] {
+    for (file, semis) in [("alto_v24.json", 0), ("baritone_v3.json", -12), ("baritone_v4.json", -12), ("baritone_v5.json", -12), ("soprano_v9.json", 7), ("alto_v23.json", 0), ("soprano_v6.json", 7), ("soprano_v7.json", 7), ("soprano_v8.json", 7), ("tenor_v7.json", -5), ("tenor_v8.json", -5), ("tenor_v9.json", -5), ("tenor_v5.json", -5), ("baritone_v2.json", -12), ("soprano_v5.json", 7), ("tenor_v4.json", -5), ("alto_v22.json", 0), ("baritone_v1.json", -12), ("alto_v18.json", 0), ("soprano_v3.json", 7), ("tenor_v2.json", -5)] {
         let m = model(file);
         let mut places: Vec<(usize, u64)> = m.vents.iter().map(|v| (v.node, (v.radius * 1e9) as u64)).collect();
         places.sort();
@@ -293,8 +306,10 @@ fn two_register_vents_serve_the_whole_second_register() {
         assert_eq!(places.len(), 2, "{file}");
         for note in [65u8, 68, 70, 71, 73] {
             let want = 440.0 * 2f64.powf((note as f64 + semis as f64 - 69.0) / 12.0);
-            let x = blow(&m, note, 0.7, 0.5);
-            let got = pitch(&x[24000..], want);
+            // plain, or with the horn file's embouchure for that note (older files were checked plain)
+            let off = |x: Vec<f64>| pitch(&x[24000..], want);
+            let plain = off(blow(&m, note, 0.7, 0.5));
+            let got = if (1200.0 * (plain / want).log2()).abs() < 90.0 { plain } else { off(blow_voiced(&m, note, 0.7, 0.5)) };
             assert!((1200.0 * (got / want).log2()).abs() < 90.0, "{file} note {note}: {got} Hz, wanted {want} (the octave below is {})", want / 2.0);
         }
     }

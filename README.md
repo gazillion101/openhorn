@@ -159,6 +159,13 @@ The horns have no tuning table and no per-register corrections: what you hear is
   starts of 480, 3 in ordinary playing (`baritone_v3`: 75 and 13); first register within 13 cents, second +22 to
   -36 (was -34 to +53). Its air still calibrates to 22 degrees: the tube as digitised is about 1 % short. The
   alto's calibration looks sane (air 28.5 degrees, 2.0 cc) and no measured alto resonances were found; unchanged.
+- The rebuilt soprano and baritone with the lip on the reed (2026-12-13; ours, to confirm), on the app's list to
+  try: a softer reed, closed down by the lip, blown at a player's level, every note voiced again. `soprano_v9`:
+  0.28 / 0.35 / 0.49 mm of opening at 2.8 / 4.6 / 6.9 kPa (was about 10 kPa at medium breath), 1 wrong start of 495,
+  none in ordinary playing. `baritone_v5`: 1.05 / 1.31 / 1.84 mm at 2.3 / 3.8 / 5.7 kPa, 16 of 480, 3 in ordinary
+  playing (`baritone_v4`: 25 and 3). Tuning as before within about 10 cents. No measured blowing pressures were
+  found for either: the levels are the measured tenor players' (Fuks and Sundberg), a fifth higher on the soprano.
+  The register-vent test now blows a note with the horn file's own embouchure for it when the plain player fails.
 - Our reeds are blown harder and stand more open than a player's: the tenor at 2.5 / 5.4 / 9.6 kPa (soft / medium /
   full breath) with some 0.4 to 2 L/s of air (static estimate), where players are measured at 2 to 6 kPa (Fuks and
   Sundberg) and have a few tenths of a litre per second. The reed itself is right: 0.30 mm2 of opening per hPa

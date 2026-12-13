@@ -1624,12 +1624,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut alto = built_in("Alto saxophone", "alto", include_str!("../../alto_v24.json"), 3)?;
         if std::path::Path::new(&model_path).exists() { alto.model = Model::load(&model_path)?; alto.path = model_path.clone() }
         (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v7.json"), 10)?,
-              built_in("Soprano saxophone, neck and mouthpiece rebuilt on a measured soprano (to try)", "soprano_v8", include_str!("../../soprano_v8.json"), 10)?, alto,
+              built_in("Soprano saxophone, neck and mouthpiece rebuilt on a measured soprano (to try)", "soprano_v8", include_str!("../../soprano_v8.json"), 10)?, built_in("Soprano saxophone, rebuilt, lip on the reed and a player's blowing pressure (to try)", "soprano_v9", include_str!("../../soprano_v9.json"), 10)?, alto,
               built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v7.json"), -2)?, 
               built_in("Tenor saxophone, lip on the reed and measured blowing pressure (to try)", "tenor_v8", include_str!("../../tenor_v8.json"), -2)?,
               built_in("Tenor saxophone, tone holes placed on a measured tenor, warm air (to try)", "tenor_v9", include_str!("../../tenor_v9.json"), -2)?,
               built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v3.json"), -9)?,
               built_in("Baritone saxophone, plausible reed give, smaller vents (to try)", "baritone_v4", include_str!("../../baritone_v4.json"), -9)?,
+              built_in("Baritone saxophone, rebuilt, lip on the reed and a player's blowing pressure (to try)", "baritone_v5", include_str!("../../baritone_v5.json"), -9)?,
               built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?,
               built_in("Oboe", "oboe", include_str!("../../oboe_v1.json"), 12)?,
               built_in("Duduk in A", "duduk", include_str!("../../duduk_v1.json"), 9)?,
