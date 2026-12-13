@@ -134,6 +134,14 @@ The horns have no tuning table and no per-register corrections: what you hear is
   width is then no dimension of a real reed, only its air flow. Ours, to confirm (2026-12-12). The soprano's presets
   were fitted again on it (starts on pitch with each preset's reed: 182 to 189 of 192). (A player's airway, `tract_z`, `tract_q`, `tract_ratio`, is in the engine as
   an experiment, off in every horn.)
+- Our reeds are blown harder and stand more open than a player's: the tenor at 2.5 / 5.4 / 9.6 kPa (soft / medium /
+  full breath) with some 0.4 to 2 L/s of air (static estimate), where players are measured at 2 to 6 kPa (Fuks and
+  Sundberg) and have a few tenths of a litre per second. The reed itself is right: 0.30 mm2 of opening per hPa
+  against about 0.24 on 24 measured tenor reeds, which rest at 18-31 mm2 without a lip and close at 6-12 kPa
+  (Gazengel et al. 2025); a player's lip closes most of that. `tenor_v8` (on the app's list, to try) is that: the
+  opening closed down to 0.72 / 0.90 / 1.26 mm, blown at 2.3 / 3.8 / 5.7 kPa, about 0.3 to 0.7 L/s, every note voiced
+  again (the low notes take a slacker lip): 50 wrong starts of 495 against 52, 7 against 8 in ordinary playing. Its
+  loud is some 3 dB nearer its soft, and the presets are still fitted on `tenor_v7`. Ours, to confirm (2026-12-13).
 - A few tenor notes (45, 74-76) sometimes start wrong in ordinary playing (tongued or swelled, soft or medium breath);
   slips at full breath or on an abrupt breath step are kept as the horn's expression.
 - The bottom of the tone is thinner than a real alto's (the bands below 600 Hz are 3-9 dB low).
