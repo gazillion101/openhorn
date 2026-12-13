@@ -134,6 +134,20 @@ The horns have no tuning table and no per-register corrections: what you hear is
   width is then no dimension of a real reed, only its air flow. Ours, to confirm (2026-12-12). The soprano's presets
   were fitted again on it (starts on pitch with each preset's reed: 182 to 189 of 192). (A player's airway, `tract_z`, `tract_q`, `tract_ratio`, is in the engine as
   an experiment, off in every horn.)
+- The soprano's top end was wrong (found 2026-12-13; ours, to confirm). Chen, Smith and Wolfe measured their
+  soprano at the mouthpiece tip with the reed removed and sealed, and their data hold no reed volume. In that state
+  `soprano_v7`'s tube needs air at 12-17 degrees to reach its lowest note and its octaves are up to 100 cents too
+  wide; it matched their resonances only with the 2.5 cc we had lumped at the tip as "reed compliance", which was
+  standing in for missing tube. `soprano_v8` (on the app's list to try; `synth/cone/measured/sealed/`): the neck's
+  cone continued 21 mm up to their 9.2 mm entrance, the mouthpiece a plain duct of their length and volume (44 mm,
+  2.25 cc), no lumped volume, tone holes where their first resonances are. Sealed at 24 degrees its octaves are
+  within 16 cents of theirs, with nothing fitted but the closed-hole height. All five palm keys find a place (three
+  before). With `soprano_v7`'s reed and the vents placed again: 4 wrong starts of 495, none in ordinary playing (22
+  of 465 and 5). Played, the first register is within about 16 cents and the second runs +42 to -19, sharp at its
+  bottom as the measured instrument's octaves are; a player corrects that, ours does not yet. The reed's own give is
+  now missing from the model (a lump put back flattens the top by 30-100 cents). Its presets and blowing pressure
+  are not refitted. The other horns have not been audited this way yet: the tenor runs on air at 13 degrees and the
+  baritone has 9 cc lumped at the tip.
 - Our reeds are blown harder and stand more open than a player's: the tenor at 2.5 / 5.4 / 9.6 kPa (soft / medium /
   full breath) with some 0.4 to 2 L/s of air (static estimate), where players are measured at 2 to 6 kPa (Fuks and
   Sundberg) and have a few tenths of a litre per second. The reed itself is right: 0.30 mm2 of opening per hPa
