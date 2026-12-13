@@ -166,6 +166,12 @@ The horns have no tuning table and no per-register corrections: what you hear is
   playing (`baritone_v4`: 25 and 3). Tuning as before within about 10 cents. No measured blowing pressures were
   found for either: the levels are the measured tenor players' (Fuks and Sundberg), a fifth higher on the soprano.
   The register-vent test now blows a note with the horn file's own embouchure for it when the plain player fails.
+- `tenor_v10` (2026-12-13; ours, to confirm; on the app's list to try): `tenor_v9` with its register vents placed
+  again by the start check and the second register's tuning (`synth/cone/measured/sealed/vents5.py`): the neck vent
+  about 22 mm further up and serving from 73, the body vent as far down. 48 wrong starts of 495, 4 in ordinary
+  playing (`tenor_v9`: 63 and 7); second register +34 to -34 cents (was +29 to -40). Sweeping reed softness and
+  blowing pressure again on this horn found nothing better than `tenor_v8`'s player. What is left is the lowest
+  notes (44-54) jumping up when the breath rises slowly, and the top note of the second register (76) dropping.
 - Our reeds are blown harder and stand more open than a player's: the tenor at 2.5 / 5.4 / 9.6 kPa (soft / medium /
   full breath) with some 0.4 to 2 L/s of air (static estimate), where players are measured at 2 to 6 kPa (Fuks and
   Sundberg) and have a few tenths of a litre per second. The reed itself is right: 0.30 mm2 of opening per hPa

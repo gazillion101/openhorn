@@ -1628,6 +1628,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v7.json"), -2)?, 
               built_in("Tenor saxophone, lip on the reed and measured blowing pressure (to try)", "tenor_v8", include_str!("../../tenor_v8.json"), -2)?,
               built_in("Tenor saxophone, tone holes placed on a measured tenor, warm air (to try)", "tenor_v9", include_str!("../../tenor_v9.json"), -2)?,
+              built_in("Tenor saxophone, measured tone holes, register vents placed again (to try)", "tenor_v10", include_str!("../../tenor_v10.json"), -2)?,
               built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v3.json"), -9)?,
               built_in("Baritone saxophone, plausible reed give, smaller vents (to try)", "baritone_v4", include_str!("../../baritone_v4.json"), -9)?,
               built_in("Baritone saxophone, rebuilt, lip on the reed and a player's blowing pressure (to try)", "baritone_v5", include_str!("../../baritone_v5.json"), -9)?,
