@@ -172,6 +172,10 @@ The horns have no tuning table and no per-register corrections: what you hear is
   playing (`tenor_v9`: 63 and 7); second register +34 to -34 cents (was +29 to -40). Sweeping reed softness and
   blowing pressure again on this horn found nothing better than `tenor_v8`'s player. What is left is the lowest
   notes (44-54) jumping up when the breath rises slowly, and the top note of the second register (76) dropping.
+- `alto_v25` (2026-12-13; ours, to confirm; on the app's list to try): the alto's horn unchanged, a softer reed
+  closed down by the lip and blown at 2.8 / 4.6 / 6.9 kPa, every note voiced again: 15 wrong starts of 495, 1 in
+  ordinary playing, where `alto_v24` has 127 and 29 by the same check. Tone against the Iowa alto about as close
+  (10.4 against 10.7 dB mean harmonic error). Its top two palm notes (80, 81) drop to a lower note when held.
 - Our reeds are blown harder and stand more open than a player's: the tenor at 2.5 / 5.4 / 9.6 kPa (soft / medium /
   full breath) with some 0.4 to 2 L/s of air (static estimate), where players are measured at 2 to 6 kPa (Fuks and
   Sundberg) and have a few tenths of a litre per second. The reed itself is right: 0.30 mm2 of opening per hPa
