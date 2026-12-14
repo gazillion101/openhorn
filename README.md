@@ -167,7 +167,7 @@ The horns have no tuning table and no per-register corrections: what you hear is
   found for either: the levels are the measured tenor players' (Fuks and Sundberg), a fifth higher on the soprano.
   The register-vent test now blows a note with the horn file's own embouchure for it when the plain player fails.
 - `tenor_v10` (2026-12-13; ours, to confirm; on the app's list to try): `tenor_v9` with its register vents placed
-  again by the start check and the second register's tuning (`synth/cone/measured/sealed/vents5.py`): the neck vent
+  again by the start check and the second register's tuning (`synth/cone/measured/player/vents.py`): the neck vent
   about 22 mm further up and serving from 73, the body vent as far down. 48 wrong starts of 495, 4 in ordinary
   playing (`tenor_v9`: 63 and 7); second register +34 to -34 cents (was +29 to -40). Sweeping reed softness and
   blowing pressure again on this horn found nothing better than `tenor_v8`'s player. What is left is the lowest
