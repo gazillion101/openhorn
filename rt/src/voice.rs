@@ -16,6 +16,9 @@ pub struct Voice {
     phase: f64,
     prev: f64,
     cur: f64,
+    /// The engine's last 16 samples (a ring; `xi` the newest), for the output's interpolation.
+    xh: [f64; 16],
+    xi: usize,
     lp: f64,
     pub bend_range: f64,
     /// Pitch offset in semitones added to the lip bend (breath vibrato turned into pitch).
@@ -74,7 +77,7 @@ impl Voice {
 
     fn bare(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
         Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
-                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), free_blow: model.free_blow, emb: model.note_voicing.clone(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), extra: 0.0, lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
+                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), free_blow: model.free_blow, emb: model.note_voicing.clone(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), extra: 0.0, lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, xh: [0.0; 16], xi: 0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -227,7 +230,6 @@ impl Voice {
         self.phase += 2.0 * ratio * self.rate;                    // engine steps (96 kHz at ratio 1) per output sample
         let k = self.phase.floor() as usize;
         self.phase -= k as f64;
-        let mut sum = 0.0;
         for _ in 0..k {
             let d = self.player.next(breath, lip, self.vented, self.low);
             // full from breath 0.15 (19 of 127) up, falling with its square below (owner, 2026-12-07: noise stayed after stopping)
@@ -236,9 +238,20 @@ impl Voice {
             let x = self.eng.step(d);
             self.prev = self.cur;
             self.cur = x;
-            sum += x;
+            self.xi = (self.xi + 1) & 15;
+            self.xh[self.xi] = x;
         }
-        let y = if k >= 2 { sum / k as f64 } else { self.prev + (self.cur - self.prev) * self.phase };
+        // The engine's samples to output samples: always the same filter (a mean over `w` engine samples: two at the
+        // horn's own size, more when it is scaled up) read at the output instant along a cubic through four points.
+        // Before, a sample was the mean of the engine steps taken for it (two or three, as they fell) or, with one step,
+        // a point on a line: at a size slightly off the horn's own (a tuning table's correction, a lip bend) the two
+        // alternated in a regular pattern and put tones beside every harmonic (owner, 2026-12-16: "baroque recorder,
+        // note 71, exhibits weird oscillations": 208 Hz either side of each harmonic, 44 dB down).
+        let w = ((2.0 * ratio * self.rate).round() as usize).clamp(2, 8);
+        let z = |back: usize| -> f64 { (0..w).map(|i| self.xh[(self.xi + 32 - back - i) & 15]).sum::<f64>() / w as f64 };
+        let (z0, z1, z2, z3) = (z(3), z(2), z(1), z(0));         // oldest to newest; the output instant lies between z1 and z2
+        let t = self.phase;
+        let y = z1 + 0.5 * t * (z2 - z0 + t * (2.0 * z0 - 5.0 * z1 + 4.0 * z2 - z3 + t * (3.0 * (z1 - z2) + z3 - z0)));
         self.lp += 0.6 * (y - self.lp);
         self.lp2 += self.out_lp * (self.lp - self.lp2);
         // A horn that blows up numerically is reset by the engine, but its last huge samples must not stay in the
@@ -247,6 +260,7 @@ impl Voice {
             self.lp = 0.0;
             self.lp2 = 0.0;
             self.prev = 0.0;
+            self.xh = [0.0; 16];
             self.cur = 0.0;
         }
         self.bal += 0.002 * (self.eng.balance() - self.bal);       // about 10 ms: no step in level on a slur

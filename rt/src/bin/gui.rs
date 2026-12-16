@@ -144,7 +144,7 @@ struct Words {
 
 fn words(kind: Kind) -> Words {
     match kind {
-        Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => Words { upper: "", vents: "vents (it has none: valves and slide are a change of length)", neck: "leadpipe", mouth: "mouthpiece", gap: "", straight: "grey: a straight cone",
+        Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba => Words { upper: "", vents: "vents (it has none: valves and slide are a change of length)", neck: "leadpipe", mouth: "mouthpiece", gap: "", straight: "",
             about: "A brass instrument as physics: the tube with its mouthpiece cup and its bell, and the player's lips buzzing against it, solved sample by sample. The lips are tuned to the note and the tube answers with its nearest resonance. No reed, no samples, no oscillators." },
         Kind::Saxophone => Words { upper: "Upper register (relative to the lower)", vents: "octave vents", neck: "neck", mouth: "mouthpiece", gap: "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.", straight: "grey: a straight cone",
             about: "A saxophone as physics: the air column with its tone holes, the mouthpiece and the reed, solved sample by sample. No samples, no oscillators." },
@@ -369,7 +369,8 @@ fn help(label: &str) -> &'static str {
         "cutoff, full breath (Hz)" => "Low-pass filter cutoff at full breath. The filter opens between the two. At the top (20000 Hz) it lets everything through; the bottom is the filter closed, not off.",
         "breath curve" => "How the filter opens with breath: below 1 opens early, above 1 opens late.",
         "resonance" => "Emphasis at the filter's cutoff.",
-        "breath noise (dB below the note, 60 = none)" => "Breath noise added after the instrument, as decibels below a loud note: a larger number is quieter, 60 is none. The model has its own noise at the reed.",
+        "breath noise (dB)" => "Breath noise added after the instrument, in decibels against a loud note: far left (-60) is none, to the right is louder. The model has its own noise at the reed.",
+        "pad sounds (dB)" => "The soft pop of a pad opening or closing, in decibels against a medium-loud note: far left (-60) is none, to the right is louder.",
         "mix " => "How much of the body resonator is added.",
         "ring" => "How long the body resonator rings.",
         "chain gain" => "Level after the effects, before the volume control.",
@@ -677,9 +678,19 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
             p2.text(egui::pos2(rect2.left() + 4.0, py(dmm) - 1.0), egui::Align2::LEFT_BOTTOM, format!("{dmm:.0} mm"), egui::FontId::proportional(10.0), dim);
         }
     }
-    let straight_end = (n as f64 * 0.8) as usize;                 // a cone through the neck end and a point before the bell
-    let slope = (rp[straight_end] - rp[0]) / straight_end as f64;
-    p2.add(egui::Shape::line((0..=n).map(|i| egui::pos2(px(i), py((rp[0] + slope * i as f64) * 2000.0 / size_r))).collect(), egui::Stroke::new(1.0, egui::Color32::from_gray(90))));
+    // The grey reference, by what the instrument is (owner, 2026-12-16: a sloping line drawn for every instrument was
+    // "very confusing"): a cone through the neck end and a point before the bell for the conical reeds; a level line at
+    // the body's usual width for the tubes; none for the brass, which are neither.
+    if wd.straight.contains("cone") {
+        let straight_end = (n as f64 * 0.8) as usize;
+        let slope = (rp[straight_end] - rp[0]) / straight_end as f64;
+        p2.add(egui::Shape::line((0..=n).map(|i| egui::pos2(px(i), py((rp[0] + slope * i as f64) * 2000.0 / size_r))).collect(), egui::Stroke::new(1.0, egui::Color32::from_gray(90))));
+    } else if wd.straight.contains("tube") {
+        let mut sorted = rp.clone();
+        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let y = py(sorted[sorted.len() / 2] * 2000.0 / size_r);
+        p2.line_segment([egui::pos2(px(0), y), egui::pos2(px(n), y)], egui::Stroke::new(1.0, egui::Color32::from_gray(90)));
+    }
     p2.add(egui::Shape::line((0..=n).map(|i| egui::pos2(px(i), py(rp[i] * 2000.0 / size_r))).collect(), egui::Stroke::new(2.0, brass)));
     p2.text(egui::pos2(rect2.right() - 6.0, rect2.bottom() - 3.0), egui::Align2::RIGHT_BOTTOM, wd.straight, egui::FontId::proportional(10.0), dim);
     // ---- numbers
@@ -930,7 +941,8 @@ impl eframe::App for App {
                     row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false);
                     sh.listen.store(self.listen, Ordering::Relaxed);
                     if !self.model.holes.is_empty() {
-                        row(ui, "pad sounds (dB below the note, 60 = none)", &mut self.pad_db, 10..=PAD_OFF, false);
+                        let mut lvl = -self.pad_db;                 // as a level: far left (-60) is none, to the right is louder
+                        if row(ui, "pad sounds (dB)", &mut lvl, -PAD_OFF..=-10, false) { self.pad_db = -lvl }
                         sh.pad_db.store(self.pad_db, Ordering::Relaxed);
                     }
                     if self.model.membrane.is_some() {
@@ -1029,8 +1041,10 @@ impl eframe::App for App {
                 // In dB, so that equal travel is an equal change in loudness (owner, 2026-12-16: "the scale of the slider is
                 // completely wrong"; linear from 0 to 0.3 it had everything usable in its bottom tenth). 0.04 reads 20: about
                 // that far below a loud note, measured on the tenor. Ours, to confirm (2026-12-16): the range, 60 = none.
-                let mut ndb = noise_db_of(c.noise);
-                if row(ui, "breath noise (dB below the note, 60 = none)", &mut ndb, 5..=NOISE_OFF, false) { c.noise = noise_of(ndb); chain_changed = true }
+                // shown as a level: far left (-60) is none, to the right is louder (owner, 2026-12-16: "Bad UX", of a slider whose
+                // full right meant none and whose label ran under it)
+                let mut ndb = -noise_db_of(c.noise);
+                if row(ui, "breath noise (dB)", &mut ndb, -NOISE_OFF..=-5, false) { c.noise = noise_of(-ndb); chain_changed = true }
                 group(ui, "Body resonator");
                 chain_changed |= slider(ui, "mix ", &mut c.res_wet, 0.0..=1.5, false);
                 chain_changed |= slider(ui, "ring", &mut c.res_fb, 0.0..=0.9, false);
@@ -1608,7 +1622,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v24.json".into());
+    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v28.json".into());
     let chain_path = arg(&args, "--chain").unwrap_or_else(|| "chain.json".into());
     let buffer: u32 = arg(&args, "--buffer").map(|v| v.parse().unwrap()).unwrap_or(256);
     let want = arg(&args, "--midi").unwrap_or_else(|| "USB MIDI".into());
@@ -1647,14 +1661,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         (vec![Instrument { name, id, model: m, transpose, path: model_path.clone() }], 0)
     } else {
-        let mut alto = built_in("Alto saxophone", "alto", include_str!("../../alto_v24.json"), 3)?;
+        let mut alto = built_in("Alto saxophone", "alto", include_str!("../../alto_v28.json"), 3)?;
         if std::path::Path::new(&model_path).exists() { alto.model = Model::load(&model_path)?; alto.path = model_path.clone() }
-        (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v7.json"), 10)?,
-              built_in("Soprano saxophone, rebuilt, lip on the reed and a player's blowing pressure (to try)", "soprano_v10", include_str!("../../soprano_v10.json"), 10)?, alto, built_in("Alto saxophone, real keywork (to try)", "alto_v28", include_str!("../../alto_v28.json"), 3)?,
-              built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v7.json"), -2)?, 
-              built_in("Tenor saxophone, real keywork (to try)", "tenor_v11", include_str!("../../tenor_v11.json"), -2)?,
+        (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v7.json"), 10)?, alto,
+              built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v7.json"), -2)?,
               built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v3.json"), -9)?,
-              built_in("Baritone saxophone, rebuilt, lip on the reed and a player's blowing pressure (to try)", "baritone_v5", include_str!("../../baritone_v5.json"), -9)?,
               built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?,
               built_in("Oboe", "oboe", include_str!("../../oboe_v1.json"), 12)?,
               built_in("Duduk in A", "duduk", include_str!("../../duduk_v1.json"), 9)?,
