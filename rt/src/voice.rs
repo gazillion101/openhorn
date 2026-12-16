@@ -98,6 +98,7 @@ impl Voice {
     pub fn set_tongue(&mut self, on: bool) { self.eng.tongue_on = on }
     pub fn set_tongue_ms(&mut self, ms: f64) { self.eng.tongue_ms = ms }
     pub fn has_tongue(&self) -> bool { self.eng.has_tongue() }
+    pub fn set_pad_pop(&mut self, amount: f64) { self.eng.pad_pop = amount.max(0.0) }
     pub fn set_buzz(&mut self, amount: f64) { if let Some(m) = &mut self.eng.mem { m.amount = amount.clamp(0.0, 1.0) } }
 
     /// `note`: the fingered MIDI note (after transpose), if any yet.

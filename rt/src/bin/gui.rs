@@ -31,6 +31,8 @@ struct Shared {
     listen: AtomicI32,
     /// A buzzing membrane's amount, in thousandths.
     buzz: AtomicI32,
+    /// Pad sounds: how far below a medium-loud note, dB (PAD_OFF: silent pads).
+    pad_db: AtomicI32,
     fine: std::sync::atomic::AtomicBool,
     /// Keys without breath (the on-screen keyboard, a MIDI keyboard): the app plays the breath as a player would.
     /// Cleared when a wind controller sends breath. kb_vib: vibrato for the keys, 0..100 (50 as fitted); kb_lung: how long one breath lasts, tenths of a second.
@@ -184,6 +186,7 @@ struct App {
     resize: i32,
     listen: i32,
     buzz: i32,
+    pad_db: i32,
     /// Fine tuning overlay on (off by default: the horn plays as it is).
     fine: bool,
     status: String,
@@ -381,6 +384,12 @@ fn help(label: &str) -> &'static str {
         _ => "",
     }
 }
+
+/// Pad sounds on the slider: dB below a medium-loud note. Measured on the four saxophones: a pad_pop of 0.01
+/// puts the pop about 30 dB below the note. PAD_OFF and above: silent pads. Ours, to confirm (2026-12-16)
+const PAD_OFF: i32 = 60;
+fn pad_pop_of(db: i32) -> f64 { if db >= PAD_OFF { 0.0 } else { 0.01 * 10f64.powf((30 - db) as f64 / 20.0) } }
+fn pad_db_of(pop: f64) -> i32 { if pop <= 0.0 { PAD_OFF } else { ((30.0 - 20.0 * (pop / 0.01).log10()).round() as i32).clamp(10, PAD_OFF - 1) } }
 
 /// One control row: name on the left in a fixed column, then the slider with its travel filled, then the value.
 fn row<N: egui::emath::Numeric>(ui: &mut egui::Ui, label: &str, v: &mut N, range: std::ops::RangeInclusive<N>, log: bool) -> bool {
@@ -915,6 +924,10 @@ impl eframe::App for App {
                 } else                 if self.tab == Panel::Horn {
                     row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false);
                     sh.listen.store(self.listen, Ordering::Relaxed);
+                    if !self.model.holes.is_empty() {
+                        row(ui, "pad sounds (dB below the note, 60 = none)", &mut self.pad_db, 10..=PAD_OFF, false);
+                        sh.pad_db.store(self.pad_db, Ordering::Relaxed);
+                    }
                     if self.model.membrane.is_some() {
                         row(ui, "membrane buzz (0 = none)", &mut self.buzz, 0..=1000, false);
                         sh.buzz.store(self.buzz, Ordering::Relaxed);
@@ -1340,6 +1353,8 @@ impl App {
             sh.listen.store(self.listen, Ordering::Relaxed);
             self.buzz = self.model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32);
             sh.buzz.store(self.buzz, Ordering::Relaxed);
+            self.pad_db = pad_db_of(self.model.pad_pop);
+            sh.pad_db.store(self.pad_db, Ordering::Relaxed);
             self.preset_params();
             *sh.new_params.lock().unwrap() = None;
             sh.transpose.store(self.transpose, Ordering::Relaxed);
@@ -1533,6 +1548,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         let l = s3.listen.load(Ordering::Relaxed);
         if l != listen { listen = l; voice.set_listen(l as f64) }
         voice.set_buzz(s3.buzz.load(Ordering::Relaxed) as f64 / 1000.0);
+        voice.set_pad_pop(pad_pop_of(s3.pad_db.load(Ordering::Relaxed)));
         let volume = f64::from_bits(s3.volume.load(Ordering::Relaxed));
         let key = s3.key.load(Ordering::Relaxed);
         let note = if key == 255 { 255 } else { (key as i32 + s3.transpose.load(Ordering::Relaxed)).clamp(0, 127) as u32 };
@@ -1698,7 +1714,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let transpose0 = instruments[start].transpose;
     let sh = Arc::new(Shared {
-        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), breath_pct: AtomicI32::new(100), vib: AtomicI32::new(0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), fine: std::sync::atomic::AtomicBool::new(false), kb_play: std::sync::atomic::AtomicBool::new(false), kb_vib: AtomicI32::new(50), kb_lung: AtomicU32::new(70), kb_base: AtomicU32::new(90),
+        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), breath_pct: AtomicI32::new(100), vib: AtomicI32::new(0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), pad_db: AtomicI32::new(pad_db_of(model.pad_pop)), fine: std::sync::atomic::AtomicBool::new(false), kb_play: std::sync::atomic::AtomicBool::new(false), kb_vib: AtomicI32::new(50), kb_lung: AtomicU32::new(70), kb_base: AtomicU32::new(90),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
         xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0), gaps: AtomicU32::new(0),
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
@@ -1765,7 +1781,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rt_status = if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20) } else { String::new() };
 
     let app = App {
-        sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, breath_pct: 100, vib: 0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), fine: false,
+        sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, transpose: transpose0, breath_pct: 100, vib: 0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), pad_db: pad_db_of(model.pad_pop), fine: false,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), kb_press: None, tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, kb_vib: 50, kb_lung: 7.0, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
         check: None,
