@@ -365,11 +365,11 @@ fn help(label: &str) -> &'static str {
         "drive from breath" => "Extra enhancer drive at full breath.",
         "mix" => "How much of the enhancer's overtones is added.",
         "works above (Hz)" => "The enhancer only adds overtones above this frequency.",
-        "cutoff, no breath (Hz)" => "Low-pass filter cutoff with no breath.",
-        "cutoff, full breath (Hz)" => "Low-pass filter cutoff at full breath. The filter opens between the two.",
+        "cutoff, no breath (Hz)" => "Low-pass filter cutoff with no breath. The bottom of the slider is the filter closed (a dull sound), not off: to take the filter out, raise both cutoffs to the top.",
+        "cutoff, full breath (Hz)" => "Low-pass filter cutoff at full breath. The filter opens between the two. At the top (20000 Hz) it lets everything through; the bottom is the filter closed, not off.",
         "breath curve" => "How the filter opens with breath: below 1 opens early, above 1 opens late.",
         "resonance" => "Emphasis at the filter's cutoff.",
-        "breath noise" => "Noise added after the instrument. The model has its own at the reed.",
+        "breath noise (dB below the note, 60 = none)" => "Breath noise added after the instrument, as decibels below a loud note: a larger number is quieter, 60 is none. The model has its own noise at the reed.",
         "mix " => "How much of the body resonator is added.",
         "ring" => "How long the body resonator rings.",
         "chain gain" => "Level after the effects, before the volume control.",
@@ -388,6 +388,9 @@ fn help(label: &str) -> &'static str {
 /// Pad sounds on the slider: dB below a medium-loud note. Measured on the four saxophones: a pad_pop of 0.01
 /// puts the pop about 30 dB below the note. PAD_OFF and above: silent pads. Ours, to confirm (2026-12-16)
 const PAD_OFF: i32 = 60;
+const NOISE_OFF: i32 = 60;
+fn noise_of(db: i32) -> f64 { if db >= NOISE_OFF { 0.0 } else { 0.04 * 10f64.powf((20 - db) as f64 / 20.0) } }
+fn noise_db_of(n: f64) -> i32 { if n <= 0.0 { NOISE_OFF } else { ((20.0 - 20.0 * (n / 0.04).log10()).round() as i32).clamp(5, NOISE_OFF - 1) } }
 fn pad_pop_of(db: i32) -> f64 { if db >= PAD_OFF { 0.0 } else { 0.01 * 10f64.powf((30 - db) as f64 / 20.0) } }
 fn pad_db_of(pop: f64) -> i32 { if pop <= 0.0 { PAD_OFF } else { ((30.0 - 20.0 * (pop / 0.01).log10()).round() as i32).clamp(10, PAD_OFF - 1) } }
 
@@ -1023,7 +1026,11 @@ impl eframe::App for App {
                 chain_changed |= slider(ui, "cutoff, full breath (Hz)", &mut c.filt_hi_hz, 1000.0..=20000.0, true);
                 chain_changed |= slider(ui, "breath curve", &mut c.filt_curve, 0.3..=4.0, false);
                 chain_changed |= slider(ui, "resonance", &mut c.filt_q, 0.3..=5.0, false);
-                chain_changed |= slider(ui, "breath noise", &mut c.noise, 0.0..=0.3, false);
+                // In dB, so that equal travel is an equal change in loudness (owner, 2026-12-16: "the scale of the slider is
+                // completely wrong"; linear from 0 to 0.3 it had everything usable in its bottom tenth). 0.04 reads 20: about
+                // that far below a loud note, measured on the tenor. Ours, to confirm (2026-12-16): the range, 60 = none.
+                let mut ndb = noise_db_of(c.noise);
+                if row(ui, "breath noise (dB below the note, 60 = none)", &mut ndb, 5..=NOISE_OFF, false) { c.noise = noise_of(ndb); chain_changed = true }
                 group(ui, "Body resonator");
                 chain_changed |= slider(ui, "mix ", &mut c.res_wet, 0.0..=1.5, false);
                 chain_changed |= slider(ui, "ring", &mut c.res_fb, 0.0..=0.9, false);

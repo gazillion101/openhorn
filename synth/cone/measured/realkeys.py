@@ -4,7 +4,10 @@ Re-place a saxophone's 15 tone holes for real keywork: each note's tube resonanc
 is kept where BASE has it; each hole takes the place where its measured diameter is nearest to what the note needs.
 With "play" the holes are placed as a maker places them, by playing: each note in tune at a medium breath with a neutral
 player (no per-note voicing; KEEP=1 in the environment keeps the horn's voicing, for a last pass after voicing),
-since a note over a closed hole or a fork does not play at its tube resonance."""
+since a note over a closed hole or a fork does not play at its tube resonance.
+With "unsw" (a tenor) each hole goes where the fingering's first resonance is the measured tenor's (unsw_keys.py: the
+reed sealed, no reed give, 24.5 C): the real horn's tube, whatever our reed then makes of it. Low B flat is not
+measured; the bell is left as it is."""
 import sys, json, subprocess, numpy as np, os
 from concurrent.futures import ThreadPoolExecutor
 import tempfile
@@ -27,12 +30,22 @@ def played(m, on_horn, tag):
     p = f'{S}/rk_{tag}.json'; json.dump(m, open(p, 'w')); cnt[0] += 1
     o = subprocess.run([f'{RT}/target/release/tuning', p], capture_output=True, text=True, cwd=RT, env=dict(os.environ, NOTE=str(on_horn + P), B='0.6')).stdout.split()
     return 440 * 2 ** ((on_horn + P - 69) / 12) * 2 ** (float(o[-1]) / 1200) if o and o[-1] != '--' else np.nan
+UNSW = len(sys.argv) > 5 and sys.argv[5] == 'unsw'
 if PLAY:
     res = played
     if not os.environ.get('KEEP'): base['note_voicing'] = [e for e in base.get('note_voicing', []) if e['note'] > 64]      # a neutral player on the notes being tuned
 steps = list(range(1, 16))
 # targets: BASE's own resonances, or with a fifth argument C each note's pitch raised C cents (a tube whose notes are not yet right)
-if PLAY: target = {k: 440 * 2 ** ((49 + k + P - 69) / 12) for k in steps}
+if UNSW:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import unsw_keys
+    def res(m, on_horn, tag):
+        p = f'{S}/rk_{tag}.json'; json.dump(dict(m, air_c=24.5), open(p, 'w')); cnt[0] += 1
+        o = subprocess.run([f'{RT}/target/release/zin_engine', p, f'note={on_horn + P}'], capture_output=True, text=True, cwd=RT).stdout
+        d = np.array([[float(x) for x in l.split(',')] for l in o.splitlines() if l and l[0].isdigit()])
+        f0 = unsw_keys.MEAS[on_horn - 50][0][0]; pk = [q for q in unsw_keys.peaks(d[:, 0], np.hypot(d[:, 1], d[:, 2]), 8, 70.0) if 0.84 < q[0] / f0 < 1.19]
+        return max(pk, key=lambda q: q[1])[0] if pk else np.nan
+    target = {k: unsw_keys.MEAS[k - 1][0][0] for k in steps}
+elif PLAY: target = {k: 440 * 2 ** ((49 + k + P - 69) / 12) for k in steps}
 elif len(sys.argv) > 5: target = {k: 440 * 2 ** ((49 + k + P - 69) / 12) * 2 ** (float(sys.argv[5]) / 1200) for k in steps}
 else: target = dict(zip(steps, ex.map(lambda k: res(base, 49 + k, f'b{k}'), steps)))
 print('targets (cents from the note):', ' '.join(f'{1200 * np.log2(target[k] / (440 * 2 ** ((49 + k + P - 69) / 12))):+.0f}' for k in steps), flush=True)
