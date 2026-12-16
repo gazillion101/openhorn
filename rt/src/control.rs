@@ -416,6 +416,17 @@ pub fn listen_valid(degrees: i64) -> bool {
     (0..=MAX_LISTEN).contains(&degrees)
 }
 
+/// A saxophone's real keywork (spec `keyed`, Oracle "wx.chart KIND NOTE 1"): the closed tone holes for a note on the horn, as
+/// bits counted from the bell (bits 0-14 the 15 tone holes, 15-19 the palm keys). For a horn file with `keys`: "real";
+/// 0 for the other kinds.
+pub fn keyed(kind: Kind, on_horn: u8) -> u32 {
+    const SAX: [u32; 21] = [1048575, 1048574, 1048572, 1048568, 1048564, 1048548, 1048532, 1048468, 1048404, 1048084, 1047572, 1047060, 1045012, 1040916, 1038868, 1016340, 983572, 918036, 786964, 524820, 532];
+    match kind {
+        Kind::Saxophone => SAX.get(step(kind, on_horn)).copied().unwrap_or(0),
+        Kind::Recorder | Kind::Ganassi | Kind::Fistula | Kind::Clarinet | Kind::Oboe | Kind::Duduk | Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Quena | Kind::Siku | Kind::Kalyuka | Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba | Kind::Chindinkalu | Kind::Fujara => 0,
+    }
+}
+
 /// Recorders: the fingering chart (spec `closed`, `halved`): which holes are closed and which half closed for a note on
 /// the horn, as bits counted from the foot (bit 0 the lowest hole, bit 7 the thumb hole). None for the other kinds,
 /// whose holes open in order (`holes`).

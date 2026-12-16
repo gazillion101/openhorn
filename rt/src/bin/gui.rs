@@ -557,6 +557,8 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
         // a recorder's chart names each hole (bit j from the foot): closed, half closed or open; else holes open in order
         let shade = match on_horn.and_then(|k| openhorn_rt::control::chart(m.kind, k)) {
             Some((closed, half)) => if half >> j & 1 == 1 { 150 } else if closed >> j & 1 == 1 { 70 } else { 240 },
+            // a saxophone with real keywork: the holes its keys leave open for this note
+            None if m.keys.as_deref() == Some("real") && m.kind == openhorn_rt::control::Kind::Saxophone => match on_horn { Some(k) if openhorn_rt::control::keyed(m.kind, k) >> j & 1 == 0 => 240, _ => 70 },
             None => if j < n_open && openhorn_rt::control::chart(m.kind, 0).is_none() { 240 } else { 70 },
         };
         let r = (h.radius * sc).max(1.5) as f32;
@@ -1641,13 +1643,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut alto = built_in("Alto saxophone", "alto", include_str!("../../alto_v24.json"), 3)?;
         if std::path::Path::new(&model_path).exists() { alto.model = Model::load(&model_path)?; alto.path = model_path.clone() }
         (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v7.json"), 10)?,
-              built_in("Soprano saxophone, neck and mouthpiece rebuilt on a measured soprano (to try)", "soprano_v8", include_str!("../../soprano_v8.json"), 10)?, built_in("Soprano saxophone, rebuilt, lip on the reed and a player's blowing pressure (to try)", "soprano_v9", include_str!("../../soprano_v9.json"), 10)?, alto, built_in("Alto saxophone, lip on the reed and a player's blowing pressure (to try)", "alto_v26", include_str!("../../alto_v26.json"), 3)?,
+              built_in("Soprano saxophone, rebuilt, lip on the reed and a player's blowing pressure (to try)", "soprano_v10", include_str!("../../soprano_v10.json"), 10)?, alto, built_in("Alto saxophone, real keywork (to try)", "alto_v28", include_str!("../../alto_v28.json"), 3)?,
               built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v7.json"), -2)?, 
-              built_in("Tenor saxophone, lip on the reed and measured blowing pressure (to try)", "tenor_v8", include_str!("../../tenor_v8.json"), -2)?,
-              built_in("Tenor saxophone, tone holes placed on a measured tenor, warm air (to try)", "tenor_v9", include_str!("../../tenor_v9.json"), -2)?,
-              built_in("Tenor saxophone, measured tone holes, register vents placed again (to try)", "tenor_v10", include_str!("../../tenor_v10.json"), -2)?,
+              built_in("Tenor saxophone, real keywork (to try)", "tenor_v11", include_str!("../../tenor_v11.json"), -2)?,
               built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v3.json"), -9)?,
-              built_in("Baritone saxophone, plausible reed give, smaller vents (to try)", "baritone_v4", include_str!("../../baritone_v4.json"), -9)?,
               built_in("Baritone saxophone, rebuilt, lip on the reed and a player's blowing pressure (to try)", "baritone_v5", include_str!("../../baritone_v5.json"), -9)?,
               built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?,
               built_in("Oboe", "oboe", include_str!("../../oboe_v1.json"), 12)?,

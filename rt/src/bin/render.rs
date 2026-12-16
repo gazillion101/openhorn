@@ -1,7 +1,6 @@
 //! Offline render for checking the Rust engine against the Python reference.
 //! usage: render MODEL.json NOTE DYN SECONDS OUT.f64   (DYN = pp|mf|ff; raw little-endian f64 at 96 kHz)
 use std::io::Write;
-use openhorn_rt::control::{holes, vent};
 use openhorn_rt::engine::*;
 
 fn main() {
@@ -21,7 +20,7 @@ fn main() {
         d => { eprintln!("unknown dynamic {d}"); std::process::exit(2) }
     };
     let mut e = Engine::new(&m, 0.0);
-    e.set_fingering(holes(m.kind, note), if vent(m.kind, note) { Some(note) } else { None }, true);
+    e.finger(note, true);
     let n = (secs * FS) as usize;
     let mut out = Vec::with_capacity(n * 8);
     let t0 = std::time::Instant::now();

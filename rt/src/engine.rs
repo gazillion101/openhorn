@@ -287,6 +287,14 @@ pub struct Vent {
     pub note: u8,
     pub node: usize,
     pub radius: f64,
+    /// The vent's own acoustic length (its pip and both end corrections), m. Absent: a tone hole's (`t_hole` + 1.4 radius).
+    #[serde(default)]
+    pub len: Option<f64>,
+    /// Friction of the air in the vent's narrow pip: the rate at which its flow dies, 1/s. For a pip of radius r at
+    /// the frequency f it works against (the low register it spoils), sqrt(4 pi f nu) / r with nu the air's kinematic
+    /// viscosity: some 130 /s for r = 1.25 mm at 150 Hz. Absent: a tone hole's (`a_lo` / radius, a few per second).
+    #[serde(default)]
+    pub loss: Option<f64>,
 }
 
 /// A buzzing membrane over a side hole (a dizi's dimo, a kazoo's skin; here the gnus fistula's): a thin skin that the
@@ -412,6 +420,10 @@ pub struct Model {
     pub fine_breaths: Vec<f64>,
     #[serde(default)]
     pub fine_cents: Vec<Vec<f64>>,
+    /// "real": a saxophone fingered by its keywork (spec/WxControl.agda `keyed`): some holes stand closed and some
+    /// notes are forks. Absent: one more hole opens for each semitone (the horns up to 2026-12-14).
+    #[serde(default)]
+    pub keys: Option<String>,
     /// Mouthpiece model: 0 = a plain volume equal to the missing cone tip; n = the tip as its first n resonances
     /// plus the remaining volume (alto.py y_mouthpiece), which keeps octaves and twelfths aligned for every fingering.
     #[serde(default)]
@@ -675,6 +687,7 @@ pub struct Engine {
     /// A tone hole held half open (a kaval's or a ney's note between two holes), and how far open that is.
     half: Option<usize>,
     goals: Option<(u8, u8)>,
+    real_keys: bool,
     half_open: f64,
     open: Vec<f64>,
     uh: Vec<f64>,
@@ -717,6 +730,8 @@ pub struct Engine {
     tip_open: f64,
     contact_kc: f64,
     a_lo: f64,
+    /// Each hole's own friction rate where its file gives one (Vent::loss).
+    vloss: Vec<Option<f64>>,
     a_phys: f64,
     wid: f64,
     pad_step: f64,
@@ -823,7 +838,9 @@ impl Engine {
         let nh = m.holes.len() + m.vents.len();
         let hb: Vec<f64> = m.holes.iter().map(|h| h.radius).chain(m.vents.iter().map(|v| v.radius)).collect();
         let sho: Vec<f64> = hb.iter().map(|b| PI * b * b).collect();
-        let lh: Vec<f64> = (0..nh).map(|j| rho * (t_hole + 1.4 * hb[j]) / sho[j]).collect();
+        let vlen: Vec<Option<f64>> = m.holes.iter().map(|_| None).chain(m.vents.iter().map(|v| v.len)).collect();
+        let vloss: Vec<Option<f64>> = m.holes.iter().map(|_| None).chain(m.vents.iter().map(|v| v.loss)).collect();
+        let lh: Vec<f64> = (0..nh).map(|j| rho * vlen[j].unwrap_or(t_hole + 1.4 * hb[j]) / sho[j]).collect();
         let pad_vol: Vec<f64> = (0..nh).map(|j| if j < m.holes.len() { std::f64::consts::PI * hb[j] * hb[j] * 0.6 * hb[j] } else { 0.0 }).collect();
         // closed tone holes add their chimney volume; closed vents are taken as sealed flush (no volume)
         let hvol: Vec<f64> = (0..nh).map(|j| if j < m.holes.len() { sho[j] * t_closed } else { 0.0 }).collect();
@@ -862,6 +879,7 @@ impl Engine {
             target: vec![false; nh],
             half: None,
             goals: None,
+            real_keys: m.keys.as_deref() == Some("real") && m.kind == crate::control::Kind::Saxophone,
             half_open: m.half_open,
             open: vec![0.0; nh],
             uh: vec![0.0; nh],
@@ -902,6 +920,7 @@ impl Engine {
             tip_open: m.params.tip_open,
             contact_kc: m.params.contact_kc,
             a_lo: m.params.a_lo,
+            vloss,
             a_phys: m.params.a_phys,
             wid: m.params.wid,
             pad_step: { let t = m.finger_ms.map_or(pad_time, |ms| ms / 1000.0); if t > 0.0 { DT / t } else { 2.0 } },
@@ -1026,6 +1045,33 @@ impl Engine {
             }
         }
         self.refresh_caps();
+    }
+
+    /// A saxophone with real keywork: bit j of `closed` closes tone hole j (counted from the bell), the others are open;
+    /// the register vent as in `set_fingering`.
+    pub fn set_keys(&mut self, closed: u32, vent_for: Option<u8>, instant: bool) {
+        let open_vent = vent_for.and_then(|n| crate::control::vent_of(self.kind, &self.vent_notes, n));
+        for j in 0..self.target.len() {
+            self.target[j] = if j < self.n_tone { j < 32 && closed >> j & 1 == 0 } else { open_vent == Some(j - self.n_tone) };
+            if instant {
+                self.open[j] = self.goal(j);
+                if self.open[j] == 0.0 {
+                    self.uh[j] = 0.0;
+                }
+            }
+        }
+        self.refresh_caps();
+    }
+
+    /// Whether this horn is fingered by its keywork (`Model::keys`).
+    pub fn real_keys(&self) -> bool { self.real_keys }
+
+    /// Finger a note on the horn, with its register vent: by the keywork (`set_keys`) or with the holes opened in
+    /// order (`set_fingering`), as the horn file says.
+    pub fn finger(&mut self, on_horn: u8, instant: bool) {
+        use crate::control::{holes, keyed, vent};
+        let v = if vent(self.kind, on_horn) { Some(on_horn) } else { None };
+        if self.real_keys { self.set_keys(keyed(self.kind, on_horn), v, instant) } else { self.set_fingering(holes(self.kind, on_horn), v, instant) }
     }
 
     pub fn set_open_holes(&mut self, n_open: usize, instant: bool) {
@@ -1203,9 +1249,9 @@ impl Engine {
                     let pe = self.h_le[j] * (ul - self.h_ul[j]) / DT;
                     self.h_ul[j] = ul;
                     let li = self.lh[j] - self.h_le[j];
-                    self.uh[j] += DT * ((o * self.p[self.hnode[j]] as f64 - pe) / li - (self.a_lo / self.hb[j] + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs() * self.lh[j] / li);
+                    self.uh[j] += DT * ((o * self.p[self.hnode[j]] as f64 - pe) / li - (self.vloss[j].unwrap_or(self.a_lo / self.hb[j]) + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs() * self.lh[j] / li);
                 } else {
-                    self.uh[j] += DT * (o * self.p[self.hnode[j]] as f64 / self.lh[j] - (self.a_lo / self.hb[j] + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs());
+                    self.uh[j] += DT * (o * self.p[self.hnode[j]] as f64 / self.lh[j] - (self.vloss[j].unwrap_or(self.a_lo / self.hb[j]) + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs());
                 }
                 if self.ring.is_empty() {
                     rad += self.uh[j];

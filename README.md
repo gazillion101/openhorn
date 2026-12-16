@@ -166,6 +166,55 @@ The horns have no tuning table and no per-register corrections: what you hear is
   playing (`baritone_v4`: 25 and 3). Tuning as before within about 10 cents. No measured blowing pressures were
   found for either: the levels are the measured tenor players' (Fuks and Sundberg), a fifth higher on the soprano.
   The register-vent test now blows a note with the horn file's own embouchure for it when the plain player fails.
+- `soprano_v10` (2026-12-14; ours, to confirm; now the soprano to try): the neck vent at the radius measured on a real
+  soprano (0.85 mm; Szwarcberg et al. 2025, `research/papers/`), where `soprano_v9` kept 1.40 mm because the smaller
+  vent started poorly (owner: "on soprano 72 is sharp", "30+ is way too high"; 79-80 were 20-50 cents sharp). It
+  started poorly because the top notes were voiced for the large vent: with the lip further in on the reed for the
+  notes the neck vent serves, as a player tightens up there, 79-88 start cleanly and play within 22 cents. The body
+  vent already had the measured radius and place and is unchanged. Each note's reed opening was then chosen again
+  against the played pitch, with the start check and loudness as guards: 62-77 within 17 cents from a soft-medium
+  breath up, 1 wrong start of 495. Left: 72, the lowest note on the body vent, is +27 to +11 cents (was +37 to +26),
+  sharp as on the real instrument; 78 is 14-29 flat; 57 is +30 at soft breath. Without the vent's jet loss
+  (`hole_nl`) no top note holds with a vent of either size.
+- Real keywork (2026-12-14; owner: "I want to stick with the real fingering. At this point we're producing a real horn
+  model. No hacks."). Until now every saxophone opened one more hole for each semitone. A horn file with `keys`:
+  "real" is fingered as the instrument is built (`spec/WxControl.agda`, `keyed`; our reading of the keywork is to
+  confirm): low C sharp, E flat and G sharp stand closed, F sharp and C are forks, B flat is the bis fingering, and the
+  15 tone holes are M. Postma's 1-7, 9-12, 14, 15, 17 and 18. A note over a closed hole or a fork plays 20-35 cents
+  below its tube resonance, so the holes are placed as a maker places them, by playing
+  (`synth/cone/measured/realkeys.py`): each note in tune at a medium breath, each hole where its measured diameter is
+  nearest to what that takes; notes are voiced for clean starts only. `alto_v28` and `tenor_v11` (the alto and tenor
+  to try): every hole within 1.2 and 1.0 mm of the measured diameter; first register 5 and 8 cents rms (`alto_v27`
+  15, `tenor_v10` 18); wrong starts in ordinary playing 4 and 11 (4 and 4), so the tenor starts less cleanly. Their
+  second registers are no better than before (alto 65, 66, 72, 73, 76 beyond 20 cents; tenor 72-75 some 20-45 flat):
+  the register vents are not measured ones yet. The Python reference does not finger by keywork, so it does not check
+  these horns. `rt/target/release/tuning HORN.json` prints a horn's tuning as it plays.
+- Register vents by the published rule (2026-12-14; ours, to confirm). A vent can now have its own acoustic length
+  (`len` in a horn file's vent), and `synth/cone/measured/ventplace.py` places a vent where it leaves one note
+  untouched (M. Postma: the lower vent written E, the upper C or C sharp; J. Coltman's 1977 notebook finds the same on
+  a Conn alto, whose neck vent is 2.7 mm across and 6.4 mm long, 78 mm from the neck's tip). On `alto_v28` the
+  upper vent's place by that rule is where the bore is 15.2 mm wide, the width Coltman measured at his vent, and the
+  lower vent already stood at its place. Not yet in a horn on the list: with the neck vent at the measured size the
+  alto's second register plays 15-50 cents flat on 70-74 unless the whole register is played with a tighter
+  embouchure (`vent_h` 0.65; then 65-79 are within 28 cents, 72 still to 34 flat at full breath), and the top palm
+  note (81) does not speak with any embouchure we tried. A mouthpiece chamber from M. Postma's Selmer S80 sketch
+  (3.4 cm3 where ours has 5.0) needs the place on the cork and the reed's give calibrated together; pulled out on
+  the cork alone it flattens the second register further. Both are open.
+- `tenor_v12` (2026-12-16; ours, to confirm; not on the app's list): `tenor_v11` with its two register vents fitted
+  to a measurement, the input impedance of a tenor saxophone with the octave key open (UNSW, `data/unsw_tenor/`;
+  `synth/cone/measured/ventfit.py`). A vent can now have its own friction (`loss` in a horn file's vent, 1/s): the
+  air's in a pip of its radius, sqrt(4 pi f nu) / r, about 175 /s; a vent had a tone hole's before, some 5 /s. The
+  old vents (3.9 mm across, no friction to speak of) raised the low resonance 190-360 cents and did not weaken it;
+  the measured horn's raise it 50-190 cents and weaken it to 0.4-0.7. Fitted: the body vent 2.0 mm across, 9.8 mm
+  acoustic length, 20 mm further down; the neck vent 2.3 mm across, 7.8 mm, 36 mm further down, serving from
+  written A (it served from A sharp). With them the low resonance moves and weakens as measured on written D5 to
+  C sharp 6 (within 30 cents and 0.17), and on the palm notes, which were not fitted, within 22 cents and 12 %; the
+  neck vent sharpens A, B flat, B, C by 31, 22, 13, 5 cents (measured 34, 22, 10, 5). As it plays: 60-67 within
+  23 cents (was 24), 68-74 from 12 to 51 cents flat (was 47 sharp to 46 flat), high F sharp (76) sounds an octave
+  low whatever the embouchure and high F (75) often does, 97 wrong starts of 495 (56). It fails the engine
+  test of the vents (written G5 on a stepped breath does not settle), so it is not in that test's list. What still differs from the
+  measurement: our played (second) resonance is a quarter weaker than measured from written G up and 10-30 cents
+  flat on written B5 to E6, and the bare tube's losses fit the low notes and are a fifth too high for the high ones.
 - `tenor_v10` (2026-12-13; ours, to confirm; on the app's list to try): `tenor_v9` with its register vents placed
   again by the start check and the second register's tuning (`synth/cone/measured/player/vents.py`): the neck vent
   about 22 mm further up and serving from 73, the body vent as far down. 48 wrong starts of 495, 4 in ordinary
@@ -178,6 +227,11 @@ The horns have no tuning table and no per-register corrections: what you hear is
   (10.4 against 10.7 dB mean harmonic error). Its top two palm notes (80, 81) carried a lower tone when held; `alto_v26` (now the entry to try) moves the lip up
   the reed on notes 78-81: they hold clean and within 11 cents; at soft breath 80 and 81 still start low for a moment
   (15 wrong starts of 495, 4 in ordinary playing).
+  `alto_v27` (2026-12-14; ours, to confirm; now the entry to try): `alto_v26` fell flat as the breath rose from the
+  upper first register up (owner: "74 sounds flat on alto": -10 cents soft to -50 full), its notes still carrying reed
+  openings chosen for `alto_v24`'s stiffer reed. Notes 62-64 and 68-77 have their openings closed down: 62-64 and 69-77
+  play within 17 cents at every breath (74: +4 to -7), loudness within 1 dB, starts as before. Left: 60 (33-51 cents
+  flat, as on `alto_v24`), 53-56 and 59 (to 25 flat; a smaller opening there breaks their starts), 67 (20 sharp).
 - Pad sounds (2026-12-16; ours, to confirm): a horn file's `pad_pop` is the part of the air a moving pad sweeps
   (a pad as wide as its hole, lifting 0.6 of its radius) that goes into the bore at the hole; the bore answers with
   a soft pitched pop, also when nobody blows. 0 (the default): silent pads. The four horns to try have 0.01, a pop

@@ -10,8 +10,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.len() < 2 { eprintln!("usage: zin_engine MODEL.json N_OPEN [VENT_NOTE]"); std::process::exit(2) }
     let mut m = Model::load(&a[0])?;
+    let mut on_horn: Option<u8> = None;
     let (n_open, vent): (usize, Option<u8>) = if let Some(n) = a[1].strip_prefix("note=") {
         let pl = place(m.kind, (n.parse::<i32>()? - m.pitch).clamp(0, 127) as u8, m.top());
+        on_horn = Some(pl.on_horn);
         (holes(m.kind, pl.on_horn), if vented(m.kind, pl.on_horn) { Some(pl.on_horn) } else { None })
     } else { (a[1].parse()?, a.get(2).filter(|v| !v.starts_with("--")).map(|v| v.parse()).transpose()?) };
     let raw = a.iter().any(|x| x == "--raw");
@@ -21,7 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !a.iter().any(|x| x == "--with-vmp") { if let Bore::Profile { vmp, .. } = &m.bore { m.params.cork_dv = -*vmp } }
     let mut e = Engine::new(&m, 0.0);
     e.set_params(&m.params);
-    e.set_fingering(n_open, vent, true);
+    match on_horn { Some(n) => e.finger(n, true), None => e.set_fingering(n_open, vent, true) }        // note=: the horn's own fingering (its keywork, if it has one)
     e.tongue_on = true;
     let d = Drive { pm: 0.0, h: m.params.H_mf, qr: m.params.qr_mf, lip_pos: 1.0 };
     for _ in 0..(0.05 * FS) as usize { e.step(d); }

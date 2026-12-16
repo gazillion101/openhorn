@@ -112,7 +112,7 @@ impl Voice {
                     self.eng.set_chart(c, h, self.cur_note.is_none());       // a recorder: any pattern of holes
                 } else {
                     self.eng.set_half(if half(k, pl.on_horn) { Some(holes(k, pl.on_horn)) } else { None });
-                    self.eng.set_fingering(holes(k, pl.on_horn), if vent(k, pl.on_horn) { Some(pl.on_horn) } else { None }, self.cur_note.is_none());
+                    self.eng.finger(pl.on_horn, self.cur_note.is_none());
                 }
                 self.oct = pl.oct as f64;
                 self.vented = vent(k, pl.on_horn);

@@ -27,6 +27,33 @@
 --    A real saxophone has two: a body vent from written D5 and a neck vent from A5. Older horn files name a vent
 --    for every note from 65 to 73: each still serves its note, and the last one serves the notes above.
 --
+-- Real keywork (owner, 2026-12-14: "I want to stick with the real fingering. At this point we're producing a real horn
+-- model. No hacks."). A horn file that says so (`keys`: "real") is fingered as a saxophone is built, not with one
+-- more hole open for each semitone: `keyed` gives, for a note on the horn, which tone holes are closed (Oracle:
+-- "wx.chart KIND NOTE 1"). The registers, the vents and the range are as above. Horn files that do not say so keep
+-- the rule above (holes = note - 49), and so do the other kinds.
+-- The keywork is matched to what M. Postma publishes (owner, 2026-12-14: "do match the keywork to the published";
+-- http://sax.mpostma.nl/, pages "Names and numbers", "Tone holes" and the introduction to "Tone holes; diameters,
+-- ratios"; hole numbers are his, from the bell upward):
+--  * "the hole which plays (written) B flat - B is hole no 1 and the hole which plays (high) E - F is hole no 22 ...
+--    The hole which in history came last (F - F sharp) is hole no 25": the holes open in his order, and the palm keys
+--    open 19, 20, 21, 22, 25 one after another.
+--  * "Tone holes 3, 5 and 11 are closed tone holes" ("the standard closed keys"): low C sharp, E flat and G sharp
+--    stand closed and open only for their own note. Hole 4 is "closed by what is commonly called the low-C key".
+--  * F sharp is a fork: "To a lesser extend the same holds true for tone hole 9 and F sharp": hole 9 open, the F
+--    hole (7) closed below it, the hole that plays F sharp - G (10) closed above it.
+--  * "The octave of C2/C3 in the 0,2 fingering is a cross fingering too: only hole no. 17 is opened; the next two
+--    down the line are closed": C is the middle finger alone, 17 open over closed 15 and 14, the small hole 18
+--    ("hole no 18 (C sharp) is a small one") closed above it.
+--  * His tables name the keys of the upper stack: 12 is finger 3, 14 finger 2, 15 the bis pad ("P"), 17 finger 1;
+--    8, 13 and 16 are the side keys Tf, Ta and Tc ("Ta now operates the key to (the parallel) tone hole 13").
+-- Ours, to confirm (2026-12-14), where he does not say:
+--  * One fingering for each note, so the side keys' holes 8, 13 and 16 are left out and the horn's 15 tone holes are
+--    his 1-7, 9-12, 14, 15, 17 and 18 (bits 0-14), then the palm keys' 19-22 and 25 (bits 15-19).
+--  * B flat is the bis fingering (the A hole 14 open, the bis hole 15 closed), not the side key; B opens 15.
+--  * For A and below, finger 2 also holds the bis hole 15 closed, and for B finger 1 holds the small hole 18 closed
+--    (otherwise A would sound B flat and B would sound C sharp); C sharp has 14, 15, 17 and 18 all open.
+--
 -- Confirmed by the owner (2026-12-06: "rules are fine"): a second kind of instrument, the clarinet (owner, the same
 -- day: "add a new instrument - a clarinet"). A horn file says which kind it is; one that does not is a saxophone, and every rule above is unchanged
 -- for it. What differs on a clarinet (a cylinder closed at the reed: it overblows a twelfth, not an octave):
@@ -645,6 +672,41 @@ halvedChart fujara      = []
 closed halved : Kind → ℕ → ℕ
 closed k m = nth (closedChart k) (m ∸ lowNote k)
 halved k m = nth (halvedChart k) (m ∸ lowNote k)
+
+-- A saxophone's real keywork: the closed tone holes for each step of the register (written B flat to C sharp, then
+-- the five palm keys), bit 0 the hole nearest the bell. The second register has the first's fingerings (`step`).
+keysChart : Kind → List ℕ
+keysChart saxophone = 1048575 ∷ 1048574 ∷ 1048572 ∷ 1048568 ∷ 1048564 ∷ 1048548 ∷ 1048532 ∷ 1048468 ∷ 1048404 ∷ 1048084 ∷ 1047572 ∷ 1047060 ∷ 1045012 ∷ 1040916 ∷ 1038868 ∷ 1016340 ∷ 983572 ∷ 918036 ∷ 786964 ∷ 524820 ∷ 532 ∷ []
+keysChart clarinet    = []
+keysChart oboe        = []
+keysChart quena       = []
+keysChart siku        = []
+keysChart kalyuka     = []
+keysChart duduk       = []
+keysChart flute       = []
+keysChart kaval       = []
+keysChart ney         = []
+keysChart trumpet     = []
+keysChart trombone    = []
+keysChart horn        = []
+keysChart tuba        = []
+keysChart recorder    = []
+keysChart ganassi     = []
+keysChart fistula     = []
+keysChart chindinkalu = []
+keysChart fujara      = []
+
+keyed : Kind → ℕ → ℕ
+keyed k m = nth (keysChart k) (step k m)
+
+-- Low B flat (49): all 20 closed. D (53): the two lowest and the fourth open, low C sharp's hole closed. F sharp (57): the
+-- fork. C (63): hole 17 open over closed 14 and 15. C sharp (64): only C sharp's, E flat's and G sharp's holes and the
+-- palm keys closed. D an octave up (65) is fingered as 53. The top palm key (81) leaves only those three closed.
+sax-keys : (keyed saxophone 49 ≡ᵇ 1048575) ∧ (keyed saxophone 53 ≡ᵇ 1048564) ∧ (keyed saxophone 57 ≡ᵇ 1048404)
+         ∧ (keyed saxophone 63 ≡ᵇ 1038868) ∧ (keyed saxophone 64 ≡ᵇ 1016340) ∧ (keyed saxophone 65 ≡ᵇ 1048564)
+         ∧ (keyed saxophone 77 ≡ᵇ 983572) ∧ (keyed saxophone 81 ≡ᵇ 532) ∧ (keyed clarinet 60 ≡ᵇ 0)
+         ∧ (Data.List.Base.length (keysChart saxophone) ≡ᵇ 21) ≡ true
+sax-keys = refl
 
 -- Baroque alto: F4 all closed (255); G4 the lowest hole open; B flat a fork; A5 the thumb pinched; every note of the
 -- range has an entry. Ganassi alto: G4 all closed, A5 only the second hole closed.

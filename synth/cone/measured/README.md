@@ -28,7 +28,9 @@ What is ours, and therefore our error if it is wrong:
 - the last 1.5 cm of bell to the rim, taken from A. Lefebvre's thesis (McGill 2010): a tangent arc of radius 17.77 mm
   whose centre is 58 mm from the axis, with wavefronts treated as spherical caps;
 - the bow as a bend of 54 mm centre-line radius between 64 and 81 cm (less inertia, same volume);
-- tone-hole positions and sizes, which our tuner chooses (`mkreal.py`); hole positions are not published;
+- tone-hole positions, which our tools choose (`mkreal.py`; for the real-keywork horns `realkeys.py`, which takes
+  the hole sizes from Postma's tables and places each hole by the played pitch). Postma measures hole positions and key
+  heights but does not publish them; his hole/bore ratios are, in his words, indicative only;
 - chimney heights (8 mm acoustic length open, 4 mm closed) and the two register vents (a body vent and a neck vent, as on a real
   saxophone), whose places and size are found by search (`synth/takes/two_vents.py`), not measured.
 

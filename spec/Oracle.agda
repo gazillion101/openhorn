@@ -314,6 +314,10 @@ run wxChartOp ws with natsP ws
 ... | just (k ∷ n ∷ []) with kindP k
 ...   | just kind = "{\"closed\":" ++ NS.show (closed kind n) ++ ",\"half\":" ++ NS.show (halved kind n) ++ "}"
 ...   | nothing   = bad
+-- wx.chart KIND NOTE 1: real keywork (a horn file with `keys`: "real"): {"closed":bits}
+run wxChartOp ws | just (k ∷ n ∷ 1 ∷ []) with kindP k
+...   | just kind = "{\"closed\":" ++ NS.show (keyed kind n) ++ "}"
+...   | nothing   = bad
 run wxChartOp ws | _ = bad
 -- wx.overtone HARMONIC BREATH 0: {"blown":the harmonic sounding at that breath,"between":whether two sound}
 -- wx.overtone KIND NOTE: {"k":multiple of half the fundamental,"stopped":bool,"scaled":bool}
