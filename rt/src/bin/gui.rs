@@ -1193,7 +1193,8 @@ impl eframe::App for App {
             // the breath and the lip. Keys (mouse): press a key; dragging up from where you pressed bites the reed, down relaxes
             // it (the lip sensor), at the breath set by the slider. Computer keys: A W S E D F T G Y H U J K are one octave from C, Z and X shift the octave.
             let (lo, hi) = (48u32, 84u32);
-            ui.horizontal(|ui| {
+            let wide = ui.available_width();                       // the window's width: a long row above must not push the keys past it
+            ui.horizontal_wrapped(|ui| {
                 ui.label("Keyboard");
                 ui.spacing_mut().slider_width = 140.0;
                 ui.add(egui::Slider::new(&mut self.kb_breath, 10.0..=127.0).text("breath for the keys").fixed_decimals(0)).on_hover_text("How hard the keys blow, by mouse or computer keyboard. A MIDI keyboard's velocity blows softer or harder around this.");
@@ -1205,7 +1206,7 @@ impl eframe::App for App {
                 if let Some(l) = self.kb_press { ui.label(egui::RichText::new(format!("pressure {:.0} %", l * 100.0)).small().color(ACCENT)); }
                 ui.label(egui::RichText::new(format!("hold a key and drag up to tighten the lip, down to relax; on a trackpad press harder to blow harder   computer keys: A W S E D F T G Y H U J K, Z/X octave ({:+})", self.kb_octave)).small().color(egui::Color32::from_gray(140)));
             });
-            let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 86.0), egui::Sense::click_and_drag());
+            let (rect, resp) = ui.allocate_exact_size(egui::vec2(wide, 86.0), egui::Sense::click_and_drag());
             let p = ui.painter_at(rect);
             let whites: Vec<u32> = (lo..=hi).filter(|k| ![1, 3, 6, 8, 10].contains(&(k % 12))).collect();
             let ww = rect.width() / whites.len() as f32;
