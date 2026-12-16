@@ -178,6 +178,11 @@ The horns have no tuning table and no per-register corrections: what you hear is
   (10.4 against 10.7 dB mean harmonic error). Its top two palm notes (80, 81) carried a lower tone when held; `alto_v26` (now the entry to try) moves the lip up
   the reed on notes 78-81: they hold clean and within 11 cents; at soft breath 80 and 81 still start low for a moment
   (15 wrong starts of 495, 4 in ordinary playing).
+- Pad sounds (2026-12-16; ours, to confirm): a horn file's `pad_pop` is the part of the air a moving pad sweeps
+  (a pad as wide as its hole, lifting 0.6 of its radius) that goes into the bore at the hole; the bore answers with
+  a soft pitched pop, also when nobody blows. 0 (the default): silent pads. The four horns to try have 0.01, a pop
+  some 26 to 31 dB below a medium-loud note; lift and strength are estimates, to settle by ear. The pad's own
+  mechanical thump on its seat is not modelled.
 - Our reeds are blown harder and stand more open than a player's: the tenor at 2.5 / 5.4 / 9.6 kPa (soft / medium /
   full breath) with some 0.4 to 2 L/s of air (static estimate), where players are measured at 2 to 6 kPa (Fuks and
   Sundberg) and have a few tenths of a litre per second. The reed itself is right: 0.30 mm2 of opening per hPa

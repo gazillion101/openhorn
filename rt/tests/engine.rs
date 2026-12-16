@@ -579,3 +579,22 @@ fn hole_losses_lower_the_resonances() {
         assert_eq!(v.resets(), 0, "note {note}");
     }
 }
+
+#[test]
+fn pads_pop_only_when_the_horn_asks() {
+    // Model::pad_pop: a moving pad sweeps air into the bore. Nobody blows; two pads close.
+    let quiet = |pop: f64| {
+        let mut m = model("alto_v24.json");
+        m.pad_pop = pop;
+        let mut e = Engine::new(&m, 0.003);
+        e.set_fingering(8, None, true);
+        let d = Player::drive_for(&m.params, 0.0, 0.0, false);
+        e.set_fingering(6, None, false);
+        let x: Vec<f64> = (0..(0.2 / DT) as usize).map(|_| e.step(d)).collect();
+        x.iter().fold(0f64, |a, v| a.max(v.abs()))
+    };
+    assert_eq!(quiet(0.0), 0.0);
+    let (soft, loud) = (quiet(0.01), quiet(0.02));
+    assert!(soft > 0.0 && soft.is_finite());
+    assert!((loud / soft - 2.0).abs() < 0.2, "twice the air, about twice the pop: {soft} {loud}");
+}

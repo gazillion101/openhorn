@@ -441,6 +441,12 @@ pub struct Model {
     /// softer than a sprung pad. None: the caller's (3 ms).
     #[serde(default)]
     pub finger_ms: Option<f64>,
+    /// The sound of the pads (owner, 2026-12-16): a pad moving over its tone hole sweeps air, and this part of it goes
+    /// into the bore at the hole (the rest escapes sideways). The bore answers with a soft pitched pop, also when
+    /// nobody blows. The pad is taken as wide as the hole and lifting 0.6 of its radius. 0: silent pads.
+    /// Ours, to confirm (2026-12-16): the lift and the default part are estimates, not measurements.
+    #[serde(default)]
+    pub pad_pop: f64,
     /// How far open a half-open hole is (kaval, ney): the part of its area left by the finger.
     #[serde(default = "half")]
     pub half_open: f64,
@@ -672,6 +678,9 @@ pub struct Engine {
     half_open: f64,
     open: Vec<f64>,
     uh: Vec<f64>,
+    /// Air a pad sweeps into the bore over its whole travel (m^3), per hole (Model::pad_pop); and that flow now.
+    pad_vol: Vec<f64>,
+    pad_u: Vec<f64>,
     p: Vec<Fl>,
     u: Vec<Fl>,
     z: [Vec<Fl>; 5],
@@ -813,6 +822,7 @@ impl Engine {
         let hb: Vec<f64> = m.holes.iter().map(|h| h.radius).chain(m.vents.iter().map(|v| v.radius)).collect();
         let sho: Vec<f64> = hb.iter().map(|b| PI * b * b).collect();
         let lh: Vec<f64> = (0..nh).map(|j| rho * (t_hole + 1.4 * hb[j]) / sho[j]).collect();
+        let pad_vol: Vec<f64> = (0..nh).map(|j| if j < m.holes.len() { m.pad_pop.max(0.0) * std::f64::consts::PI * hb[j] * hb[j] * 0.6 * hb[j] } else { 0.0 }).collect();
         // closed tone holes add their chimney volume; closed vents are taken as sealed flush (no volume)
         let hvol: Vec<f64> = (0..nh).map(|j| if j < m.holes.len() { sho[j] * t_closed } else { 0.0 }).collect();
         let nl: Vec<f64> = (0..nh).map(|j| m.hole_nl * rho / (sho[j] * sho[j] * lh[j])).collect();
@@ -853,6 +863,8 @@ impl Engine {
             half_open: m.half_open,
             open: vec![0.0; nh],
             uh: vec![0.0; nh],
+            pad_vol,
+            pad_u: vec![0.0; nh],
             p: vec![0.0; n + 1],
             u: vec![0.0; n],
             z: std::array::from_fn(|_| vec![0.0; n]),
@@ -1045,11 +1057,14 @@ impl Engine {
             let t = self.goal(j);
             if self.open[j] != t {
                 let o = self.open[j] + (t - self.open[j]).clamp(-self.pad_step, self.pad_step);
+                self.pad_u[j] = (self.open[j] - o) * self.pad_vol[j] / DT;      // a closing pad pushes air in, an opening one draws it out
                 self.open[j] = o;
                 if o == 0.0 {
                     self.uh[j] = 0.0;
                 }
                 moved = true;
+            } else {
+                self.pad_u[j] = 0.0;
             }
         }
         if moved {
@@ -1338,6 +1353,10 @@ impl Engine {
             if self.open[j] > 0.0 {
                 let nd = self.hnode[j];
                 self.p[nd] -= self.kcap[nd] * self.uh[j] as Fl;
+            }
+            if self.pad_u[j] != 0.0 {
+                let nd = self.hnode[j];
+                self.p[nd] += self.kcap[nd] * self.pad_u[j] as Fl;
             }
             if self.c_r[j] > 0.0 {
                 // the closed part of the chimney, reached through its throat's resistance: its pressure relaxes toward
