@@ -1,11 +1,17 @@
 """Does a horn stay clean when notes are slurred, not only when each is started from silence? A chromatic scale up and
-down and a set of leaps, on one breath, at three breaths; a note is bad when more than 3% of its energy lies off its
-harmonics (or it is silent). The French horn failed this from C sharp 4 to A 4 while every single note passed
+down and a set of leaps, on one breath, at three breaths; a note is bad when, a quarter second after the change, more
+than 3% of its energy lies off its own harmonics (or it is silent). The French horn failed this from C sharp 4 to A 4 while every single note passed
 (owner, 2026-12-09: "History matters. A note can be clean and then becomes dirty").
 usage: python slur.py MODEL.json LOW HIGH [WORKDIR]"""
 import json, os, subprocess, sys, tempfile
 import numpy as np, soundfile as sf
 RT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "rt")
+def pitch_near(s, fs, f0):
+    """The note's own pitch within 80 cents of the tempered one: a note that is merely out of tune is not dirty
+    (its upper harmonics fell outside the bands drawn on the tempered pitch and were counted as dirt)."""
+    S = np.abs(np.fft.rfft(s * np.hanning(len(s)), 1 << 18)); f = np.fft.rfftfreq(1 << 18, 1 / fs)
+    b = (f > f0 * 0.955) & (f < f0 * 1.047)
+    return float(f[b][np.argmax(S[b])])
 def scale(model, notes, b, W, tag, dur=0.4):
     mp, ep, wp, cp = (f"{W}/{tag}.{x}" for x in ("m.json", "e.json", "wav", "c.json"))
     json.dump(model, open(mp, "w")); json.dump({"enabled": False, "gain": 1.0}, open(cp, "w")); ev = [[0.1, 0xB0, 2, b]]; t = 0.1
@@ -18,7 +24,7 @@ def scale(model, notes, b, W, tag, dur=0.4):
     y, fs = sf.read(wp); bad = []
     for i, n in enumerate(notes):
         s = y[int((0.1 + i * dur + 0.25) * fs):int((0.1 + (i + 1) * dur - 0.02) * fs)]; P = np.abs(np.fft.rfft(s * np.hanning(len(s)))) ** 2
-        f = np.fft.rfftfreq(len(s), 1 / fs); f0 = 440 * 2 ** ((n - 69) / 12); lo = int(30 / f[1]); H = np.zeros_like(P, bool)
+        f = np.fft.rfftfreq(len(s), 1 / fs); f0 = pitch_near(s, fs, 440 * 2 ** ((n - 69) / 12)); lo = int(30 / f[1]); H = np.zeros_like(P, bool)
         for k in np.round(np.arange(1, int(12000 / f0)) * f0 / f[1]).astype(int): H[max(k - 3, 0):k + 4] = True
         Q = P.copy(); Q[H] = 0; Q[:lo] = 0; tot = P[lo:].sum()
         if tot < 1e-6 or Q.sum() / tot > 0.03: bad.append(n)
