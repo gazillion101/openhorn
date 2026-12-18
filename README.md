@@ -15,7 +15,7 @@ MIDI wind controller in Chrome or Edge).
 Linux: build from source, below.
 Both are signed; the macOS one is notarized by Apple. Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays.
-Instrument and preset are chosen from one menu: first the instrument (four saxophones, a clarinet, a duduk, a flute, a kaval, a ney, a quena, a pan flute, an oboe (provisional, `synth/cone/measured/oboe/README.md`), a baroque and a renaissance recorder, a fujara played as an overtone flute without fingering (`synth/cone/measured/fujara/README.md`), drafts of a trumpet, a trombone, a French horn and a tuba, and under "Fictitious instruments" the flûtiau bourru of Boris Vian's story "L'Écrevisse" (in Russian «гнус фистула»): a small pipe with a buzzing membrane, our invention, see `synth/cone/measured/fistula/README.md`, and the chindinkalu flute of the Star Wars films as an overtone flute, see `synth/cone/measured/chindinkalu/README.md`), then one of its
+Instrument and preset are chosen from one menu: first the instrument (four saxophones, a clarinet, a duduk, a flute, a kaval, a ney, a quena, a pan flute, an oboe (provisional, `synth/cone/measured/oboe/README.md`), a baroque and a renaissance recorder, a fujara played as an overtone flute without fingering (`synth/cone/measured/fujara/README.md`), drafts of a trumpet, a trombone, a French horn and a tuba), then one of its
 preset tones (`rt/presets/`). Each preset is a starting position for the same controls, and every control keeps working
 from it. Each instrument brings its own pages of controls (player, horn, tuning); effects, EQ, room and audio follow.
 
@@ -256,10 +256,13 @@ The horns have no tuning table and no per-register corrections: what you hear is
 - Clarinet (`clarinet_v1`): one hole per semitone, no cross fingerings; its reed is the alto's adjusted until every note
   speaks, not fitted to recordings. Pitch falls with breath from about +20 to -20 cents; the top note (written C6) is 17
   to 42 cents flat. Above that it plays on a scaled-down copy of itself, not with real altissimo fingerings.
-- Flute (`flute_v1`): a measured tube with an air jet instead of a reed; the jet exists only in the Rust engine. Two
+- Flute (`flute_v2`: the tube of `flute_v1`, the jet, player and output set against recordings of a played flute,
+  synth/cone/measured/flute/README.md): a measured tube with an air jet instead of a reed; the jet exists only in the Rust engine. Two
   octaves from C4, within 22 cents; the third octave is the horn scaled down, not real fingerings. Loudness changes
   little with breath.
-- Kaval in D (`kaval_v1`) and Persian ney in C (`ney_v1`): rim-blown flutes from makers' tables, with the flute's jet.
+- Kaval in D (`kaval_v2`) and Persian ney in C (`ney_v2`): rim-blown flutes from makers' tables (the tubes of
+  `kaval_v1` and `ney_v1`), with the jet, player and output of the flute's second voicing and tuning tables measured
+  anew (synth/cone/measured/mkrim2.py). No recording of either was used. The quena is still its first model.
   They have fewer holes than semitones: the notes between are played with a half-open hole, and the two notes above
   all holes open with the lip, as the players do. Both are tuned by a table and have not been compared with recordings.
 - Quena in G (`quena_v1`): a notch flute of typical sizes, not a measured one: an 18.5 mm cylinder 405 mm long, six
@@ -267,13 +270,19 @@ The horns have no tuning table and no per-register corrections: what you hear is
 - Pan flute (`siku_v1`): an Andean siku of typical sizes, not a measured one. A stopped pipe for every key from E4 to
   E6 (chromatic; a real siku is diatonic, in two rows): the file holds the E4 pipe, a 12 mm cylinder 250 mm long, and
   the engine scales it to the key. The breath changes no register.
-- Recorders (`recorder_v1`, a baroque alto in F; `ganassi_v1`, a renaissance alto in G): measured originals, with the
-  flute's jet across the window at a fixed distance. Fingerings are a chart with forks and a pinched thumb. The baroque
-  alto plays F4 to F6; the renaissance alto's top three notes and its lowest do not speak yet.
-- Brass drafts (`trumpet_v1`, `trombone_v1`, `horn_v1`, `tuba_v1`): a tube with a mouthpiece and a player's lips (one mass
-  opened by the mouth pressure). The trumpet and the trombone are on published bores; the horn and the tuba are on
-  provisional tubes, since no measured bore of either is published. Valves and slide are not extra tubing yet: the open
-  tube is played scaled longer by 0 to 6 semitones, and the lips choose the partial. No brassy wave steepening.
+- Recorders (`recorder_v2`, a baroque alto in F; `ganassi_v2`, a renaissance alto in G, the older wide-bore kind):
+  measured originals as copies at a' = 440 (every length scaled, from 415 and from about 466), with a jet across the
+  window at a fixed distance. Fingerings are a chart with forks and a pinched thumb. The holes are tuned as a maker
+  tunes a copy (scatter about 13 cents), the tone set against recordings. Baroque: F4 to F6, E6 by a tuning-table
+  entry. Renaissance: G4 to C6, the notes above played an octave lower on the horn an octave smaller. Soprano and
+  tenor are the same horns resized. Open: after a slurred leap down of an octave or more the low note can stay in the
+  upper register (synth/cone/measured/recorder/README.md).
+- Brass (`trumpet_v2`, `trombone_v2`, `horn_v2`, `tuba_v2`): a tube with a mouthpiece and a player's lips (Adachi and
+  Sato 1996: they swing and stretch), blown at measured pressures; the tone brightens with loudness by the wave's
+  steepening in the tube. The trumpet and the trombone are on published bores; the horn and the tuba are on
+  provisional tubes, since no measured bore of either is published. Valves and slide are not extra tubing: the open
+  tube is played scaled longer by 0 to 6 semitones, and the lips choose the partial
+  (`synth/cone/measured/brass/README.md`).
 - Duduk (`duduk_v1`): provisional. Its body is from a forum post and its reed from excerpts of a paper we could not
   read; one hole per semitone over one octave, the rest of the range by scaling the horn. In tune at a middle breath,
   but the pitch falls with breath by up to 55 cents either way.

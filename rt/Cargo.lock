@@ -2597,6 +2597,7 @@ dependencies = [
  "cpal",
  "eframe",
  "egui_plot",
+ "libc",
  "midir",
  "objc2 0.5.3",
  "proptest",

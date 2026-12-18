@@ -29,6 +29,10 @@ pub struct ChainParams {
     pub filt_q: f64,
     /// Breath noise amount (0 = none).
     pub noise: f64,
+    /// Air around the tone: noise that follows the tone's own level only, whatever the breath (a fujara's soft notes are
+    /// as airy as its loud ones). 0 = none.
+    #[serde(default)]
+    pub air: f64,
     /// Rumble high-pass (Hz) and five EQ bands: [frequency Hz, gain dB, Q].
     pub hpf_hz: f64,
     pub eq: [[f64; 3]; 5],
@@ -71,6 +75,7 @@ impl Default for ChainParams {
             filt_curve: 2.0,
             filt_q: 0.9,
             noise: 0.02,
+            air: 0.0,
             hpf_hz: 60.0,
             // low band lifts the fundamental of the low notes; a mid boost here made written C, E, F on alto sound a twelfth up
             eq: [[200.0, 5.0, 0.7], [600.0, -1.5, 1.2], [1800.0, 3.0, 1.2], [3200.0, 6.0, 1.2], [6500.0, 7.0, 0.9]],
@@ -204,6 +209,8 @@ pub struct Chain {
     env: f64,
     rng: u32,
     noise_bp: Biquad,
+    /// The air noise's own low-pass (two poles at 1.8 kHz): the air around a flute's tone is a low rush, not a hiss.
+    air_lp: (f64, f64),
     echo: Vec<f64>,
     echo_i: usize,
     echo_lp: f64,
@@ -238,6 +245,7 @@ impl Chain {
             env: 0.0,
             rng: 0x1234_5678,
             noise_bp: Biquad::peaking(3000.0, 12.0, 0.7),
+            air_lp: (0.0, 0.0),
             echo: vec![0.0; 2 * SR as usize],
             echo_i: 0,
             echo_lp: 0.0,
@@ -294,6 +302,12 @@ impl Chain {
         self.rng = self.rng.wrapping_mul(1664525).wrapping_add(1013904223);
         let white = (self.rng >> 8) as f64 / 8388608.0 - 1.0;
         y += self.noise_bp.run(white) * p.noise * b * b * (0.1 + 2.0 * self.env);
+        if p.air > 0.0 {
+            let a = 1.0 - (-2.0 * PI * 1800.0 / SR).exp();
+            self.air_lp.0 += a * (white - self.air_lp.0);
+            self.air_lp.1 += a * (self.air_lp.0 - self.air_lp.1);
+            y += self.air_lp.1 * p.air * self.env;
+        }
         // EQ
         y = self.hpf.run(y);
         for q in self.eq.iter_mut() {

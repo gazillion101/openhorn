@@ -29,7 +29,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (mut breath, mut lip, mut state, mut i) = (0.0f64, 0.0f64, None, 0usize);
     let mut pcm: Vec<u8> = Vec::with_capacity(n * 2);
     let t0 = std::time::Instant::now();
+    // the slowest block of 256 samples (5.3 ms of sound): what a sound card's buffer of that size must wait for
+    let (mut blk, mut worst, mut worst_at) = (t0, 0.0f64, 0.0f64);
     for k in 0..n {
+        if k % 256 == 0 && k > 0 { let e = blk.elapsed().as_secs_f64(); if e > worst { worst = e; worst_at = k as f64 / 48000.0 } blk = std::time::Instant::now() }
         let t = k as f64 / 48000.0;
         while i < ev.len() && ev[i][0] <= t {
             if ev[i].len() == 4 {
@@ -57,6 +60,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     f.write_all(&16u32.to_le_bytes())?; f.write_all(&1u16.to_le_bytes())?; f.write_all(&1u16.to_le_bytes())?;
     f.write_all(&48000u32.to_le_bytes())?; f.write_all(&96000u32.to_le_bytes())?; f.write_all(&2u16.to_le_bytes())?; f.write_all(&16u16.to_le_bytes())?;
     f.write_all(b"data")?; f.write_all(&len.to_le_bytes())?; f.write_all(&pcm)?;
-    eprintln!("{dur:.1} s replayed in {:.1} s; model resets {}", t0.elapsed().as_secs_f64(), voice.resets());
+    eprintln!("{dur:.1} s replayed in {:.1} s; slowest 256 samples {:.2} ms at {worst_at:.2} s; model resets {}", t0.elapsed().as_secs_f64(), worst * 1e3, voice.resets());
     Ok(())
 }

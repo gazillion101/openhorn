@@ -43,3 +43,24 @@ player now opens the lips wider (`widen` 1.5) and draws them back (`reach` 1.0) 
 6 dB at the bottom, and a level balance that is not physics (`balance` 1.1: output times (440 / frequency) to that
 power) takes the rest down to about 8 dB from C4 to C sharp 6. The second harmonic is
 10 to 20 dB under the fundamental, the third lower.
+
+## Second voicing (`rt/flute_v2.json`, `../mkflute2.py`), 2026-12-17
+Owner: "our flute sucks. VL70m flutes from Matt Traum are way better", and two recordings of a played flute (not in the
+repository). The tube and holes are the first model's; the jet, the player and the output are set against the
+recordings. Medians over a chromatic scale C4 to C7 through the Room preset's chain, dB under the fundamental:
+
+| | recordings | first voicing | second |
+|---|---|---|---|
+| lowest octave: 2nd, 3rd, 4th harmonic | 0, -5, -15 | -11, -14, -8 | -6, -24, -13 |
+| upper registers: 2nd, 3rd, 4th | -14, -20, -32 | -22, -17, -35 | -16, -14 to -23, -33 to -42 |
+| level, upper registers over the lowest octave | 12 dB | 4 dB | 10 dB |
+| start (to 90 %), C4, G4, D5, A5, E6, ms | | 54, 193, 140, 192, 91 | 61, 149, 121, 102, 63 |
+
+Every note C4 to C7 speaks in its register from silence at a soft, a medium and a hard breath. A held note moves a few cents with the breath. What is changed and why is in the script. Ours, to confirm: all of
+it, above all the embouchure hole's loss (vena 0.3), D5 blown softer than its neighbours, and the level balance.
+
+Not right yet: the lowest octave is too pure (its 3rd harmonic 19 dB under the recordings') and 10 to 25 cents flat
+(blown softer, so that it does not overblow); D5 slurred up from D4 stays on D4; the band from 2 to 6 kHz is about
+10 dB over the recordings', above 6 kHz the presets' breath noise (0.04) stands in. The presets Round and Clear belong
+to the first voicing (its player and jet) and are no longer in the app. The recorders' jet smoothing (`smooth`) breaks
+this flute's upper registers and is not used.

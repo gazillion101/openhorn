@@ -95,3 +95,27 @@ large room (reverb 0.4 of size 0.9, a soft echo). Not measured: the effects are 
 ## Not done
 The fujara's own voice: its breathy rustle, the rozfuk (the burst of high overtones falling at the start of a
 phrase), the three holes. Real dimensions. Nothing heard yet.
+
+## Third model (`rt/fujara_v3.json`, `../mkfujara3.py`), 2026-12-17
+Owner: "it fucking screams", "fujara is in reality a cosmic ethereal sound", "I play a physical fujara without any
+effects it still sounds cosmic. Effects are just icing on the cake, not the cake", "you are getting some physics wrong".
+
+What was wrong in the second model: at several breaths the pipe also sounded its 15th to 25th harmonic, a whistle three
+times over the note (in the owner's recorded playing the energy above 1.5 kHz stood 10 dB under the whole, above 3 kHz
+18.5; in a recording of a played fujara about 14 and 25). The jet's settings had been found by a search (a low-pass and a
+high-pass on the jet's wave, `cut` and `hp`); the jet carried waves shorter than the window, which a real jet does not.
+The grid is not the cause (433 cells; 70 to a wavelength at the 12th harmonic).
+
+The third model: the same pipe; the duct as the instrument's (Rusko, ISMA 2004: the window roughly square, a third of
+the bore wide; ours 10 by 8 mm and a 1.6 mm air cleft); the recorders' jet (`smooth`, no `cut`, no `hp`). The owner's
+same playing replayed, with no effects: 16.5 and 24.4 dB. Which harmonic speaks, by pressure, on the as-built pipe scaled
+to key 62: 2nd at 95 Pa, 3rd 140 to 240, 4th near 310, 5th 380 to 1040, 6th near 1180, 7th 1350 to 1900, 9th from 2100.
+Beside the note a neighbouring harmonic of the pipe sounds 3 to 14 dB under it, most at the steps (the recording's
+cascades show the same). The breath curve keeps the second model's rule (any soft breath sounds the key's note, the 5th
+harmonic); the steps are 20 to 40 of 127 apart (they were 6). The presets are a room and a little air only.
+
+From the papers (Rusko 2004; Kojs and Serafin, ICMC 2006), not yet used: the played range is D4 to D5 on harmonics 3 to 6
+of a G pipe (ours makes the key the 5th harmonic of a larger pipe: D4 is then a pipe of 2.9 m, and its note takes 0.2 s
+to speak, 0.4 s an octave lower); the noise rises with the pressure and the overblown bursts are very noisy; the side
+air pipe makes no measurable difference. Not right yet: the 8th harmonic is passed over; from breath 85 two harmonics
+sound nearly alike; low keys speak slowly.

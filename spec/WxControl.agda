@@ -156,11 +156,15 @@
 --    Baroque: the standard (English) chart as given by Dolmetsch, F4 to F6 (the notes above need the bell stopped
 --    on the knee). Renaissance: P. Bolton's chart for a Ganassi alto in G, its first fingering where it gives two,
 --    G4 to D6, then E flat 6 and E6 from Ganassi's own chart (1535).
---  * `vent` flags the notes with the thumb hole pinched (from 81 on the baroque alto, 82 on the Ganassi): the player
+--  * `vent` flags the notes with the thumb hole pinched (from 81 on the baroque alto, 83 on the Ganassi): the player
 --    blows for the upper register. No vent hole. Top note: 89 and 84; beyond, the horn is scaled by octaves.
 --    The renaissance alto's top was 88 until 2026-12-09: on our bore the chart's fingerings for 85, 87 and 88 never
 --    sound their note at any blowing (owner: "80, 81 in reneissance are off by an octave", on the tenor). Ours, to
 --    confirm (2026-12-09): top 84; 85 and above are played an octave lower on the horn an octave smaller.
+--    Ours, to confirm (2026-12-17; owner: "Build it from scratch", the renaissance recorder's second model): B flat 5
+--    (82) is the fork with the thumb hole and the first hole open (62, the baroque chart's fingering for its tenth),
+--    since Bolton's (the thumb pinched, the sixth hole half closed) sounds a ninth low on the model; the thumb is
+--    pinched from 83. The top stays 84: 85 to 88 do not sound with the chart's fingerings on the second model either.
 -- Gnus fistula (owner, 2026-12-06: "let's add a hypothetical acoustic instrument gnus fistula"; the flutiau bourru of
 -- B. Vian's story L'Ecrevisse, in N. Mavlevich's Russian "гнус фистула"). The story gives no construction.
 -- Ours, to confirm (2026-12-06):
@@ -239,7 +243,7 @@ firstTop trombone  = 74
 firstTop horn      = 77
 firstTop tuba      = 58
 firstTop recorder  = 80
-firstTop ganassi   = 81
+firstTop ganassi   = 82
 firstTop fistula   = 80
 firstTop chindinkalu = 86
 firstTop fujara      = 86
@@ -645,7 +649,7 @@ closedChart trombone  = []
 closedChart horn      = []
 closedChart tuba      = []
 closedChart recorder  = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 251 ∷ 246 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 62 ∷ 124 ∷ 122 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ 110 ∷ 108 ∷ 76 ∷ []
-closedChart ganassi   = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 250 ∷ 247 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 124 ∷ 124 ∷ 120 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ []
+closedChart ganassi   = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 250 ∷ 247 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 62 ∷ 124 ∷ 120 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ []
 closedChart fistula   = 255 ∷ 254 ∷ 254 ∷ 252 ∷ 252 ∷ 251 ∷ 246 ∷ 240 ∷ 236 ∷ 224 ∷ 216 ∷ 192 ∷ 160 ∷ 96 ∷ 32 ∷ 62 ∷ 124 ∷ 122 ∷ 116 ∷ 112 ∷ 104 ∷ 96 ∷ 110 ∷ 108 ∷ 76 ∷ []
 closedChart chindinkalu = []
 closedChart fujara      = []
@@ -664,7 +668,7 @@ halvedChart trombone  = []
 halvedChart horn      = []
 halvedChart tuba      = []
 halvedChart recorder  = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ []
-halvedChart ganassi   = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 130 ∷ 128 ∷ 130 ∷ 130 ∷ 128 ∷ 128 ∷ 128 ∷ []
+halvedChart ganassi   = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 128 ∷ 130 ∷ 130 ∷ 128 ∷ 128 ∷ 128 ∷ []
 halvedChart fistula   = 0 ∷ 1 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 2 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ 128 ∷ []
 halvedChart chindinkalu = []
 halvedChart fujara      = []
@@ -714,7 +718,7 @@ recorder-chart : (closed recorder 65 ≡ᵇ 255) ∧ (halved recorder 65 ≡ᵇ 
                ∧ (closed recorder 67 ≡ᵇ 254) ∧ (closed recorder 70 ≡ᵇ 251) ∧ (closed recorder 81 ≡ᵇ 124) ∧ (halved recorder 81 ≡ᵇ 128)
                ∧ (Data.List.Base.length (closedChart recorder) ≡ᵇ 25) ∧ (Data.List.Base.length (halvedChart recorder) ≡ᵇ 25) ∧ (Data.List.Base.length (closedChart ganassi) ≡ᵇ 22) ∧ (Data.List.Base.length (halvedChart ganassi) ≡ᵇ 22)
                ∧ (closed ganassi 67 ≡ᵇ 255) ∧ (closed ganassi 81 ≡ᵇ 32) ∧ (closed flute 60 ≡ᵇ 0)
-               ∧ not (vent recorder 80) ∧ vent recorder 81 ∧ vent ganassi 82 ∧ (holes recorder 70 ≡ᵇ 0) ∧ (slide ganassi 70 ≡ᵇ 0)
+               ∧ not (vent recorder 80) ∧ vent recorder 81 ∧ not (vent ganassi 82) ∧ vent ganassi 83 ∧ (closed ganassi 82 ≡ᵇ 62) ∧ (holes recorder 70 ≡ᵇ 0) ∧ (slide ganassi 70 ≡ᵇ 0)
                ∧ inRange recorder 89 ∧ pitchKept recorder 89 29 85 ∧ inRange ganassi 88 ∧ pitchKept ganassi 88 31 82 ≡ true
 recorder-chart = refl
 

@@ -213,6 +213,10 @@ pub struct Lips {
     /// a note starts with a kick instead of growing from nothing. It closes again below half of it. 0: no tongue.
     #[serde(default)]
     pub tongue: f64,
+    /// The part of `tongue` below which it closes again (0: half). Near 1 the lips are let go and stopped at about the
+    /// same pressure: a falling breath then does not pass, sounding, through the pressures where another resonance speaks.
+    #[serde(default)]
+    pub tongue_off: f64,
     /// The start of a tongued note: the lips' resonance begins at this part of its value and reaches it over
     /// `attack_periods` periods of the note. Lips let go at their full tension buzz at their own pitch, well above the
     /// note, until the wave coming back from the horn pulls them down (measured: 1 to 3 semitones sharp for 40 to
@@ -244,6 +248,60 @@ pub struct Lips {
     /// back into the tube is left out. 1: as the physics gives; 0: off (a linear tube). Ours, to confirm (2026-12-07).
     #[serde(default)]
     pub brassy: f64,
+    /// The lips meeting: when they are shut (opening below 0) they press on each other, a spring this many times the
+    /// lips' own on top of it (Adachi and Sato 1996: 3), and their flesh damps the motion: quality factor `q_shut`
+    /// while shut (Adachi and Sato: 0.5 shut against 3 open). 0: lips that pass through each other freely, as before.
+    #[serde(default)]
+    pub k_shut: f64,
+    #[serde(default)]
+    pub q_shut: f64,
+    /// The depth (m) over which shut lips come to their full contact spring and damping; 0: at once, as Adachi and
+    /// Sato have it. Ours.
+    #[serde(default)]
+    pub soft: f64,
+    /// Lips open from the middle towards the corners: the opening's width is `width` times tanh(opening / `corner`),
+    /// so a small opening is also a short one (area as the opening squared) and a large one has the full width (area
+    /// as the opening). Measured on players: area as the opening to the power 1 (loud, low) to 2 (soft, high)
+    /// (Bromage and others 2010); the width "grows quickly and then plateaus" (Copley and Strong 1996). After Vergez
+    /// and Rodet 2001, who found it takes a false brightness out of the tone (no kink in the flow where the lips
+    /// shut). m; 0: the full width at every opening.
+    #[serde(default)]
+    pub corner: f64,
+    /// The air the lips themselves push: moving out into the mouthpiece they displace this area times their speed
+    /// (m^2), a flow on top of the one between them. Measured on a trombone's B flat 2 at about 45% of the whole flow,
+    /// leading it (Boutin and others 2015). 0: none.
+    #[serde(default)]
+    pub sweep: f64,
+    /// The lips of Adachi and Sato 1996 ("Trumpet sound simulation using a two-dimensional lip vibration model"), used
+    /// when `swing` is above 0: the lip is a flap of this length (m) hinged at the rim, that both swings out into the
+    /// mouthpiece (x) and stretches across the opening (y), one mass on equal springs both ways. Its tip is at
+    /// (x, y), the hinge at (0, swing), the two lips meet at y = 0, and the opening's area is 2 `width` y.
+    ///   x'' = -(w/Q) x' - w^2 (x - fwd) + (2/m) width (swing - y) dp
+    ///   y'' = -(w/Q) y' - w^2 (y - h0)  + (2/m) width (x dp + thick p_lip)      dp = mouth - mouthpiece
+    /// p_lip is the pressure between the lips (Bernoulli: the mouth's less the air's 1/2 rho v^2), acting on the lips'
+    /// faces, `thick` deep. Shut (y below 0): a spring `k_shut` times the lips' own more (theirs: 3) and quality factor
+    /// `q_shut` (0.5; open: `q`, 3). The mass is `m_hz` / the lips' frequency (theirs: 1.5 / (2 pi)^2 = 0.038 kg Hz, a
+    /// trumpet; after Elliott and Bowsher 1982, lips' mass falls as the note rises), w = 2 pi `ratio` times the note.
+    /// The flow is the air between the lips (Bernoulli, with the jet's loss into the cup) and the air the lips sweep,
+    /// width (x y' + (swing - y) x'). Unlike lips that only swing out, these sound on either side of the tube's
+    /// resonance, as players do. `mu`, `mass_low` and `sweep` are not used; `h0` and `narrow` are y's rest place.
+    #[serde(default)]
+    pub swing: f64,
+    #[serde(default)]
+    pub thick: f64,
+    #[serde(default)]
+    pub fwd: f64,
+    #[serde(default)]
+    pub m_hz: f64,
+    /// The player eases the lips as the breath rises: at the softest breath that sounds the lips' frequency is
+    /// `ratio` times (1 + `ease`), at full breath `ratio`, in between as the mouth pressure stands between `ease_at`
+    /// [0] and [1] (Pa, before `rise`). With one tension for all breaths these lips play some 40 cents flatter soft than
+    /// loud; players hold the pitch through a crescendo, and the lips' frequency found from a played crescendo falls
+    /// through it (Freour and others 2023). 0: one tension. Ours, to confirm (2026-12-18).
+    #[serde(default)]
+    pub ease: f64,
+    #[serde(default)]
+    pub ease_at: [f64; 2],
 }
 
 fn twelve() -> f64 {
@@ -252,7 +310,7 @@ fn twelve() -> f64 {
 
 impl Default for Lips {
     fn default() -> Self {
-        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0, tongue: 0.0, attack: 0.0, attack_periods: 12.0, kick: 0.0, kick_below: 0.0, brassy: 0.0, band: None }
+        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0, soft: 0.0, tongue: 0.0, tongue_off: 0.0, attack: 0.0, attack_periods: 12.0, kick: 0.0, kick_below: 0.0, brassy: 0.0, k_shut: 0.0, q_shut: 0.0, corner: 0.0, sweep: 0.0, swing: 0.0, thick: 0.0, fwd: 0.0, m_hz: 0.0, ease: 0.0, ease_at: [0.0, 0.0], band: None }
     }
 }
 
@@ -396,11 +454,34 @@ pub struct Jet {
     /// note on the jet's wave. Without it an overtone flute's note depends on the details of the attack. 0: off.
     #[serde(default)]
     pub focus: f64,
+    /// Effective length of the windway, m: the air in it has inertia, so the jet's speed follows the blowing pressure
+    /// by the unsteady Bernoulli equation, rho l dU/dt + rho U^2 / 2 = p (Verge 1995; Ernoult 2016, who finds the
+    /// jet's rise limited to 3-11 ms by it). 0: the jet follows the pressure at once (a flute player's lips).
+    /// The wave on the jet as an average over its transit: a raised cosine this part of the delay to each side of it
+    /// (1: from no delay to twice the delay). Takes out waves shorter than the lip-to-edge distance without putting
+    /// the longer ones out of step, as `cut` does. 0: off.
+    /// Ours, to confirm (2026-12-17): the published models have no such limit; they keep only a pipe's first few resonances.
+    #[serde(default)]
+    pub smooth: f64,
+    /// How much more the jet amplifies a faster wave (with `smooth`): the gain is times 1 + steep (2 f tau)^2, f the
+    /// wave's frequency and tau the delay. A jet's growth rate rises with the frequency up to a wavelength of a few
+    /// jet thicknesses (de la Cuadra 2005); this is what lets the upper register win over the lower on pinched notes.
+    /// Ours, to confirm (2026-12-17): the form and the number. 0: the same gain for all waves.
+    #[serde(default)]
+    pub steep: f64,
+    #[serde(default)]
+    pub channel: f64,
+    /// The jet as a source of flow into the window: this part of (jet speed x `h` x `b`) is fed in between the
+    /// window and the tube (2/3: a Poiseuille profile leaving a long windway). When the breath comes on, the rising
+    /// flow raises the pressure under the window and sets the tube ringing before the jet's wave has grown: the start
+    /// of a recorder's note (Verge 1995, ch. 3; Ernoult 2016, eq. 4.4-4.9). 0: off.
+    #[serde(default)]
+    pub flow: f64,
 }
 
 impl Default for Jet {
     fn default() -> Jet {
-        Jet { h: 1.0e-3, b: 10.0e-3, widen: 0.0, rise: 1.0, balance: 0.0, w_min: 3.0e-3, reach: 0.0, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02, lag: 0.0, hp: 0.0, focus: 0.0 }
+        Jet { h: 1.0e-3, b: 10.0e-3, widen: 0.0, rise: 1.0, balance: 0.0, w_min: 3.0e-3, reach: 0.0, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02, lag: 0.0, hp: 0.0, focus: 0.0, channel: 0.0, flow: 0.0, smooth: 0.0, steep: 0.0 }
     }
 }
 
@@ -462,6 +543,14 @@ pub struct Model {
     /// How far open a half-open hole is (kaval, ney): the part of its area left by the finger.
     #[serde(default = "half")]
     pub half_open: f64,
+    /// How far open a recorder's pinched thumb hole is (the chart's half-closed thumb, hole 7 from the foot): a narrow
+    /// crack, where a half-holed finger hole (`half_open`) is about half open. None: as `half_open`.
+    #[serde(default)]
+    pub thumb_open: Option<f64>,
+    /// A hole held part open loses as a hole of that area does: its air moves faster (the loss of its jet and its
+    /// friction go up). Off: as a full hole pushed on by part of the pressure (the first recorders).
+    #[serde(default)]
+    pub part_loss: bool,
     /// Fixed output low-pass (Hz), from the fit: the bell beams its highs and the listener is off its axis. 0 = off.
     #[serde(default)]
     pub out_lp_hz: f64,
@@ -689,6 +778,8 @@ pub struct Engine {
     goals: Option<(u8, u8)>,
     real_keys: bool,
     half_open: f64,
+    thumb_open: f64,
+    part_loss: bool,
     open: Vec<f64>,
     uh: Vec<f64>,
     /// Air a pad sweeps into the bore over its whole travel (m^3), per hole (Model::pad_pop); and that flow now.
@@ -751,6 +842,11 @@ pub struct Engine {
     bz_s: f64,
     ly: f64,
     lv: f64,
+    /// The lips' swing (Lips::swing): place and speed along the tube.
+    lx: f64,
+    lvx: f64,
+    /// The flow between the lips at the last step.
+    lu: f64,
     /// How far open the far end is, 1 open to 0 stopped by a finger, and where it is going.
     end_open: f64,
     end_goal: f64,
@@ -769,7 +865,11 @@ pub struct Engine {
     pub tongue_on: bool,
     /// A volume flow (m^3/s) added to the reed's at the top of the bore: for measuring the horn's input impedance
     /// with the reed held shut (`zin_engine`). 0 in playing.
+    lip_probe: [f64; 5],
     pub probe_u: f64,
+    /// A pressure (Pa) added in the window's branch of a jet-blown horn, where the jet's own push acts: for measuring
+    /// what the jet sees, the flow through the window per pressure across it (`yjet`). 0 in playing.
+    pub probe_pe: f64,
     /// The player's airway (Params::tract_z): peak impedance, Q, frequency / note; its state (x' = p_tract).
     tract: (f64, f64, f64),
     tract_low: (f64, f64, f64),
@@ -787,6 +887,9 @@ pub struct Engine {
     e_l: f64,
     e_u: f64,
     e_q: f64,
+    /// The jet's speed (m/s) when the windway has inertia (Jet::channel), and the jet's flow one step ago.
+    e_uj: f64,
+    e_qj: f64,
     e_lp: [f64; 2],
     e_hp: [f64; 2],
     e_bp: [f64; 2],
@@ -802,6 +905,11 @@ pub struct Engine {
 impl Engine {
     /// The pressure in the top cell of the bore (Pa), where the reed is.
     pub fn p0(&self) -> f64 { self.p[0] as f64 }
+    /// For measuring (bin/lipprobe): mouth pressure, pressure in the mouthpiece, the lips' opening, the flow between them,
+    /// and the forward wave where the bell begins (Pa, Pa, m, m^3/s, Pa), as of the last step.
+    pub fn lip_probe(&self) -> [f64; 5] { self.lip_probe }
+    /// The flow through the window or embouchure hole, m^3/s, outward.
+    pub fn window_flow(&self) -> f64 { self.e_u }
 
     pub fn new(m: &Model, pad_time: f64) -> Engine {
         let n = m.n_cells;
@@ -881,6 +989,8 @@ impl Engine {
             goals: None,
             real_keys: m.keys.as_deref() == Some("real") && m.kind == crate::control::Kind::Saxophone,
             half_open: m.half_open,
+            thumb_open: m.thumb_open.unwrap_or(m.half_open),
+            part_loss: m.part_loss,
             open: vec![0.0; nh],
             uh: vec![0.0; nh],
             pad_vol,
@@ -931,6 +1041,9 @@ impl Engine {
             bz_j: 0, bz_k: 0.0, bz_tf: 0.0, bz_rad: vec![0.0; BZ_N], bz_p: vec![0.0; BZ_N], bz_t: 0, bz_s: -BZ_T0,
             ly: m.params.lips.h0,
             lv: 0.0,
+            lx: m.params.lips.fwd,
+            lvx: 0.0,
+            lu: 0.0,
             end_open: 1.0,
             end_goal: 1.0,
             mem: m.membrane.clone(),
@@ -939,8 +1052,10 @@ impl Engine {
             mu_flow: 0.0,
             held: false,
             since_tongue: 1.0,
+            lip_probe: [0.0; 5],
             tongue_on: false,
             probe_u: 0.0,
+            probe_pe: 0.0,
             tract: (m.params.tract_z, m.params.tract_q, m.params.tract_ratio),
             tract_low: (m.params.tract_from_hz, m.params.tract_z_low, m.params.tract_hz_low),
             tr_x: 0.0,
@@ -955,6 +1070,8 @@ impl Engine {
             e_l: m.embouchure.as_ref().map_or(1.0, |x| rho * x.length / (PI * x.radius * x.radius)),
             e_u: 0.0,
             e_q: 0.0,
+            e_uj: 0.0,
+            e_qj: 0.0,
             e_lp: [0.0; 2],
             e_hp: [0.0; 2],
             e_bp: [0.0; 2],
@@ -1029,7 +1146,7 @@ impl Engine {
 
     #[inline]
     fn goal(&self, j: usize) -> f64 {
-        if let Some((_, h)) = self.goals { if j < 8 && h >> j & 1 == 1 { return self.half_open } }
+        if let Some((_, h)) = self.goals { if j < 8 && h >> j & 1 == 1 { return if j == 7 { self.thumb_open } else { self.half_open } } }
         if self.half == Some(j) { self.half_open } else if self.target[j] { 1.0 } else { 0.0 }
     }
 
@@ -1176,13 +1293,14 @@ impl Engine {
             let l = &self.lips;
             let slack = if l.attack > 0.0 && l.attack < 1.0 { 1.0 - (1.0 - l.attack) * (-self.since_tongue * self.jet_f / l.attack_periods.max(0.5)).exp() } else { 1.0 };
             let ratio = match l.band { Some([lo, hi, r]) if self.jet_f >= lo && self.jet_f < hi => r, _ => l.ratio };
+            let ratio = if l.ease != 0.0 && l.ease_at[1] > l.ease_at[0] { ratio * (1.0 + l.ease * (1.0 - ((d.pm - l.ease_at[0]) / (l.ease_at[1] - l.ease_at[0])).clamp(0.0, 1.0))) } else { ratio };
             let wl = 2.0 * PI * ratio * slack * self.jet_f / lp;
             let mu = if l.mass_low == 0.0 { l.mu } else { l.mu * (l.mu_at / self.jet_f).powf(l.mass_low) };
             let rel = self.jet_f / l.mu_at;
             let dpl = d.pm * rel.powf(l.rise) - p_reed;
             let h0 = if l.narrow == 0.0 { l.h0 } else { l.h0 / rel.powf(l.narrow) };
             let was_held = self.held;
-            self.held = self.tongue_on || (l.tongue > 0.0 && d.pm < if self.held { l.tongue } else { 0.5 * l.tongue });
+            self.held = self.tongue_on || (l.tongue > 0.0 && d.pm < if self.held { l.tongue } else { (if l.tongue_off > 0.0 { l.tongue_off } else { 0.5 }) * l.tongue });
             if was_held && !self.held && l.kick > 0.0 {
                 // low notes grow slowest and get the most; where the horn's resonances lie close together a burst sets off the wrong one
                 let below = if l.kick_below > 0.0 { (l.kick_below / self.jet_f).log2().clamp(0.0, 1.0) } else { 1.0 };
@@ -1192,12 +1310,54 @@ impl Engine {
                 self.since_tongue = 0.0;
                 self.ly = 0.0;
                 self.lv = 0.0;
+                self.lx = l.fwd;
+                self.lvx = 0.0;
+            } else if l.swing > 0.0 {
+                self.since_tongue += DT;
+                let shut = self.ly < 0.0;
+                // `soft` > 0: the lips meet gradually over that depth (the damping and the spring grow in), not at once
+                let meet = if !shut { 0.0 } else if l.soft > 0.0 { (-self.ly / l.soft).min(1.0) } else { 1.0 };
+                let damp = if l.q_shut > 0.0 { wl / l.q + meet * (wl / l.q_shut - wl / l.q) } else { wl / l.q }.min(1.0 / DT);
+                let m2 = 2.0 * wl / (2.0 * PI) / l.m_hz.max(1e-6) * l.width;          // 2 width / mass
+                // the pressure between the lips, from the flow of the step before
+                let s_lip = 2.0 * l.width * self.ly.max(0.0) * if l.corner > 0.0 { (self.ly.max(0.0) / l.corner).tanh() } else { 1.0 };
+                let p_lip = if s_lip > 1e-9 { d.pm * rel.powf(l.rise) - 0.5 * self.rho * (self.lu / s_lip).powi(2) } else { p_reed };
+                let press = meet * 2.0 * l.k_shut * wl * wl * self.ly;
+                let ax = -damp * self.lvx - wl * wl * (self.lx - l.fwd) + m2 * (l.swing - self.ly) * dpl;
+                let ay = -damp * self.lv - wl * wl * (self.ly - h0) + m2 * (self.lx * dpl + l.thick * p_lip) - press;
+                self.lvx += DT * ax;
+                self.lv += DT * ay;
+                self.lx += DT * self.lvx;
+                self.ly += DT * self.lv;
             } else {
                 self.since_tongue += DT;
-                self.lv += DT * (dpl / mu - wl / l.q * self.lv - wl * wl * (self.ly - h0));
+                let shut = self.ly < 0.0;
+                let q = if shut && l.q_shut > 0.0 { l.q_shut } else { l.q };
+                let press = if shut { l.k_shut * wl * wl * self.ly } else { 0.0 };
+                self.lv += DT * (dpl / mu - (wl / q).min(1.0 / DT) * self.lv - wl * wl * (self.ly - h0) - press);
                 self.ly += DT * self.lv;
             }
-            ur = if self.ly > 0.0 { l.width * self.ly * (2.0 * dpl.abs() / self.rho).sqrt() * dpl.signum() } else { 0.0 };
+            let wide = if l.corner > 0.0 { l.width * (self.ly / l.corner).tanh() } else { l.width };
+            ur = if self.ly > 0.0 { wide * self.ly * (2.0 * dpl.abs() / self.rho).sqrt() * dpl.signum() } else { 0.0 };
+            if !self.held { ur += l.sweep * self.lv }
+            if l.swing > 0.0 {
+                // the air between the lips: Bernoulli up to the opening, the jet's loss of momentum into the cup after it
+                // (their equations 7 and 8, without the inertia of the air in the opening, which is small: Boutin and others 2015)
+                let s_lip = 2.0 * wide * self.ly.max(0.0);
+                let sc = self.sh[0];
+                // R u |u| = pm - p, with p the cup's pressure as this step's flow will leave it (p + k (u - the flow before)):
+                // solved for u. With p taken as it stood, the flow changed sign at every step whenever the cup's pressure
+                // came up to the mouth's with the lips open (its slope against the pressure has no bound there): heard as
+                // a crackle at slurs (owner, 2026-12-18: "unpleasant noise at transition")
+                self.lu = if s_lip > 1e-9 {
+                    let r = self.rho * (0.5 / (s_lip * s_lip) - 1.0 / (s_lip * sc) + 1.0 / (sc * sc));
+                    let k = self.kcap[0] as f64;
+                    let dd = dpl + k * self.lu;
+                    dd.signum() * (-k + (k * k + 4.0 * r * dd.abs()).sqrt()) / (2.0 * r)
+                } else { 0.0 };
+                ur = self.lu;
+                if !self.held { ur += l.width * (self.lx * self.lv + (l.swing - self.ly) * self.lvx) }
+            }
         }
         if self.reed_noise > 0.0 {
             self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
@@ -1214,6 +1374,7 @@ impl Engine {
             self.tr_p += DT * a;
             self.tr_x += DT * self.tr_p;
         }
+        if self.brass { let j = self.bz_j; self.lip_probe = [d.pm, p_reed, if self.lips.swing > 0.0 { 2.0 * self.ly } else { self.ly }, ur, 0.5 * (self.p[j] as f64 + self.rho * self.c / self.sh[j] * self.u[j] as f64)] }
         ur += self.probe_u;
         // flows (u_new = s1*u - s2*(p[i+1]-p[i]) - DT*a_phys*acc/r, acc from the 5 loss sections on the old u)
         if self.a_phys > 0.0 {
@@ -1242,6 +1403,14 @@ impl Engine {
             let o = self.open[j];
             if o > 0.0 {
                 let closing = if self.half == Some(j) || self.goals.map_or(false, |(_, h)| j < 8 && h >> j & 1 == 1) { 0.0 } else { (1.0 - o) * 3000.0 };      // a pad on its way; a finger half over a hole stays
+                // a hole held part open by a finger (a recorder's pinched thumb hole): the same flow goes through `o` of
+                // the area, so it is faster there. The loss of its jet (in v^2) is 1 / o^2 as large across the hole,
+                // which is 1 / o in this equation. The gap is a narrow crescent, as long as the hole is wide: its
+                // friction is that of a slit of its half-width a, rate sqrt(2 nu omega) / a at the note played.
+                let (nlo, gap) = if closing == 0.0 && o < 1.0 && self.part_loss {
+                    (1.0 / o, Some((2.0 * 1.5e-5 * 2.0 * PI * self.jet_f).sqrt() / (o * PI * self.hb[j] / 4.0)))
+                } else { (1.0, None) };
+                let fric = gap.unwrap_or(self.vloss[j].unwrap_or(self.a_lo / self.hb[j]));
                 if self.h_le[j] > 0.0 {
                     // the end: its inertance carries h_ul, the rest of the hole's flow goes out as radiation; the end's
                     // pressure is what moves h_ul this step (exact for a held hole flow, so stable at any hole size)
@@ -1249,9 +1418,9 @@ impl Engine {
                     let pe = self.h_le[j] * (ul - self.h_ul[j]) / DT;
                     self.h_ul[j] = ul;
                     let li = self.lh[j] - self.h_le[j];
-                    self.uh[j] += DT * ((o * self.p[self.hnode[j]] as f64 - pe) / li - (self.vloss[j].unwrap_or(self.a_lo / self.hb[j]) + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs() * self.lh[j] / li);
+                    self.uh[j] += DT * ((o * self.p[self.hnode[j]] as f64 - pe) / li - (fric + closing) * self.uh[j] - nlo * self.nl[j] * self.uh[j] * self.uh[j].abs() * self.lh[j] / li);
                 } else {
-                    self.uh[j] += DT * (o * self.p[self.hnode[j]] as f64 / self.lh[j] - (self.vloss[j].unwrap_or(self.a_lo / self.hb[j]) + closing) * self.uh[j] - self.nl[j] * self.uh[j] * self.uh[j].abs());
+                    self.uh[j] += DT * (o * self.p[self.hnode[j]] as f64 / self.lh[j] - (fric + closing) * self.uh[j] - nlo * self.nl[j] * self.uh[j] * self.uh[j].abs());
                 }
                 if self.ring.is_empty() {
                     rad += self.uh[j];
@@ -1272,8 +1441,20 @@ impl Engine {
             self.e_hist[self.e_pos] = v_ac;
             // a flute player blows harder the higher the note, about in proportion to its frequency (Fletcher); the
             // pressure asked for (Params::pM times the breath's g) is that of A4
-            let uj = (2.0 * (d.pm * (self.jet_f / 440.0).powf(j.rise)).max(0.0) / self.rho).sqrt();
+            let pj = (d.pm * (self.jet_f / 440.0).powf(j.rise)).max(0.0);
+            let uj = if j.channel > 0.0 {
+                self.e_uj = (self.e_uj + DT * (pj - 0.5 * self.rho * self.e_uj * self.e_uj) / (self.rho * j.channel)).max(0.0);
+                self.e_uj
+            } else { (2.0 * pj / self.rho).sqrt() };
             let mut drive = 0.0;
+            let mut kick = 0.0;
+            if j.flow > 0.0 {
+                // the jet's own flow, fed in under the window: as a pressure in the window's branch it is the
+                // window's inertance times the flow's rate of change
+                let qj = j.flow * uj * j.h * j.b;
+                kick = -self.e_l * (qj - self.e_qj) / DT;
+                self.e_qj = qj;
+            }
             if uj > 1.0 {
                 // the player's lip-to-edge distance: the jet crosses in `phase` of the note's period (the lip moves it a little)
                 // with a lag given, the delay of the jet's own filters at the note aimed at is taken off as well
@@ -1287,6 +1468,26 @@ impl Engine {
                 let a = self.e_hist[(self.e_pos + len - di) % len];
                 let b = self.e_hist[(self.e_pos + len - di - 1) % len];
                 let mut vd = a + (b - a) * df;
+                if j.smooth > 0.0 {
+                    // the wave carried is an average over the jet's own transit, centred on the delay (a raised
+                    // cosine `smooth` x the delay to each side): waves shorter than the way to the edge are not
+                    // carried, and, the weights being even about the delay, no wave is put out of step
+                    let k = (j.smooth * delay).min(delay).min((len - 2) as f64 - delay);
+                    if k >= 1.0 {
+                        let (n0, n1) = ((delay - k).ceil() as usize, (delay + k).floor() as usize);
+                        // `steep`: minus the second time derivative, by the cosine part of the same weights
+                        let (mut sum, mut wsum, mut csum, mut cw) = (0.0, 0.0, 0.0, 0.0);
+                        for n in n0..=n1 {
+                            let c = 0.5 * (PI * (n as f64 - delay) / k).cos();
+                            let v = self.e_hist[(self.e_pos + len - n) % len];
+                            sum += (0.5 + c) * v;
+                            wsum += 0.5 + c;
+                            csum += c * v;
+                            cw += c;
+                        }
+                        if wsum > 0.0 { vd = (sum + j.steep * (csum - cw / wsum * sum)) / wsum }
+                    }
+                }
                 if j.cut > 0.0 {
                     let k = 1.0 - (-DT * j.cut * uj / j.h).exp();
                     self.e_lp[0] += k * (vd - self.e_lp[0]);
@@ -1347,7 +1548,7 @@ impl Engine {
             }
             let loss = 0.5 * self.rho * (v_ac / j.vena) * (v_ac / j.vena).abs();
             let pn = self.p[e.node] as f64;
-            self.e_u += DT * ((pn + drive - loss) / self.e_l - self.a_lo / e.radius * self.e_u);
+            self.e_u += DT * ((pn + drive + kick + self.probe_pe - loss) / self.e_l - self.a_lo / e.radius * self.e_u);
             self.e_pos = (self.e_pos + 1) % len;
             if self.ring.is_empty() {
                 rad += self.e_u;
@@ -1571,6 +1772,8 @@ impl Engine {
         self.y = 0.0;
         self.ly = self.lips.h0;
         self.lv = 0.0;
+        self.lx = self.lips.fwd;
+        self.lvx = 0.0;
         self.bz_rad.iter_mut().for_each(|x| *x = 0.0);
         self.bz_p.iter_mut().for_each(|x| *x = 0.0);
         self.bz_s = self.bz_t as f64 - BZ_T0;
@@ -1581,6 +1784,8 @@ impl Engine {
         self.ul = 0.0;
         self.e_u = 0.0;
         self.e_q = 0.0;
+        self.e_uj = 0.0;
+        self.e_qj = 0.0;
         self.e_lp = [0.0; 2];
         self.e_hp = [0.0; 2];
         self.e_bp = [0.0; 2];
