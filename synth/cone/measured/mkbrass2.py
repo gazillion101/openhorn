@@ -80,18 +80,34 @@ CFG = dict(
         # heavy as the trumpet's (m_hz 0.075): with lighter ones a slur down across a resonance stayed on the upper one
         player=dict(pM=1850.0, g_thr=0.5, b_thr=0.06, g_pp=0.68, b_pp=0.36, g_mf=0.85, b_mf=0.65, g_ff=1.0)),
     tuba=dict(
-        base="tuba_v1.json", out="tuba_v2.json", low=28, top=58,
-        # the tube and the mouthpiece are the first model's (provisional, ours: no measured bore of a tuba is published)
-        mouthpiece=[(0, 32.0), (22, 26.0), (30, 8.84), (35, 8.84), (95, 13.0)],
-        # the lips: the trumpet's, every length times 1.9 (the rim is 1.9 times as wide). Ours, by the same search:
-        # the mass, the quality factor when open, the corners, the rest opening, the lips' frequency and its easing.
+        base="tuba_v1.json", out="tuba_v3.json", low=28, top=58, tongue_k=0.99, cup="a tube fitted to a measured tuba's resonances; ",
+        # No tuba's bore is published as numbers. This tube is ours, of twelve dimensions (cup depth 30.8 mm, throat
+        # 8.0, backbore to 12.0, the valves' 19.08 mm from 972 to 2400 mm, then widening as a power 2.04 to 50 mm at
+        # 812 mm before the end, a bell opening to 483 mm), fitted so that the engine's resonances stand where a
+        # measured B flat contrabass has them (Besson BE994, PT-50 mouthpiece: Matteoli and others, Acta Acustica 6,
+        # 32, 2022, fig. 3a, read off the figure): 58 to 290 Hz within 20 cents and 2.1 dB. Not matched: above 300 Hz
+        # the measured resonances fall at once to 5 MPa s/m3 and less; ours fall slowly (9, 7, 6).
+        mouthpiece=[(0, 32.5), (23.13, 26), (30.84, 8), (36.84, 8), (100.84, 12)],
+        bore=[
+              (971.9, 19.08), (2400, 19.08), (2507.6, 19.13), (2615.2, 19.3), (2722.8, 19.57), (2830.3, 19.96),
+              (2937.9, 20.46), (3045.5, 21.09), (3153.1, 21.82), (3260.7, 22.68), (3368.3, 23.66), (3475.9, 24.75),
+              (3583.5, 25.97), (3691, 27.3), (3798.6, 28.76), (3906.2, 30.33), (4013.8, 32.03), (4121.4, 33.85),
+              (4229, 35.79), (4336.6, 37.85), (4444.1, 40.03), (4551.7, 42.34), (4659.3, 44.77), (4766.9, 47.32),
+              (4874.5, 50), (4895.3, 51.04), (4916.1, 52.13), (4937, 53.28), (4957.8, 54.48), (4978.6, 55.74),
+              (4999.4, 57.06), (5020.2, 58.46), (5041.1, 59.93), (5061.9, 61.48), (5082.7, 63.12), (5103.5, 64.86),
+              (5124.4, 66.71), (5145.2, 68.68), (5166, 70.78), (5186.8, 73.02), (5207.6, 75.42), (5228.5, 78),
+              (5249.3, 80.78), (5270.1, 83.78), (5290.9, 87.04), (5311.8, 90.58), (5332.6, 94.45), (5353.4, 98.7),
+              (5374.2, 103.38), (5395, 108.58), (5415.9, 114.38), (5436.7, 120.89), (5457.5, 128.26),
+              (5478.3, 136.68), (5499.2, 146.41), (5520, 157.76), (5540.8, 171.22), (5561.6, 187.44),
+              (5582.4, 207.41), (5603.3, 232.64), (5624.1, 265.64), (5644.9, 310.79), (5665.7, 376.72),
+              (5686.6, 483)],
         lips=dict(soft=1.9e-4, swing=7.6e-3, thick=3.8e-3, fwd=1.9e-3, width=13.3e-3, m_hz=0.1307, k_shut=3.0, q_shut=0.5,
                   q=4.4, corner=0.729e-3, h0=0.0004, narrow=0.1729, ratio=0.9887, ease=0.0755,
                   rise=1.15, tongue=0.0, kick=0.0, attack=0.0, band=None, balance=1.4, brassy=1.0, mu_at=58.27),
-        # the breath: 0.63 kPa at B flat 1 where it begins to sound, 2 kPa at full breath. That threshold is 10.8
-        # Pa/Hz, above what players measure (4 to 8, Fletcher and Tarnopolsky 1999): this tube's resonances are weak
-        # (23 MPa s/m3 and falling from 200 Hz), and with less pressure nothing sounds under a third of the breath
-        player=dict(pM=1500.0, g_thr=0.4176, b_thr=0.06, g_pp=0.6, b_pp=0.36, g_mf=0.9, b_mf=0.65, g_ff=1.35)))
+        # the breath: 0.6 kPa at B flat 1 where the tongue lets the lips go (10 Pa/Hz; on this tube the lips' own threshold is
+        # near 0.5 kPa; Matteoli and others' model of the same tuba: 0.4; let go lower, a note's end rings on another
+        # resonance), 1.95 kPa at full breath
+        player=dict(pM=1450.0, g_thr=0.4176, b_thr=0.06, g_pp=0.6, b_pp=0.36, g_mf=0.9, b_mf=0.65, g_ff=1.35)))
 RX = re.compile(r"\s*([\d.]+) Hz \(\s*([-+\d]+|-inf) c\).*bell-ward wave\s+(-?\d+) \.\.\s+(-?\d+) Pa")
 def probe(a):
     o = subprocess.run([RT + "target/release/lipprobe", a[0], str(a[1]), str(a[2])], capture_output=True, text=True).stdout; m = RX.match(o)
@@ -126,7 +142,7 @@ def build(kind, length=1.0, tune=()):
     p = m["params"]; p.update(c["player"]); p["lips"] = dict(p["lips"], **c["lips"]); p["lips"]["ease_at"] = [p["g_thr"] * p["pM"], p["g_ff"] * p["pM"]]
     # the tongue lets the lips go, and stops them, just under the pressure at which they begin to sound: without it a
     # note's end rang on another resonance while the breath fell (owner, 2026-12-18: "cracks")
-    p["lips"].update(tongue=0.9 * p["g_thr"] * p["pM"], tongue_off=0.9)
+    p["lips"].update(tongue=c.get("tongue_k", 0.9) * p["g_thr"] * p["pM"], tongue_off=0.9)
     m["note"] = re.sub(r"Lips:.*", "", m.get("note", "")) + "Second model: " + c.get("cup", "") + "the lips of Adachi and Sato 1996 (they swing and stretch); the wave's steepening in full. synth/cone/measured/mkbrass2.py."
     return m
 if __name__ == "__main__":

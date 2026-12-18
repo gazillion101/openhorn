@@ -1689,7 +1689,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               built_in("Trumpet", "trumpet", include_str!("../../trumpet_v2.json"), 12)?,
               built_in("Trombone", "trombone", include_str!("../../trombone_v2.json"), 0)?,
               built_in("French horn", "horn", include_str!("../../horn_v3.json"), 0)?,
-              built_in("Tuba", "tuba", include_str!("../../tuba_v2.json"), -12)?], 1)
+              built_in("Tuba", "tuba", include_str!("../../tuba_v3.json"), -12)?], 1)
     };
     let (model, model_path) = (instruments[start].model.clone(), instruments[start].path.clone());
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may

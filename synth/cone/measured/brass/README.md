@@ -118,7 +118,14 @@ how long the sound is off the note), stray tones on held notes.
 - Tuba: a measured B flat contrabass (Besson BE994, PT-50 mouthpiece; Matteoli and others, Acta Acustica 6, 32, 2022,
   fig. 3a, read off the figure) has its resonances at 58, 85, 115, 146, 175, 203, 233, 262, 288 Hz with 29, 23.5, 25,
   25, 23.5, 18, 17, 14, 13 MPa s/m3, then 5 and less from 321 Hz on. Our guessed tube: the same frequencies within a
-  few per cent, the heights 1 to 4 dB lower, and no such fall above 300 Hz. Not yet used to correct the tube.
+  few per cent, the heights 1 to 4 dB lower, and no such fall above 300 Hz.
+  `rt/tuba_v3.json` is on a tube of twelve dimensions fitted to those resonances (`../mkbrass2.py`; the fit itself was
+  a scratch search): 58 to 290 Hz within 20 cents and 2.1 dB. Not matched: the fall above 300 Hz (ours 9, 7, 6 MPa
+  s/m3 against 5.4, 4.6, 3.5). The fitted tube keeps the valves' bore far along and opens late (50 mm across 0.8 m
+  before the end), where museum tubas are wider earlier; it is a tube that sounds like the measured one, not that
+  one's own. With it the tuning table is 13 cents at most (was 46) and the blowing pressure is lower (0.6 kPa at
+  B flat 1 against 0.63 on weaker resonances; the lips' own threshold fell from about 0.6 to 0.5 kPa). No slur stuck
+  of 96 in its hard set, no stray tones, pitch across breaths within 33 cents.
 - Slurs: on a 4.4 m horn a lip slur takes 70 to 100 ms, with the sound dipping and the pitch stepping through the
   resonances between (Logie, PhD thesis, Edinburgh 2013; Logie and others, DAGA 2009); a note needs four to six round
   trips of the tube to set up (Widholm 2016). By that a tuba needs 130 to 190 ms: ours takes 100 to 120. No measured
