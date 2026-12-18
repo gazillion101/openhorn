@@ -13,7 +13,13 @@ pub static DEMOTED: AtomicBool = AtomicBool::new(false);
 /// equal to the soft one, the kernel killed the whole program at that point without a word (2026-12-18).
 extern "C" fn on_xcpu(_: libc::c_int) {
     let p = libc::sched_param { sched_priority: 0 };
-    unsafe { libc::sched_setscheduler(AUDIO_TID.load(Ordering::Relaxed), libc::SCHED_OTHER, &p) };
+    // RealtimeKit sets the reset-on-fork flag and the kernel refuses (EPERM) a request that drops it
+    let r = unsafe { libc::sched_setscheduler(AUDIO_TID.load(Ordering::Relaxed), libc::SCHED_OTHER | libc::SCHED_RESET_ON_FORK, &p) };
+    if r != 0 {
+        let e = unsafe { *libc::__errno_location() };
+        let m = [b'a', b'u', b'd', b'i', b'o', b':', b' ', b'e', b'r', b'r', b'n', b'o', b' ', b'0' + (e / 10) as u8, b'0' + (e % 10) as u8, b'\n'];
+        unsafe { libc::write(2, m.as_ptr() as *const libc::c_void, m.len()) };
+    }
     DEMOTED.store(true, Ordering::Relaxed);
     let m = b"audio: thread overran its real-time allowance; back to ordinary scheduling\n";
     unsafe { libc::write(2, m.as_ptr() as *const libc::c_void, m.len()) };

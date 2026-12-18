@@ -30,16 +30,18 @@ CFG = dict(
         # drift with breath and silent notes.
         # (A growl that stayed from breath 100 up at this width was not the lips': the flow through them was computed
         # unstably, engine.rs. With that mended there is none.)
-        lips=dict(swing=4.8196e-3, thick=2.1911e-3, fwd=1.9412e-3, width=7.0e-3, m_hz=0.048, k_shut=1.8289, q_shut=0.74, soft=1.0e-4,
+        lips=dict(swing=4.8196e-3, thick=2.1911e-3, fwd=1.9412e-3, width=7.0e-3, m_hz=0.058, k_shut=1.8289, q_shut=0.74, soft=1.0e-4,
                   q=6.9916, corner=0.55826e-3, h0=0.07e-3, narrow=0.5496, ratio=0.96, ease=0.036856,
                   # the blowing pressure rises with the note as its frequency to the power 1.2: players' threshold
                   # pressures rise in step with the frequency, 4 to 8 Pa/Hz (Fletcher and Tarnopolsky 1999); this
                   # model's own thresholds are 4.5 to 5 Pa/Hz up to F5 and rise faster above
                   rise=1.2, tongue=0.0, kick=0.0, attack=0.0, band=None, balance=0.9, brassy=1.0, mu_at=233.08),
         # the breath: 1.18 kPa at B flat 3 where it begins to sound, 4 kPa at full breath
-        player=dict(pM=2946.0, g_thr=0.40, b_thr=0.06, g_pp=0.6, b_pp=0.36, g_mf=0.9, b_mf=0.65, g_ff=1.35)),
+        # (2026-12-18, slurs: heavier lips, m_hz 0.058 for 0.048, and the pressures for them: with the lighter ones a slur down
+        # across a resonance at full breath stayed on the upper one)
+        player=dict(pM=3600.0, g_thr=0.40, b_thr=0.06, g_pp=0.6, b_pp=0.36, g_mf=0.9, b_mf=0.65, g_ff=1.15)),
     trombone=dict(
-        base="trombone_v1.json", out="trombone_v2.json", out_gain=1.7, low=40, top=74, cup="the cup 6.1 cc; ",
+        base="trombone_v1.json", out="trombone_v2.json", out_gain=3.0, low=40, top=74, cup="the cup 6.1 cc; ",
         # the mouthpiece: rim 25.72, throat 6.63 (Bach's "G"), as the first model's. Ours: the cup, a bowl 19 mm deep
         # holding 6.1 cc, and the backbore. The first model's cup held 8.3 cc and the tube's resonances fell away
         # above 520 Hz (at 583 and 638 Hz 15 and 13 MPa s/m3); with this one they hold to 700 Hz (22 and 20), and D5
@@ -49,25 +51,34 @@ CFG = dict(
         # search as the trumpet's: the mass, the quality factor when open, the corners, the rest opening and how it
         # narrows going up, the lips' frequency against the note and its easing with breath. The opening comes to 1.4
         # to 2.7 mm from a middle to a full breath (Copley and Strong 1996, on a trombone: 1.7 to 4.5 mm)
-        lips=dict(soft=0.0001202, swing=0.0077141, thick=0.0021185, fwd=0.0013984, width=0.010451, m_hz=0.054817, k_shut=2.367, q_shut=0.55741,
+        lips=dict(soft=0.0001202, swing=0.0077141, thick=0.0021185, fwd=0.0013984, width=0.010451, m_hz=0.07, k_shut=2.367, q_shut=0.55741,
                   q=4.3983, corner=0.00049286, h0=0.00024193, narrow=0.30235, ratio=0.9916, ease=0.030283,
-                  rise=1.103, tongue=0.0, kick=0.0, attack=0.0, band=None, balance=1.2, brassy=1.0, mu_at=116.54),
-        # the breath: 0.62 kPa at B flat 2 where it begins to sound (5.3 Pa/Hz), 1.8 kPa at full breath: the lips then open
-        # 4.6 mm, as Copley and Strong measured at most (4.5); blown harder, F sharp 3 to B flat 3 leap to the resonance above
-        player=dict(pM=1661.0, g_thr=0.3747, b_thr=0.06, g_pp=0.6, b_pp=0.36, g_mf=0.85, b_mf=0.65, g_ff=1.1)),
+                  rise=1.0, tongue=0.0, kick=0.0, attack=0.0, band=None, balance=1.2, brassy=1.0, mu_at=116.54),
+        # the breath: 0.9 kPa at B flat 2 where it begins to sound (7.7 Pa/Hz), 1.8 kPa at full breath; the same factor at
+        # every note's frequency (rise 1.0). Heavier lips (m_hz 0.07) and these pressures: with lighter lips or a harder
+        # full breath a slur down across a resonance stayed on the upper one (2026-12-18)
+        player=dict(pM=2400.0, g_thr=0.3747, b_thr=0.06, g_pp=0.5, b_pp=0.36, g_mf=0.65, b_mf=0.65, g_ff=0.75)),
     horn=dict(
-        base="horn_v1.json", out="horn_v2.json", out_gain=5.1, low=35, top=77,
-        # the tube and the mouthpiece are the first model's (provisional, ours: no measured bore of a modern horn is published)
-        mouthpiece=[(0, 17.5), (20, 11.0), (27, 4.5), (31, 4.5), (65, 7.6)],
-        # the lips: the trumpet's dimensions (the rim is as wide). Ours, by the same search: the mass, the quality
-        # factor when open, the corners, the rest opening, the lips' frequency against the note. The pressure rises
-        # with the note's frequency to the power 1.3: with 1.1, the notes above A4 need a third of the breath to speak; with more, F5 falls to the resonance below at full breath
-        lips=dict(soft=0.0001216, swing=4.0e-3, thick=0.0012681, fwd=1.0e-3, width=0.0065025, m_hz=0.075, k_shut=3.0, q_shut=0.5,
+        base="horn_v1.json", out="horn_v3.json", low=35, top=77, out_gain=7.0, cup="a measured horn's tube; ",
+        # An Engelbert Schmid F/B flat double horn, F side, no valves, no hand in the bell: S. Wachter, "Untersuchungen
+        # zum Stopfen bei Hoernern", Diplomarbeit, Institut fuer Wiener Klangstil / IEM Graz 2008. The mouthpiece (H.
+        # Ebner) is his table (Abb. 52: cup 30.5 mm deep, throat 4.65 mm, 3.0 cc); the tube is read off his figure
+        # (Abb. 88, to about 0.5 mm in diameter and 3.5 mm in length), its end 3862 mm from the rim. On it the engine's
+        # resonances 2 to 17 lie within 40 cents and 4 dB of his measured ones (85.3 Hz 29 MPa s/m3 ... 305.6 Hz 57 ...
+        # 753 Hz 12); the first models' guessed tube had 30 to 40 where he measures 46 to 57 (300 to 480 Hz).
+        mouthpiece=[(0, 17.5), (5, 14.77), (10, 12.77), (15, 10.3), (20, 8.4), (25, 6.23), (30, 5.2), (30.5, 4.75), (31.5, 4.65), (35.9, 4.7),
+                    (45.9, 4.73), (50.9, 4.73), (55.9, 5.04), (60.9, 5.5), (65.9, 5.8), (67.38, 6.3)],
+        bore=[(69, 7.7), (183, 8.7), (218, 9.7), (253, 10.6), (419, 11.6), (700, 12.1), (2478, 12.1), (2727, 13.5), (2827, 14.5), (2903, 15.5),
+              (2952, 16.4), (3003, 17.4), (3052, 18.4), (3093, 19.3), (3128, 20.3), (3163, 21.3), (3204, 22.2), (3253, 23.2), (3291, 24.2),
+              (3339, 26.1), (3384, 28.0), (3426, 30.0), (3467, 31.9), (3505, 33.8), (3536, 36.8), (3567, 38.6), (3599, 43.4), (3640, 50.2),
+              (3682, 57.0), (3702, 61.8), (3723, 65.8), (3744, 79.2), (3765, 89), (3775, 101), (3785, 109), (3796, 122), (3806, 136),
+              (3817, 156), (3827, 177), (3837, 200), (3848, 245), (3858, 291), (3862, 300)],
+        lips=dict(slur_ms=15.0, slur_dip=0.4, soft=0.0001216, swing=4.0e-3, thick=0.0012681, fwd=1.0e-3, width=0.0065025, m_hz=0.09, k_shut=3.0, q_shut=0.5,
                   q=6.941, corner=0.7275e-3, h0=0.1338e-3, narrow=0.3148, ratio=0.9916, ease=0.0005,
                   rise=1.3, tongue=0.0, kick=0.0, attack=0.0, band=None, balance=1.6, brassy=1.0, mu_at=87.31),
         # the breath: 0.63 kPa at F2 where it begins to sound (7.2 Pa/Hz), 1.9 kPa at full breath. The lips are twice as
         # heavy as the trumpet's (m_hz 0.075): with lighter ones a slur down across a resonance stayed on the upper one
-        player=dict(pM=1700.0, g_thr=0.3701, b_thr=0.06, g_pp=0.6, b_pp=0.36, g_mf=0.9, b_mf=0.65, g_ff=1.1)),
+        player=dict(pM=1850.0, g_thr=0.5, b_thr=0.06, g_pp=0.68, b_pp=0.36, g_mf=0.85, b_mf=0.65, g_ff=1.0)),
     tuba=dict(
         base="tuba_v1.json", out="tuba_v2.json", low=28, top=58,
         # the tube and the mouthpiece are the first model's (provisional, ours: no measured bore of a tuba is published)
@@ -100,10 +111,16 @@ def build(kind, length=1.0, tune=()):
     # frequencies 24 dB under the tone; with this 40 or more (owner, 2026-12-18: "unpleasant noise at transition")
     m["jet_ms"] = 2.0
     # the tube after the mouthpiece as it was, stretched by `length`; the mouthpiece itself keeps its size
-    k0 = int(round(end / DX)); tube = old[k0:]; n_t = int(round(len(tube) * length))
-    tube = np.interp((np.arange(n_t) + 0.5) / n_t, (np.arange(len(tube)) + 0.5) / len(tube), tube)
-    fine = np.interp((np.arange(k0 * 16) + 0.5) * DX / 16, [x / 1000 for x, _ in mp], [d / 2000 for _, d in mp]) ** 2
-    rh = np.concatenate([np.sqrt(fine.reshape(k0, 16).mean(axis=1)), tube]); N = len(rh)
+    if "bore" in c:
+        # a tube of its own (mm from the rim, diameter mm), after the mouthpiece; its length times `length`
+        pts = mp + c["bore"]; xs = np.array([x if x <= mp[-1][0] else mp[-1][0] + (x - mp[-1][0]) * length for x, _ in pts]) / 1000
+        N = int(round(xs[-1] / DX)); fine = np.interp((np.arange(N * 16) + 0.5) * DX / 16, xs, [d / 2000 for _, d in pts]) ** 2
+        rh = np.sqrt(fine.reshape(N, 16).mean(axis=1))
+    else:
+        k0 = int(round(end / DX)); tube = old[k0:]; n_t = int(round(len(tube) * length))
+        tube = np.interp((np.arange(n_t) + 0.5) / n_t, (np.arange(len(tube)) + 0.5) / len(tube), tube)
+        fine = np.interp((np.arange(k0 * 16) + 0.5) * DX / 16, [x / 1000 for x, _ in mp], [d / 2000 for _, d in mp]) ** 2
+        rh = np.concatenate([np.sqrt(fine.reshape(k0, 16).mean(axis=1)), tube]); N = len(rh)
     rp = np.sqrt(np.concatenate([[rh[0] ** 2], (rh[:-1] ** 2 + rh[1:] ** 2) / 2, [rh[-1] ** 2]]))
     m["n_cells"] = N; m["bore"].update(rp=[float(v) for v in rp], rh=[float(v) for v in rh]); m["tune"] = [float(t) for t in tune]
     p = m["params"]; p.update(c["player"]); p["lips"] = dict(p["lips"], **c["lips"]); p["lips"]["ease_at"] = [p["g_thr"] * p["pM"], p["g_ff"] * p["pM"]]

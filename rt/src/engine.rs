@@ -217,6 +217,13 @@ pub struct Lips {
     /// same pressure: a falling breath then does not pass, sounding, through the pressures where another resonance speaks.
     #[serde(default)]
     pub tongue_off: f64,
+    /// A slur: at a change of note the blowing pressure at the lips falls by this part and comes back over `slur_ms`
+    /// (time constant, ms). Players' mouthpiece pressure drops markedly in a lip slur (Logie 2013); without it a slur
+    /// down across a resonance at a strong breath can stay on the upper one. 0: none. Ours.
+    #[serde(default)]
+    pub slur_dip: f64,
+    #[serde(default)]
+    pub slur_ms: f64,
     /// The start of a tongued note: the lips' resonance begins at this part of its value and reaches it over
     /// `attack_periods` periods of the note. Lips let go at their full tension buzz at their own pitch, well above the
     /// note, until the wave coming back from the horn pulls them down (measured: 1 to 3 semitones sharp for 40 to
@@ -310,7 +317,7 @@ fn twelve() -> f64 {
 
 impl Default for Lips {
     fn default() -> Self {
-        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0, soft: 0.0, tongue: 0.0, tongue_off: 0.0, attack: 0.0, attack_periods: 12.0, kick: 0.0, kick_below: 0.0, brassy: 0.0, k_shut: 0.0, q_shut: 0.0, corner: 0.0, sweep: 0.0, swing: 0.0, thick: 0.0, fwd: 0.0, m_hz: 0.0, ease: 0.0, ease_at: [0.0, 0.0], band: None }
+        Lips { ratio: 0.9, q: 7.0, mu: 9.0, width: 12.0e-3, h0: 0.5e-3, mass_low: 1.0, mu_at: 233.0, rise: 1.0, narrow: 0.0, balance: 0.0, soft: 0.0, tongue: 0.0, tongue_off: 0.0, slur_dip: 0.0, slur_ms: 0.0, attack: 0.0, attack_periods: 12.0, kick: 0.0, kick_below: 0.0, brassy: 0.0, k_shut: 0.0, q_shut: 0.0, corner: 0.0, sweep: 0.0, swing: 0.0, thick: 0.0, fwd: 0.0, m_hz: 0.0, ease: 0.0, ease_at: [0.0, 0.0], band: None }
     }
 }
 
@@ -859,6 +866,8 @@ pub struct Engine {
     held: bool,
     /// Seconds since the tongue let go (Lips::attack).
     since_tongue: f64,
+    /// The part of the blowing pressure a slur is taking away just now (Lips::slur_dip).
+    dip: f64,
     /// The player's tongue is on the reed (or the lips) now, whatever the pressure: no air passes, a sounding note stops,
     /// and pressure builds in the mouth; let go, the reed springs open against it and the note speaks at once, as a
     /// tongued note does, instead of growing from nothing out of a rising breath. Set by a player of keys (Voice::set_tongue).
@@ -1052,6 +1061,7 @@ impl Engine {
             mu_flow: 0.0,
             held: false,
             since_tongue: 1.0,
+            dip: 0.0,
             lip_probe: [0.0; 5],
             tongue_on: false,
             probe_u: 0.0,
@@ -1198,6 +1208,7 @@ impl Engine {
     /// Flute: the note the player aims the jet at, Hz (on this horn at its own size). The lip over the embouchure hole
     /// follows the note (Embouchure::lip_length).
     pub fn set_jet_note(&mut self, f: f64) {
+        if self.brass && !self.jet_first && f != self.jet_goal { self.dip = self.lips.slur_dip }
         self.jet_goal = f;
         if self.jet_glide <= 0.0 || self.jet_first { self.jet_first = false; self.aim(f) }
     }
@@ -1297,7 +1308,9 @@ impl Engine {
             let wl = 2.0 * PI * ratio * slack * self.jet_f / lp;
             let mu = if l.mass_low == 0.0 { l.mu } else { l.mu * (l.mu_at / self.jet_f).powf(l.mass_low) };
             let rel = self.jet_f / l.mu_at;
-            let dpl = d.pm * rel.powf(l.rise) - p_reed;
+            if self.dip > 0.0 { self.dip *= 1.0 - (DT / (l.slur_ms.max(0.1) / 1000.0)).min(1.0); if self.dip < 1e-4 { self.dip = 0.0 } }
+            let pm_now = d.pm * (1.0 - self.dip);
+            let dpl = pm_now * rel.powf(l.rise) - p_reed;
             let h0 = if l.narrow == 0.0 { l.h0 } else { l.h0 / rel.powf(l.narrow) };
             let was_held = self.held;
             self.held = self.tongue_on || (l.tongue > 0.0 && d.pm < if self.held { l.tongue } else { (if l.tongue_off > 0.0 { l.tongue_off } else { 0.5 }) * l.tongue });
@@ -1321,7 +1334,7 @@ impl Engine {
                 let m2 = 2.0 * wl / (2.0 * PI) / l.m_hz.max(1e-6) * l.width;          // 2 width / mass
                 // the pressure between the lips, from the flow of the step before
                 let s_lip = 2.0 * l.width * self.ly.max(0.0) * if l.corner > 0.0 { (self.ly.max(0.0) / l.corner).tanh() } else { 1.0 };
-                let p_lip = if s_lip > 1e-9 { d.pm * rel.powf(l.rise) - 0.5 * self.rho * (self.lu / s_lip).powi(2) } else { p_reed };
+                let p_lip = if s_lip > 1e-9 { pm_now * rel.powf(l.rise) - 0.5 * self.rho * (self.lu / s_lip).powi(2) } else { p_reed };
                 let press = meet * 2.0 * l.k_shut * wl * wl * self.ly;
                 let ax = -damp * self.lvx - wl * wl * (self.lx - l.fwd) + m2 * (l.swing - self.ly) * dpl;
                 let ay = -damp * self.lv - wl * wl * (self.ly - h0) + m2 * (self.lx * dpl + l.thick * p_lip) - press;

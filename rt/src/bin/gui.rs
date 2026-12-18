@@ -1688,7 +1688,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               built_in("Fujara", "fujara", include_str!("../../fujara_v3.json"), 12)?,
               built_in("Trumpet", "trumpet", include_str!("../../trumpet_v2.json"), 12)?,
               built_in("Trombone", "trombone", include_str!("../../trombone_v2.json"), 0)?,
-              built_in("French horn", "horn", include_str!("../../horn_v2.json"), 0)?,
+              built_in("French horn", "horn", include_str!("../../horn_v3.json"), 0)?,
               built_in("Tuba", "tuba", include_str!("../../tuba_v2.json"), -12)?], 1)
     };
     let (model, model_path) = (instruments[start].model.clone(), instruments[start].path.clone());

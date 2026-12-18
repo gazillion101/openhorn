@@ -87,6 +87,45 @@ tubes. `rt/src/bin/lipprobe.rs` prints what the lips do on one note (opening, ti
   -45 dB on any of the four; pitch across breaths within 26 cents (trumpet), 31 (trombone), 25 (horn), 39 (tuba);
   tuning tables up to 29, 41, 19 and 46 cents.
 
+## Fourth pass (2026-12-18, after playing: "far from clean", "gets stuck on wrong notes in transitions", "cracks")
+The third pass was checked on single notes from silence only. Checked now as played, each with a tool in the scratch
+set that the builder's values came from: slurs (every pair 1 to 5 semitones apart at three breaths: where the pitch is
+60 to 180 ms after the change, and where it ends), tongued notes as the WX5 sends them (breath up in 40 ms, down in 60:
+how long the sound is off the note), stray tones on held notes.
+- Slurs down across a resonance at a strong breath stayed on the upper one (trombone 22 of 486, horn 28 of 606) or
+  wavered between the two for 100 ms. Heavier lips hold them: `m_hz` 0.058 (trumpet), 0.07 (trombone), 0.075 (horn),
+  with the blowing pressures raised to match and the trombone's full breath lowered. Now none stuck on trumpet and
+  trombone (486 each) nor on the horn's and tuba's hard sets (136 and 96); slow to settle: horn 12 of 136, tuba 15 of
+  96 (the tuba's E3 to D3 takes 100 to 120 ms: its tube is long).
+- Note ends rang on another resonance while the breath fell. The tongue (`Lips::tongue`, `tongue_off` 0.9) lets the
+  lips go and stops them just under the pressure at which they sound. Off the note at a tongued note's end, mean per
+  note: under 10 ms on all four at a breath of 40 and more.
+- Note starts: off the note for 5 ms (trumpet), 8 (horn), 9 (trombone), 18 (tuba) on average. Lips that start slack and
+  tighten (`Lips::attack`) made this worse and stay off.
+- Speed: a note above the tuba's top is played on the tube at double speed and took 4.1 ms of a 256-sample buffer's
+  5.3 ms; the sound broke up. The app is now built with the air column in single precision (`make app`): 2.4 ms.
+- Open: the tuba's range (built to B flat 3; played to E4); slow slurs on horn and tuba; horn and tuba bores.
+
+## Fifth pass (2026-12-18): what is published on horn, tuba and slurs; the horn on a measured tube
+- Horn: `rt/horn_v3.json` is on the tube of an Engelbert Schmid F/B flat double horn (F side, no valves, no hand) with
+  its H. Ebner mouthpiece: S. Wachter, "Untersuchungen zum Stopfen bei Hoernern", Diplomarbeit, Institut fuer Wiener
+  Klangstil / IEM Graz 2008 (phaidra.kug.ac.at/o:11041). The mouthpiece is his table (Abb. 52); the tube is read off
+  his figure (Abb. 88), so it is a digitisation, to about 0.5 mm in diameter. Unfitted, the engine's resonances 2 to 17
+  lie within 40 cents and 4 dB of his measured ones (peaks 7 to 11: 49 to 56 MPa s/m3 against 46 to 57; the guessed
+  tube had 30 to 40). With it every note speaks from the lightest breath, the top F5 too. Lips 0.09 kg Hz and a slur's
+  dip in pressure (`Lips::slur_dip` 0.4 over 15 ms; players' mouthpiece pressure drops markedly in a lip slur, Logie
+  2013): no slur stuck of 606; no stray tones; pitch across breaths within 26 cents; tuning table up to 28 cents.
+- Tuba: a measured B flat contrabass (Besson BE994, PT-50 mouthpiece; Matteoli and others, Acta Acustica 6, 32, 2022,
+  fig. 3a, read off the figure) has its resonances at 58, 85, 115, 146, 175, 203, 233, 262, 288 Hz with 29, 23.5, 25,
+  25, 23.5, 18, 17, 14, 13 MPa s/m3, then 5 and less from 321 Hz on. Our guessed tube: the same frequencies within a
+  few per cent, the heights 1 to 4 dB lower, and no such fall above 300 Hz. Not yet used to correct the tube.
+- Slurs: on a 4.4 m horn a lip slur takes 70 to 100 ms, with the sound dipping and the pitch stepping through the
+  resonances between (Logie, PhD thesis, Edinburgh 2013; Logie and others, DAGA 2009); a note needs four to six round
+  trips of the tube to set up (Widholm 2016). By that a tuba needs 130 to 190 ms: ours takes 100 to 120. No measured
+  slurs of tuba or trombone were found. The low registers of this kind of lip model are bistable (Matteoli and others
+  2021), as we saw.
+- Not found: a tuba's bore as numbers; a trombone's mouthpiece and leadpipe inside; blowing pressures of low brass.
+
 ## Not done
 Valve tubing and the tuning errors of valve combinations; the horn's B flat side; measured bores for horn and tuba;
 a comparison with recordings.
