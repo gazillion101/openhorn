@@ -34,7 +34,7 @@ class Job:
         mp = json.load(open(model))["params"]
         if "lips" in mp: SPACE = LIPS_SPACE
         elif "jet" in mp: SPACE = JET_SPACE
-        s.W = W; s.low, s.high = low, high; s.step, s.ccs, s.wfail, s.want = 2, None, 0.6, None; s.voicing = None; s.model = json.load(open(model)); s.bands = rec["bands"]; dt = rec["hop"] / rec["fs"]; f0 = np.array(rec["f0"]); n = int(secs / dt)
+        s.W = W; s.low, s.high = low, high; s.step, s.ccs, s.wfail, s.want = 2, None, 0.6, None; s.voicing = None; s.model = json.load(open(model)); s.bands = rec["bands"]; dt = rec["hop"] / rec["fs"]; f0 = np.array(rec["f0"]); n = min(int(secs / dt), len(f0))                    # a recording shorter than the stretch asked for is used whole
         dens = np.convolve(f0 > 0, np.ones(n), "valid"); i0 = int(dens.argmax()); s.t0 = i0 * dt; s.n = n                  # the stretch where the line sounds most
         x, fs = sf.read(recording); x = x.mean(1) if x.ndim > 1 else x; assert fs == 48000, "resample the recording to 48 kHz first: our render's frames are compared with its frames one for one"; X, df = A.frames(x, fs); lev = np.array(rec["level"])
         mid = np.where(f0 > 0, 69 + 12 * np.log2(np.maximum(f0, 1) / 440), 0); f0 = np.where((mid > low - 0.5) & (mid < high + 0.5), f0, 0.0)     # notes our horn does not have are left out

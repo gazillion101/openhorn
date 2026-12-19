@@ -133,6 +133,22 @@ how long the sound is off the note), stray tones on held notes.
   2021), as we saw.
 - Not found: a tuba's bore as numbers; a trombone's mouthpiece and leadpipe inside; blowing pressures of low brass.
 
+## Sixth pass (2026-12-18): against recordings; trumpet and trombone lips shut fully
+- Played against recordings of six trumpets, cornet and flugelhorn included (the recordings are not in this
+  repository), the trumpet had 10 to 14 dB too much at 250 to 500 Hz for its level at 1 to 2.5 kHz, at every breath:
+  on B flat 3 the fundamental stood 11 dB above the second harmonic, where on a trumpet the two are about level.
+- Cause: the lips' corners (`corner`, found by the first search: 0.56 mm on the trumpet) never shut, so a quarter of
+  the largest flow still passed while the lips were shut, and the flow carried few harmonics (its second 23 dB under
+  its first). The tube was not the cause: from the mouthpiece's pressure to the sound outside it gives 16 dB less at
+  228 Hz than at 1 kHz, as a trumpet's bell does.
+- `trumpet_v3`, `trombone_v3`: `corner` 0, nothing else changed. Trumpet: the first two harmonics level on B flat 3;
+  2 to 4 dB nearer the recordings with no EQ; no growl, no silent note, no jump at any breath (52 to 86), no slur
+  stuck or late of 960, pitch across breaths within 17 cents (was 20). Trombone: the same checks clean (900 slurs),
+  a little brighter. Owner, playing both beside the earlier ones: "the try instruments are fine".
+- Not carried to the horn (13 slurs down from 66 to 69 at full breath stayed on the upper resonance) nor to the tuba
+  (a growl on 7 to 10 of 112 notes and breaths): both keep their open corners. Ours, open.
+- `rt/src/bin/zin_engine.rs --raw` now also prints the radiated sound, for the tube's transfer from the mouthpiece.
+
 ## Not done
 Valve tubing and the tuning errors of valve combinations; the horn's B flat side; measured bores for horn and tuba;
-a comparison with recordings.
+the horn and the tuba with lips that shut.

@@ -1,6 +1,7 @@
 """The brass, second models: a measured mouthpiece cup's size, the lips of Adachi and Sato 1996, a player who follows
 measured blowing pressures, and the wave's steepening at full strength. Sources and what is ours: brass/README.md.
-  trumpet: rt/trumpet_v2.json (the tube of rt/trumpet_v1.json from the mouthpiece's end on)
+  trumpet: rt/trumpet_v3.json (the tube of rt/trumpet_v1.json from the mouthpiece's end on); trombone_v3, horn_v3,
+  tuba_v3 likewise. trumpet_v2 and trombone_v2 were these with lips whose corners stayed open (corner 0.56 and 0.49 mm).
 The tube keeps mkbrass.py's table; only the mouthpiece is drawn again here. The tube's length is then set so that the
 notes stand in tune on average (the tuning slide), and the tuning table is what is left per note at a middle breath.
 Run from this directory after `cargo build --release` in rt/: python mkbrass2.py [trumpet ...]"""
@@ -9,7 +10,7 @@ from multiprocessing import Pool
 RT = "../../../rt/"; DX = 343.0 / 96000 / 0.9
 CFG = dict(
     trumpet=dict(
-        base="trumpet_v1.json", out="trumpet_v2.json", low=52, top=86, cup="the cup 1.44 cc; ",
+        base="trumpet_v1.json", out="trumpet_v3.json", low=52, top=86, cup="the cup 1.44 cc; ",
         # the mouthpiece, mm from the rim and diameter mm. Rim 16.8, throat 3.65 ending 17.7 mm in, backbore to 8.4 at
         # 83.7 (the dimensions of the profile shipped with OpenWInD for this trumpet). Ours: the cup, a bowl 11.2 mm
         # deep holding 1.44 cc. The first model's cup held 2.27 cc and the tube's resonances fell away above 600 Hz
@@ -31,7 +32,7 @@ CFG = dict(
         # (A growl that stayed from breath 100 up at this width was not the lips': the flow through them was computed
         # unstably, engine.rs. With that mended there is none.)
         lips=dict(swing=4.8196e-3, thick=2.1911e-3, fwd=1.9412e-3, width=7.0e-3, m_hz=0.058, k_shut=1.8289, q_shut=0.74, soft=1.0e-4,
-                  q=6.9916, corner=0.55826e-3, h0=0.07e-3, narrow=0.5496, ratio=0.96, ease=0.036856,
+                  q=6.9916, corner=0.0, h0=0.07e-3, narrow=0.5496, ratio=0.96, ease=0.036856,
                   # the blowing pressure rises with the note as its frequency to the power 1.2: players' threshold
                   # pressures rise in step with the frequency, 4 to 8 Pa/Hz (Fletcher and Tarnopolsky 1999); this
                   # model's own thresholds are 4.5 to 5 Pa/Hz up to F5 and rise faster above
@@ -41,7 +42,7 @@ CFG = dict(
         # across a resonance at full breath stayed on the upper one)
         player=dict(pM=3600.0, g_thr=0.40, b_thr=0.06, g_pp=0.6, b_pp=0.36, g_mf=0.9, b_mf=0.65, g_ff=1.15)),
     trombone=dict(
-        base="trombone_v1.json", out="trombone_v2.json", out_gain=3.0, low=40, top=74, cup="the cup 6.1 cc; ",
+        base="trombone_v1.json", out="trombone_v3.json", out_gain=3.0, low=40, top=74, cup="the cup 6.1 cc; ",
         # the mouthpiece: rim 25.72, throat 6.63 (Bach's "G"), as the first model's. Ours: the cup, a bowl 19 mm deep
         # holding 6.1 cc, and the backbore. The first model's cup held 8.3 cc and the tube's resonances fell away
         # above 520 Hz (at 583 and 638 Hz 15 and 13 MPa s/m3); with this one they hold to 700 Hz (22 and 20), and D5
@@ -52,7 +53,7 @@ CFG = dict(
         # narrows going up, the lips' frequency against the note and its easing with breath. The opening comes to 1.4
         # to 2.7 mm from a middle to a full breath (Copley and Strong 1996, on a trombone: 1.7 to 4.5 mm)
         lips=dict(soft=0.0001202, swing=0.0077141, thick=0.0021185, fwd=0.0013984, width=0.010451, m_hz=0.07, k_shut=2.367, q_shut=0.55741,
-                  q=4.3983, corner=0.00049286, h0=0.00024193, narrow=0.30235, ratio=0.9916, ease=0.030283,
+                  q=4.3983, corner=0.0, h0=0.00024193, narrow=0.30235, ratio=0.9916, ease=0.030283,
                   rise=1.0, tongue=0.0, kick=0.0, attack=0.0, band=None, balance=1.2, brassy=1.0, mu_at=116.54),
         # the breath: 0.9 kPa at B flat 2 where it begins to sound (7.7 Pa/Hz), 1.8 kPa at full breath; the same factor at
         # every note's frequency (rise 1.0). Heavier lips (m_hz 0.07) and these pressures: with lighter lips or a harder

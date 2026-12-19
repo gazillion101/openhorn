@@ -132,7 +132,7 @@ impl Panel {
         }
     }
     /// The panels every instrument is followed by.
-    const COMMON: [(Panel, &'static str); 5] = [(Panel::Effects, "Effects"), (Panel::Eq, "EQ"), (Panel::Room, "Room"), (Panel::Audio, "Audio"), (Panel::About, "About")];
+    const COMMON: [(Panel, &'static str); 4] = [(Panel::Effects, "Effects"), (Panel::Eq, "EQ"), (Panel::Room, "Room"), (Panel::Audio, "Audio")];
 }
 
 /// The words an instrument kind uses for its parts.
@@ -144,6 +144,7 @@ struct Words {
     mouth: &'static str,
     gap: &'static str,
     straight: &'static str,
+    #[allow(dead_code)]
     about: &'static str,
 }
 
@@ -227,6 +228,8 @@ struct App {
     restore: Option<(usize, usize)>,
     /// Audio buffer in frames (48 kHz); the stream is reopened when it changes.
     buffer: u32,
+    /// The outputs the chosen driver offers (Audio tab), read when the tab is first shown and on Refresh.
+    out_devs: Option<Vec<(String, String)>>,
     fft: Arc<dyn rustfft::Fft<f32>>,
     /// The start check (Horn tab): the one running or last run, if any.
     check: Option<Arc<CheckJob>>,
@@ -909,11 +912,17 @@ impl eframe::App for App {
                 sh.vib.store(self.vib, Ordering::Relaxed);
                 sh.size.store(self.size(), Ordering::Relaxed);
                 // the instrument's own panels, then the common ones
-                if !Panel::of(kind).iter().chain(Panel::COMMON.iter()).any(|(p, _)| *p == self.tab) { self.tab = Panel::of(kind)[0].0 }
-                ui.horizontal_wrapped(|ui| {
-                    for (p, name) in Panel::of(kind) { ui.selectable_value(&mut self.tab, *p, egui::RichText::new(*name).heading()); }
+                if self.tab != Panel::About && !Panel::of(kind).iter().chain(Panel::COMMON.iter()).any(|(p, _)| *p == self.tab) { self.tab = Panel::of(kind)[0].0 }
+                // one row, never two (owner, 2026-12-18): a size at which the tabs fit the panel's least width, and About
+                // is not a tab among them but a small link at the row's end
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 16.0;
+                    for (p, name) in Panel::of(kind) { if tab_label(ui, self.tab == *p, name, 17.0) { self.tab = *p } }
                     ui.separator();
-                    for (p, name) in Panel::COMMON.iter() { ui.selectable_value(&mut self.tab, *p, egui::RichText::new(*name).heading()); }
+                    for (p, name) in Panel::COMMON.iter() { if tab_label(ui, self.tab == *p, name, 17.0) { self.tab = *p } }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if tab_label(ui, self.tab == Panel::About, "About", 17.0) { self.tab = Panel::About }
+                    });
                 });
                 ui.separator();
                 if self.tab == Panel::Tuning {
@@ -954,6 +963,37 @@ impl eframe::App for App {
                 } else if self.tab == Panel::Audio {
                 ui.label("The sound card and the controller.");
                 group(ui, "Output");
+                {
+                    let was = OUT.lock().unwrap().clone();
+                    let (mut hn, mut dn) = was.clone();
+                    let hosts = audio_hosts();
+                    if hosts.len() > 1 {
+                        ui.horizontal(|ui| {
+                            ui.label("Driver");
+                            egui::ComboBox::from_id_salt("driver").selected_text(if hn.is_empty() { "System default".to_string() } else { hn.clone() }).show_ui(ui, |ui| {
+                                ui.selectable_value(&mut hn, String::new(), "System default");
+                                for h in &hosts { ui.selectable_value(&mut hn, h.clone(), h); }
+                            });
+                        });
+                    }
+                    if hn != was.0 { dn.clear(); self.out_devs = None }
+                    if self.out_devs.is_none() { self.out_devs = Some(audio_devices(&hn)) }
+                    ui.horizontal(|ui| {
+                        ui.label("Output");
+                        egui::ComboBox::from_id_salt("outdev").width(320.0).selected_text(if dn.is_empty() { "System default".to_string() } else { self.out_devs.iter().flatten().find(|d| d.0 == dn).map_or(dn.clone(), |d| d.1.clone()) }).show_ui(ui, |ui| {
+                            ui.selectable_value(&mut dn, String::new(), "System default");
+                            for d in self.out_devs.iter().flatten() { ui.selectable_value(&mut dn, d.0.clone(), &d.1); }
+                        }).response.on_hover_text("Where the sound goes. The sound restarts when you change it.");
+                        if ui.small_button("Refresh").on_hover_text("Look again for outputs (after plugging one in).").clicked() { self.out_devs = None }
+                    });
+                    if (hn.clone(), dn.clone()) != was {
+                        *OUT.lock().unwrap() = (hn, dn.clone());
+                        match build_stream(&sh, &self.model, &self.params, &self.chain, self.bend_range, self.buffer) {
+                            Ok(st) => { self._stream = st; self.status = format!("output: {}; {}", if dn.is_empty() { "system default" } else { dn.as_str() }, openhorn_rt::rtprio::promote("cpal_alsa_out", 20)) }
+                            Err(e) => { self.status = format!("output not opened: {e}"); *OUT.lock().unwrap() = was }
+                        }
+                    }
+                }
                 ui.horizontal(|ui| {
                     ui.label("Audio buffer");
                     let before = self.buffer;
@@ -987,14 +1027,18 @@ impl eframe::App for App {
                     ui.label(egui::RichText::new("OpenHorn").size(26.0).color(ACCENT).strong());
                     ui.label(format!("version {}", env!("CARGO_PKG_VERSION")));
                     ui.add_space(6.0);
-                    ui.label(wd.about);
+                    ui.label("OpenHorn plays wind instruments by solving their physics in real time: the differential equations of the air moving in the tube, and of the reed, the lips or the jet of air that drives it. The sound you hear is the solution. No samples, no oscillators.");
                     ui.add_space(6.0);
                     ui.label("Written by a physicist and programmer who plays a wind controller. A descendant in spirit of the physical-modelling instruments of the 1990s; it shares no method with them and is independent of any instrument maker.");
                     group(ui, "Credits");
-                    ui.label("Saxophone bore measurements: M. Postma, sax.mpostma.nl, used with credit as his site allows.");
-                    ui.label("Bell shape: A. Lefebvre, thesis, McGill University, 2010.");
-                    ui.label("Reed and embouchure fitted to the University of Iowa Musical Instrument Samples.");
-                    ui.label("The model is not a copy of any maker's instrument and is not named after one.");
+                    {
+                        static ALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+                        let all = ALL.load(Ordering::Relaxed);
+                        ui.label(egui::RichText::new("Measurements and published work the instruments are built on.").small().color(egui::Color32::from_gray(140)));
+                        let list = |ui: &mut egui::Ui| { for c in CREDITS { ui.label(*c); } };
+                        if all { list(ui) } else { egui::ScrollArea::vertical().id_salt("credits").max_height(96.0).auto_shrink([false, true]).show(ui, list); }
+                        if ui.small_button(if all { "Show fewer" } else { "Show all" }).clicked() { ALL.store(!all, Ordering::Relaxed) }
+                    }
                     group(ui, "Source and licence");
                     ui.hyperlink_to("github.com/gazillion101/openhorn", "https://github.com/gazillion101/openhorn");
                     ui.label("Apache License 2.0.");
@@ -1409,7 +1453,8 @@ impl App {
     /// the volume, the lip bend's range, fine tuning, and whether the bare instrument is heard. Written when it changes.
     fn remember(&mut self) {
         let v = serde_json::json!({ "instrument": self.instruments[self.inst].id, "preset": if self.preset == 0 { "" } else { self.presets[self.preset].name.as_str() },
-            "lip": self.lip, "volume": self.volume, "bend_range": self.bend_range, "fine": self.fine, "bare": !self.chain.enabled }).to_string();
+            "lip": self.lip, "volume": self.volume, "bend_range": self.bend_range, "fine": self.fine, "bare": !self.chain.enabled,
+            "audio_driver": OUT.lock().unwrap().0.clone(), "audio_output": OUT.lock().unwrap().1.clone() }).to_string();
         if v == self.remembered { return }
         let _ = std::fs::create_dir_all(format!("{}/..", self.user_dir)).and_then(|_| std::fs::write(format!("{}/../last.json", self.user_dir), &v));
         self.remembered = v;
@@ -1545,9 +1590,79 @@ impl KeyPlayer {
 
 fn smooth(x: f64) -> f64 { let x = x.clamp(0.0, 1.0); x * x * (3.0 - 2.0 * x) }
 
+/// A tab: plain text, the chosen one bright with a line under it in the accent colour (owner, 2026-12-18: not the
+/// toolkit's filled buttons). Returns true when clicked.
+fn tab_label(ui: &mut egui::Ui, chosen: bool, text: &str, size: f32) -> bool {
+    let font = egui::FontId::proportional(size);
+    let galley = ui.painter().layout_no_wrap(text.to_string(), font, egui::Color32::WHITE);
+    let (rect, resp) = ui.allocate_exact_size(galley.size() + egui::vec2(0.0, 7.0), egui::Sense::click());
+    let colour = if chosen { egui::Color32::from_gray(240) } else if resp.hovered() { egui::Color32::from_gray(200) } else { egui::Color32::from_gray(140) };
+    ui.painter().galley_with_override_text_color(rect.min, galley, colour);
+    if chosen { ui.painter().line_segment([rect.left_bottom() + egui::vec2(0.0, -1.0), rect.right_bottom() + egui::vec2(0.0, -1.0)], egui::Stroke::new(2.0, ACCENT)); }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+}
+
+/// About: whose measurements and published work the instruments are built on (README.md has the full references).
+const CREDITS: &[&str] = &[
+    "Saxophone bores: M. Postma, sax.mpostma.nl, used with credit as his site allows.",
+    "Saxophone bell: A. Lefebvre, thesis, McGill University, 2010.",
+    "Saxophone resonances: J.-M. Chen, J. Smith and J. Wolfe, and the UNSW saxophone pages (2009).",
+    "Reed and embouchure: fitted to the University of Iowa Musical Instrument Samples.",
+    "Saxophone regimes and the reed's contact: T. Colinot, C. Vergez, P. Guillemain, J.-B. Doc and P. Sanchez (2020, 2021).",
+    "Reed measured while playing: A. Munoz Arancon, B. Gazengel, J.-P. Dalmont and E. Conan (2016).",
+    "Reed on the facing: F. Avanzini and M. van Walstijn (2004). Reed values: P. Gaillard, M. Koehl and B. Gazengel (2024).",
+    "Tongue and blowing pressures: V. Chatziioannou, S. Schmutzhard, M. Pamies-Vila and A. Hofmann (2018, 2019).",
+    "Wall losses: D. H. Keefe (1984).",
+    "Clarinet bore: V. Debut, J. Kergomard and F. Laloe (2005). Its tone holes: E. Moers and J. Kergomard (2011).",
+    "Flute tube and holes, and the flautist's lip: P. Dickens, thesis, UNSW, 2007.",
+    "Recorders: a Poerschmann alto measured by T. Bergstroem (Danish Music Museum); the Vienna alto SAM 135 measured by A. Brown.",
+    "Kaval hole places: the makers' tables of W. Slama and M. Papuga. Ney: K. van den Doel's table, persianney.com.",
+    "Brass lips: S. Adachi and M. Sato (1996).",
+    "Trumpet bore: E. Poirson, thesis, Nantes, 2005. Trombone bore: A. Braden, thesis, Edinburgh, 2006.",
+    "Horn bore and mouthpiece: a double horn measured by Stefan Wachter (2008).",
+    "Tuba resonances and lips: Matteoli and others (2021, 2022).",
+    "Horn slurs: Logie, thesis, Edinburgh, 2013. Trombone resonances: Boutin and others (2015).",
+    "None of these authors has reviewed this project; any error in using their work is ours.",
+    "The models are not copies of any maker's instrument and are not named after one.",
+];
+
+/// The sound output chosen on the Audio tab: (driver, device) by name. An empty name is the system's own choice.
+static OUT: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
+fn audio_hosts() -> Vec<String> { cpal::available_hosts().iter().map(|h| h.name().to_string()).collect() }
+fn audio_host(name: &str) -> cpal::Host { cpal::available_hosts().into_iter().find(|h| h.name() == name).and_then(|id| cpal::host_from_id(id).ok()).unwrap_or_else(cpal::default_host) }
+/// The outputs worth offering, as (the driver's name for it, the name shown). Linux's sound layer lists every route to
+/// every socket (hw, plughw, dmix, surround51, ...): of those, one entry per socket of each card, under the card's and
+/// the socket's own names, and the sound servers.
+fn audio_devices(host: &str) -> Vec<(String, String)> {
+    let names: Vec<String> = audio_host(host).output_devices().map(|it| it.filter_map(|d| d.name().ok()).collect()).unwrap_or_default();
+    if !cfg!(target_os = "linux") { return names.into_iter().map(|n| (n.clone(), n)).collect() }
+    // /proc/asound/cards: " 1 [Generic        ]: HDA-Intel - HD-Audio Generic"
+    let cards: Vec<(String, String, String)> = std::fs::read_to_string("/proc/asound/cards").unwrap_or_default().lines().filter_map(|l| {
+        let (a, b) = l.split_once('[')?; let (id, rest) = b.split_once(']')?;
+        Some((a.trim().to_string(), id.trim().to_string(), rest.split_once(" - ").map_or(id.trim(), |x| x.1).trim().to_string()))
+    }).collect();
+    let mut out = Vec::new();
+    for n in names {
+        if n == "pipewire" { out.push((n, "PipeWire (sound server)".to_string())) }
+        else if n == "pulse" { out.push((n, "PulseAudio (sound server)".to_string())) }
+        else if n == "jack" { out.push((n, "JACK (sound server)".to_string())) }
+        else if let Some(r) = n.strip_prefix("plughw:CARD=") {
+            let (id, dev) = r.split_once(",DEV=").unwrap_or((r, "0"));
+            let Some((num, _, long)) = cards.iter().find(|c| c.1 == id) else { continue };
+            let pcm = std::fs::read_to_string(format!("/proc/asound/card{num}/pcm{dev}p/info")).ok()
+                .and_then(|t| t.lines().find_map(|l| l.strip_prefix("name: ").map(|v| v.trim().to_string()))).unwrap_or_else(|| format!("output {dev}"));
+            out.push((n.clone(), format!("{long}: {pcm} (direct)")));
+        }
+    }
+    out
+}
+
 fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainParams, bend_range: f64, buffer: u32) -> Result<cpal::Stream, String> {
-    let host = cpal::default_host();
-    let dev = host.default_output_device().ok_or("no output device")?;
+    let (hn, dn) = OUT.lock().unwrap().clone();
+    let host = audio_host(&hn);
+    let dev = if dn.is_empty() { host.default_output_device().ok_or("no output device")? } else {
+        host.output_devices().map_err(|e| e.to_string())?.find(|d| d.name().ok().as_deref() == Some(dn.as_str())).ok_or(format!("output '{dn}' not found"))?
+    };
     // 48 kHz stereo with the asked buffer where the card takes it; otherwise the card's own format (see Voice::rate)
     let want = cpal::StreamConfig { channels: 2, sample_rate: cpal::SampleRate(48000), buffer_size: cpal::BufferSize::Fixed(buffer) };
     let ok = dev.supported_output_configs().map(|mut it| it.any(|c| c.channels() == 2 && c.sample_format() == cpal::SampleFormat::F32 && c.min_sample_rate().0 <= 48000 && c.max_sample_rate().0 >= 48000
@@ -1686,8 +1801,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               built_in("Baroque recorder", "recorder", include_str!("../../recorder_v2.json"), 12)?,
               built_in("Renaissance recorder", "ganassi", include_str!("../../ganassi_v2.json"), 12)?,
               built_in("Fujara", "fujara", include_str!("../../fujara_v3.json"), 12)?,
-              built_in("Trumpet", "trumpet", include_str!("../../trumpet_v2.json"), 12)?,
-              built_in("Trombone", "trombone", include_str!("../../trombone_v2.json"), 0)?,
+              built_in("Trumpet", "trumpet", include_str!("../../trumpet_v3.json"), 12)?,
+              built_in("Trombone", "trombone", include_str!("../../trombone_v3.json"), 0)?,
               built_in("French horn", "horn", include_str!("../../horn_v3.json"), 0)?,
               built_in("Tuba", "tuba", include_str!("../../tuba_v3.json"), -12)?], 1)
     };
@@ -1706,7 +1821,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), resize: v["resize"].as_i64().unwrap_or(0).clamp(-12, 12) as i32, breath_pct: (v["breath_gain"].as_f64().unwrap_or(1.0) * 100.0).round().clamp(50.0, 250.0) as i32, params: v["params"].clone(), model: v["model"].clone(), inst }) }
         Ok(())
     };
-    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/51_alto_7.json"), include_str!("../../presets/53_alto_8.json"), include_str!("../../presets/54_alto_9.json"), include_str!("../../presets/55_alto_10.json"), include_str!("../../presets/56_alto_11.json"), include_str!("../../presets/57_alto_12.json"), include_str!("../../presets/34_tenor_8.json"), include_str!("../../presets/52_tenor_9.json"), include_str!("../../presets/35_soprano_3.json"), include_str!("../../presets/36_soprano_4.json"), include_str!("../../presets/37_soprano_5.json"), include_str!("../../presets/49_soprano_6.json"), include_str!("../../presets/50_soprano_7.json"), include_str!("../../presets/59_soprano_8.json"), include_str!("../../presets/87_fujara2_1.json"), include_str!("../../presets/88_fujara2_2.json"), include_str!("../../presets/38_baritone_1.json"), include_str!("../../presets/39_baritone_2.json"), include_str!("../../presets/40_clarinet_3.json"), include_str!("../../presets/41_oboe_1.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/31_tenor_6.json"), include_str!("../../presets/32_tenor_7.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/72_duduk_3.json"), include_str!("../../presets/73_duduk_4.json"), include_str!("../../presets/74_duduk_5.json"), include_str!("../../presets/121_flute_room.json"), include_str!("../../presets/122_flute_hall.json"), include_str!("../../presets/131_kaval_room.json"), include_str!("../../presets/132_kaval_hall.json"), include_str!("../../presets/133_kaval_d.json"), include_str!("../../presets/134_kaval_a.json"), include_str!("../../presets/141_ney_room.json"), include_str!("../../presets/142_ney_hall.json"), include_str!("../../presets/23_trumpet_1.json"), include_str!("../../presets/24_trumpet_2.json"), include_str!("../../presets/25_trombone_1.json"), include_str!("../../presets/26_trombone_2.json"), include_str!("../../presets/27_horn_1.json"), include_str!("../../presets/28_horn_2.json"), include_str!("../../presets/29_tuba_1.json"), include_str!("../../presets/30_tuba_2.json"), include_str!("../../presets/101_recorder_room.json"), include_str!("../../presets/102_recorder_hall.json"), include_str!("../../presets/103_recorder_alto.json"), include_str!("../../presets/104_recorder_soprano.json"), include_str!("../../presets/105_recorder_tenor.json"), include_str!("../../presets/111_ganassi_room.json"), include_str!("../../presets/112_ganassi_hall.json"), include_str!("../../presets/113_ganassi_alto.json"), include_str!("../../presets/114_ganassi_soprano.json"), include_str!("../../presets/115_ganassi_tenor.json"), include_str!("../../presets/91_quena_1.json"), include_str!("../../presets/92_quena_2.json"), include_str!("../../presets/97_quena_3.json"), include_str!("../../presets/98_quena_4.json"), include_str!("../../presets/93_siku_1.json"), include_str!("../../presets/94_siku_2.json"), include_str!("../../presets/99_siku_3.json")] { add(t, "preset")? }
+    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/51_alto_7.json"), include_str!("../../presets/53_alto_8.json"), include_str!("../../presets/54_alto_9.json"), include_str!("../../presets/55_alto_10.json"), include_str!("../../presets/56_alto_11.json"), include_str!("../../presets/57_alto_12.json"), include_str!("../../presets/34_tenor_8.json"), include_str!("../../presets/52_tenor_9.json"), include_str!("../../presets/35_soprano_3.json"), include_str!("../../presets/36_soprano_4.json"), include_str!("../../presets/37_soprano_5.json"), include_str!("../../presets/49_soprano_6.json"), include_str!("../../presets/50_soprano_7.json"), include_str!("../../presets/59_soprano_8.json"), include_str!("../../presets/87_fujara2_1.json"), include_str!("../../presets/88_fujara2_2.json"), include_str!("../../presets/38_baritone_1.json"), include_str!("../../presets/39_baritone_2.json"), include_str!("../../presets/40_clarinet_3.json"), include_str!("../../presets/41_oboe_1.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/31_tenor_6.json"), include_str!("../../presets/32_tenor_7.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/72_duduk_3.json"), include_str!("../../presets/73_duduk_4.json"), include_str!("../../presets/74_duduk_5.json"), include_str!("../../presets/121_flute_room.json"), include_str!("../../presets/122_flute_hall.json"), include_str!("../../presets/131_kaval_room.json"), include_str!("../../presets/132_kaval_hall.json"), include_str!("../../presets/133_kaval_d.json"), include_str!("../../presets/134_kaval_a.json"), include_str!("../../presets/141_ney_room.json"), include_str!("../../presets/142_ney_hall.json"), include_str!("../../presets/23_trumpet_1.json"), include_str!("../../presets/24_trumpet_2.json"), include_str!("../../presets/25_trombone_1.json"), include_str!("../../presets/26_trombone_2.json"), include_str!("../../presets/27_horn_1.json"), include_str!("../../presets/28_horn_2.json"), include_str!("../../presets/29_tuba_1.json"), include_str!("../../presets/30_tuba_2.json"), include_str!("../../presets/101_recorder_room.json"), include_str!("../../presets/102_recorder_hall.json"), include_str!("../../presets/103_recorder_alto.json"), include_str!("../../presets/104_recorder_soprano.json"), include_str!("../../presets/105_recorder_tenor.json"), include_str!("../../presets/111_ganassi_room.json"), include_str!("../../presets/112_ganassi_hall.json"), include_str!("../../presets/113_ganassi_alto.json"), include_str!("../../presets/114_ganassi_soprano.json"), include_str!("../../presets/115_ganassi_tenor.json"), include_str!("../../presets/91_quena_1.json"), include_str!("../../presets/92_quena_2.json"), include_str!("../../presets/97_quena_3.json"), include_str!("../../presets/98_quena_4.json"), include_str!("../../presets/93_siku_1.json"), include_str!("../../presets/94_siku_2.json"), include_str!("../../presets/99_siku_3.json"), include_str!("../../presets/43_recorder_4.json"), include_str!("../../presets/44_recorder_5.json"), include_str!("../../presets/45_recorder_6.json"), include_str!("../../presets/83_recorder_9.json"), include_str!("../../presets/84_recorder_10.json"), include_str!("../../presets/75_ganassi_3.json"), include_str!("../../presets/76_ganassi_4.json"), include_str!("../../presets/77_ganassi_5.json"), include_str!("../../presets/82_ganassi_8.json"), include_str!("../../presets/85_flute_3.json"), include_str!("../../presets/65_kaval_3.json"), include_str!("../../presets/66_kaval_4.json"), include_str!("../../presets/67_kaval_5.json"), include_str!("../../presets/68_kaval_6.json"), include_str!("../../presets/70_ney_4.json"), include_str!("../../presets/46_trumpet_3.json"), include_str!("../../presets/60_trumpet_4.json"), include_str!("../../presets/61_trumpet_5.json"), include_str!("../../presets/62_trumpet_6.json"), include_str!("../../presets/63_trumpet_7.json"), include_str!("../../presets/64_trumpet_8.json"), include_str!("../../presets/48_trombone_3.json"), include_str!("../../presets/47_horn_3.json")] { add(t, "preset")? }
     if let Some(dir) = arg(&args, "--presets") {
         let mut files: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "json")).collect();
         files.sort();
@@ -1810,11 +1925,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    let stream = build_stream(&sh, &model, &model.params, &chain0, bend_range, buffer)?;
+    // the output chosen last time; if it is gone (unplugged), the system's own
+    *OUT.lock().unwrap() = (last["audio_driver"].as_str().unwrap_or("").to_string(), last["audio_output"].as_str().unwrap_or("").to_string());
+    let stream = match build_stream(&sh, &model, &model.params, &chain0, bend_range, buffer) {
+        Ok(s) => s,
+        Err(e) => { eprintln!("audio: {e}; using the system's default output"); *OUT.lock().unwrap() = (String::new(), String::new()); build_stream(&sh, &model, &model.params, &chain0, bend_range, buffer)? }
+    };
     let rt_status = if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20) } else { String::new() };
 
     let app = App {
         sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, lip_on: lip0, lip, remembered: String::new(), transpose: transpose0, breath_pct: 100, vib: 0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), pad_db: pad_db_of(model.pad_pop), fine: fine0,
+        out_devs: None,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), kb_press: None, tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, kb_vib: 50, kb_lung: 7.0, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
         check: None,

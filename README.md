@@ -277,7 +277,7 @@ The horns have no tuning table and no per-register corrections: what you hear is
   entry. Renaissance: G4 to C6, the notes above played an octave lower on the horn an octave smaller. Soprano and
   tenor are the same horns resized. Open: after a slurred leap down of an octave or more the low note can stay in the
   upper register (synth/cone/measured/recorder/README.md).
-- Brass (`trumpet_v2`, `trombone_v2`, `horn_v2`, `tuba_v2`): a tube with a mouthpiece and a player's lips (Adachi and
+- Brass (`trumpet_v3`, `trombone_v3`, `horn_v3`, `tuba_v3`): a tube with a mouthpiece and a player's lips (Adachi and
   Sato 1996: they swing and stretch), blown at measured pressures; the tone brightens with loudness by the wave's
   steepening in the tube. The trumpet and the trombone are on published bores; the horn and the tuba are on
   provisional tubes, since no measured bore of either is published. Valves and slide are not extra tubing: the open

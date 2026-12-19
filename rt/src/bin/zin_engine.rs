@@ -2,7 +2,7 @@
 //! at the top of the bore, the pressure there recorded; Z = P / U. The reed's give is taken out (the measurement is
 //! of the bore alone).
 //! usage: zin_engine MODEL.json N_OPEN [VENT_NOTE] [--raw] > z.csv      prints f (Hz), Re Z, Im Z (Pa s / m^3) up to
-//! 4 kHz; N_OPEN may be note=SOUNDING (the fingering the app plays for that note, vent included); --raw prints the flow and pressure at 96 kHz instead (u,p), for an FFT elsewhere
+//! 4 kHz; N_OPEN may be note=SOUNDING (the fingering the app plays for that note, vent included); --raw prints the flow, the pressure and the radiated sound at 96 kHz instead (u,p,out), for an FFT elsewhere
 use openhorn_rt::engine::{Bore, Drive, Engine, Model, DT, FS};
 use openhorn_rt::control::{holes, place, vent as vented};
 
@@ -32,17 +32,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let u0 = 1e-6;
     let mut u = vec![0.0f64; n];
     let mut p = vec![0.0f64; n];
+    let mut out = vec![0.0f64; n];
     for k in 0..n {
         u[k] = if k < w { u0 * 0.5 * (1.0 - (2.0 * std::f64::consts::PI * k as f64 / w as f64).cos()) } else { 0.0 };
         e.probe_u = u[k];
-        e.step(d);
+        out[k] = e.step(d);
         p[k] = e.p0();
     }
     if raw {
         use std::io::Write;
         let mut o = std::io::BufWriter::new(std::io::stdout().lock());
-        writeln!(o, "u,p")?;
-        for k in 0..n { writeln!(o, "{},{}", u[k], p[k])?; }
+        writeln!(o, "u,p,out")?;
+        for k in 0..n { writeln!(o, "{},{},{}", u[k], p[k], out[k])?; }
         return Ok(());
     }
     // a plain DFT at the frequencies wanted (0.5 Hz steps); the response has died away well within 2 s
