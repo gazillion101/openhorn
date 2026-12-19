@@ -261,6 +261,18 @@ fingeredAll st [] = just st
 fingeredAll st (s ∷ a ∷ b ∷ rest) = fingeredAll (fingered st (decode s a b)) rest
 fingeredAll _ _ = nothing
 
+-- The breath's source by number (wx.midi's optional fourth argument).
+fromP : ℕ → Maybe BreathFrom
+fromP 0 = just cc2
+fromP 1 = just cc11
+fromP 2 = just cc7
+fromP 3 = just pressure
+fromP _ = nothing
+
+midiFrom : Maybe BreathFrom → ℕ → ℕ → ℕ → String
+midiFrom (just f) s a b = eventOut (decodeFrom f s a b)
+midiFrom nothing  _ _ _ = bad
+
 run : Op → List String → String
 run checksumOp ws with natsP ws
 ... | just bs = vNat (checksum bs)
@@ -294,7 +306,7 @@ run clampOp _ = bad
 -- wx.place KIND NOTE HOLES : where a MIDI note is played on a horn of this kind with HOLES tone holes
 run wxPlaceOp ws with natsP ws
 ... | just (k ∷ n ∷ h ∷ []) with kindP k
-...   | just kind = "{\"note\":" ++ showNat (Place.onHorn (place kind (topNote kind h) n)) ++ ",\"oct\":" ++ showInt (Place.oct (place kind (topNote kind h) n)) ++ "}"
+...   | just kind = "{\"note\":" ++ showNat (Place.onHorn (place kind (topNote kind h) n)) ++ ",\"oct\":" ++ showInt (Place.oct (place kind (topNote kind h) n)) ++ ",\"down\":" ++ showNat (Place.down (place kind (topNote kind h) n)) ++ ",\"up\":" ++ showNat (Place.up (place kind (topNote kind h) n)) ++ "}"
 ...   | nothing   = bad
 run wxPlaceOp ws | _ = bad
 -- wx.vent KIND NOTE
@@ -355,6 +367,7 @@ run wxVentOfOp ws with natsP ws
 run wxVentOfOp ws | _ = bad
 run wxMidiOp ws with natsP ws
 ... | just (s ∷ a ∷ b ∷ []) = eventOut (decode s a b)
+... | just (s ∷ a ∷ b ∷ f ∷ []) = midiFrom (fromP f) s a b
 ... | _ = bad
 run wxFingeredOp ws with natsP ws
 ... | nothing = bad

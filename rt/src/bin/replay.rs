@@ -20,7 +20,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let volume: f64 = arg(&a, "--volume").map(|v| v.parse().unwrap()).unwrap_or(3.0);
     let bend: f64 = arg(&a, "--bend").map(|v| v.parse().unwrap()).unwrap_or(2.0);
     let transpose: i32 = arg(&a, "--transpose").map(|v| v.parse().unwrap()).unwrap_or(0);
-    let mut voice = Voice::new(&model, 3.0, bend, chain);
+    // --coarse F: the engine F times as coarse (2: at 48 kHz)
+    let coarse: f64 = arg(&a, "--coarse").map(|v| v.parse().unwrap()).unwrap_or(1.0);
+    let mut voice = Voice::new_at(&model, 3.0, bend, chain, coarse);
     if let Some(v) = arg(&a, "--tongue-ms") { voice.set_tongue_ms(v.parse().unwrap()) }
     voice.fine = a.iter().any(|x| x == "--fine");
     voice.size = arg(&a, "--size").map(|v| v.parse().unwrap()).unwrap_or(model.pitch);

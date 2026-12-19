@@ -113,6 +113,8 @@ proptest! {
             let p = place(kind, n, top_note(kind, h));
             prop_assert_eq!(v["note"].as_u64().unwrap(), p.on_horn as u64);
             prop_assert_eq!(v["oct"].as_i64().unwrap(), p.oct as i64);
+            prop_assert_eq!(v["down"].as_u64().unwrap(), p.down as u64);
+            prop_assert_eq!(v["up"].as_u64().unwrap(), p.up as u64);
         }
     }
 
@@ -169,6 +171,11 @@ proptest! {
     #[test]
     fn decode_matches(s in 128u8..=255, a in 0u8..128, b in 0u8..128) {
         if let Some(v) = ask(&format!("wx.midi {s} {a} {b}")) { prop_assert_eq!(v, event_json(decode(s, a, b))); }
+    }
+
+    #[test]
+    fn decode_from_matches(f in 0usize..4, s in 128u8..=255, a in 0u8..128, b in 0u8..128) {
+        if let Some(v) = ask(&format!("wx.midi {s} {a} {b} {f}")) { prop_assert_eq!(v, event_json(decode_from(BreathFrom::ALL[f], s, a, b))); }
     }
 
     #[test]

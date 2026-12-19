@@ -681,6 +681,40 @@ impl Params {
 }
 
 impl Model {
+    /// The same horn on a grid `coarse` times as coarse (as near as a whole number of cells allows), for an engine
+    /// that takes that many fewer steps (Engine::new_at) -> the horn and its cell length. The tube's radius is read
+    /// off the fine one; holes, vents and openings move to the nearest coarse node (up to half a coarse cell from
+    /// where they were, which a tuning table made on the fine grid does not know).
+    /// Can an engine `coarse` times as coarse carry this horn? Not when its reed's resonance is too high for the longer
+    /// time step (the soprano's reed, at 7.5 kHz, is at 48 kHz: every note came out wrong).
+    pub fn coarse_ok(&self, coarse: f64) -> bool {
+        coarse == 1.0 || self.params.lips.swing > 0.0 || self.embouchure.is_some() || 2.0 * PI * self.params.fr * DT * coarse < 0.8
+    }
+
+    pub fn regrid(&self, coarse: f64) -> (Model, f64) {
+        if coarse == 1.0 { return (self.clone(), DX) }
+        let n = self.n_cells;
+        let n2 = ((n as f64 / coarse).round() as usize).max(8);
+        let k = n as f64 / n2 as f64;                               // fine cells in a coarse one
+        let at = |i: usize| ((i as f64 / k).round() as usize).min(n2);
+        let mut m = self.clone();
+        m.n_cells = n2;
+        if let Bore::Profile { rp, rh, .. } = &mut m.bore {
+            // nodes and cell centres together: the radius every half cell
+            let fine: Vec<f64> = (0..=2 * n).map(|i| if i % 2 == 0 { rp[i / 2] } else { rh[i / 2] }).collect();
+            let r = |x: f64| { let x = (2.0 * x).clamp(0.0, (2 * n) as f64); let i = (x.floor() as usize).min(2 * n - 1); fine[i] + (fine[i + 1] - fine[i]) * (x - i as f64) };
+            let (rp2, rh2): (Vec<f64>, Vec<f64>) = ((0..=n2).map(|i| r(i as f64 * k)).collect(), (0..n2).map(|i| r((i as f64 + 0.5) * k)).collect());
+            *rp = rp2;
+            *rh = rh2;
+        }
+        for h in m.holes.iter_mut() { h.node = at(h.node) }
+        for v in m.vents.iter_mut() { v.node = at(v.node) }
+        if let Some(e) = m.embouchure.as_mut() { e.node = at(e.node) }
+        if let Some(b) = m.membrane.as_mut() { b.node = at(b.node) }
+        m.reed_span = ((self.reed_span as f64 / k).round() as usize).max(1);
+        (m, DX * k)
+    }
+
     /// The horn's top note. Saxophone: 76 with the 15 tone holes of the first register, one more for each palm-key
     /// hole. Clarinet: 82.
     pub fn top(&self) -> u8 {
@@ -798,6 +832,31 @@ pub struct Engine {
     u: Vec<Fl>,
     z: [Vec<Fl>; 5],
     acc: Vec<Fl>,
+    /// The time step (s), its inverse, the cell length (m), and the brass's wave delay in steps: 1 / 96000, 96000,
+    /// DX and BZ_T0 unless the engine was made coarser (new_at).
+    dt: f64,
+    fs: f64,
+    dx: f64,
+    bz_t0: f64,
+    /// Values that change only with the note aimed at or a setting, kept instead of worked out at every step (a power,
+    /// an exponential or a tangent each): the key each was worked out for, then the value. NaN: not yet.
+    memo_f: f64,
+    jm: [f64; 4],
+    bm: [f64; 3],
+    tongue_memo: (f64, f64),
+    c_open: Vec<f64>,
+    c_e: Vec<f64>,
+    c_cc: Vec<f64>,
+    c_ccdt: Vec<f64>,
+    /// Per tone hole, worked out once (and again when a setting changes): its friction, 1 / its inertance, and
+    /// 1 / the inertance without the end's. A division for each, at every step and for every open hole, before.
+    hole_memo: bool,
+    h_fric: Vec<f64>,
+    h_ilh: Vec<f64>,
+    h_ili: Vec<f64>,
+    /// The processor has AVX2 (found once, when the engine is made).
+    #[cfg(target_arch = "x86_64")]
+    avx2: bool,
     inv_rh: Vec<Fl>,
     s1: Vec<Fl>,
     s2: Vec<Fl>,
@@ -911,22 +970,82 @@ pub struct Engine {
     pub jet_f: f64,
 }
 
+/// The air column's two loops over its cells, each a function of its own: as parameters the slices are known to the
+/// compiler not to overlap, and it turns the loops into SIMD without checks (inside `step` it did not). Each cell's
+/// arithmetic and its order are as they were, so the numbers are the same; `_avx2` is the same code compiled for
+/// vectors twice as wide (no fused multiply-add).
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+fn flow_cells(u: &mut [Fl], acc: &mut [Fl], z: [&mut [Fl]; 5], s1: &[Fl], s2: &[Fl], ir: &[Fl], pl: &[Fl], pr: &[Fl], ck: [Fl; 5], wkdt: [Fl; 5], ka: Fl) {
+    let n = u.len();
+    let [z0, z1, z2, z3, z4] = z;
+    let (acc, z0, z1, z2, z3, z4, s1, s2, ir, pl, pr) = (&mut acc[..n], &mut z0[..n], &mut z1[..n], &mut z2[..n], &mut z3[..n], &mut z4[..n], &s1[..n], &s2[..n], &ir[..n], &pl[..n], &pr[..n]);
+    for i in 0..n {
+        // the five loss sections on the old flow, then the flow (u_new = s1 u - s2 (p[i+1] - p[i]) - DT a_phys acc / r)
+        let ui = u[i];
+        let mut a: Fl = 0.0;
+        let dq = ui - z0[i]; a += ck[0] * dq; z0[i] += wkdt[0] * dq;
+        let dq = ui - z1[i]; a += ck[1] * dq; z1[i] += wkdt[1] * dq;
+        let dq = ui - z2[i]; a += ck[2] * dq; z2[i] += wkdt[2] * dq;
+        let dq = ui - z3[i]; a += ck[3] * dq; z3[i] += wkdt[3] * dq;
+        let dq = ui - z4[i]; a += ck[4] * dq; z4[i] += wkdt[4] * dq;
+        acc[i] = a;
+        u[i] = ui * s1[i] - s2[i] * (pr[i] - pl[i]) - ka * a * ir[i];
+    }
+}
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn flow_cells_base(u: &mut [Fl], acc: &mut [Fl], z: [&mut [Fl]; 5], s1: &[Fl], s2: &[Fl], ir: &[Fl], pl: &[Fl], pr: &[Fl], ck: [Fl; 5], wkdt: [Fl; 5], ka: Fl) {
+    flow_cells(u, acc, z, s1, s2, ir, pl, pr, ck, wkdt, ka)
+}
+#[cfg(target_arch = "x86_64")]
+#[inline(never)]
+#[target_feature(enable = "avx2")]
+#[allow(clippy::too_many_arguments)]
+unsafe fn flow_cells_avx2(u: &mut [Fl], acc: &mut [Fl], z: [&mut [Fl]; 5], s1: &[Fl], s2: &[Fl], ir: &[Fl], pl: &[Fl], pr: &[Fl], ck: [Fl; 5], wkdt: [Fl; 5], ka: Fl) {
+    flow_cells(u, acc, z, s1, s2, ir, pl, pr, ck, wkdt, ka)
+}
+#[inline(always)]
+fn pressure_cells(p: &mut [Fl], k: &[Fl], ua: &[Fl], ub: &[Fl]) {
+    let n = p.len();
+    let (k, ua, ub) = (&k[..n], &ua[..n], &ub[..n]);
+    for i in 0..n { p[i] -= k[i] * (ub[i] - ua[i]) }
+}
+#[inline(never)]
+fn pressure_cells_base(p: &mut [Fl], k: &[Fl], ua: &[Fl], ub: &[Fl]) { pressure_cells(p, k, ua, ub) }
+#[cfg(target_arch = "x86_64")]
+#[inline(never)]
+#[target_feature(enable = "avx2")]
+unsafe fn pressure_cells_avx2(p: &mut [Fl], k: &[Fl], ua: &[Fl], ub: &[Fl]) { pressure_cells(p, k, ua, ub) }
+
 impl Engine {
     /// The pressure in the top cell of the bore (Pa), where the reed is.
     pub fn p0(&self) -> f64 { self.p[0] as f64 }
+    /// Time steps per second (96000 unless made coarser) and the time step.
+    pub fn fs(&self) -> f64 { self.fs }
+    pub fn dt(&self) -> f64 { self.dt }
     /// For measuring (bin/lipprobe): mouth pressure, pressure in the mouthpiece, the lips' opening, the flow between them,
     /// and the forward wave where the bell begins (Pa, Pa, m, m^3/s, Pa), as of the last step.
     pub fn lip_probe(&self) -> [f64; 5] { self.lip_probe }
     /// The flow through the window or embouchure hole, m^3/s, outward.
     pub fn window_flow(&self) -> f64 { self.e_u }
 
-    pub fn new(m: &Model, pad_time: f64) -> Engine {
+    pub fn new(m: &Model, pad_time: f64) -> Engine { Engine::new_at(m, pad_time, 1.0) }
+
+    /// The engine on a grid `coarse` times as coarse in space and in time (1: the horn's file as it is, at 96 kHz; 2:
+    /// at 48 kHz with cells twice as long, some four times less work, and less exact: Model::regrid).
+    pub fn new_at(m: &Model, pad_time: f64, coarse: f64) -> Engine {
+        let (regridded, dx) = m.regrid(coarse);
+        let m = &regridded;
+        // the same share of the stability limit as at 96 kHz; at `coarse` 1 the very same numbers
+        let (dt, fs) = if coarse == 1.0 { (DT, FS) } else { (dx * 0.9 / C, C / (dx * 0.9)) };
+        let bz_t0 = BZ_T0 * fs / FS;
         let n = m.n_cells;
         let (c, rho) = air(m.air_c);
         let (rp, rh, x0, vmp, t_hole, t_closed): (Vec<f64>, Vec<f64>, f64, f64, f64, f64) = match &m.bore {
             Bore::Cone([r0, tan, th]) => (
-                (0..=n).map(|i| r0 + tan * i as f64 * DX).collect(),
-                (0..n).map(|i| r0 + tan * (i as f64 + 0.5) * DX).collect(),
+                (0..=n).map(|i| r0 + tan * i as f64 * dx).collect(),
+                (0..n).map(|i| r0 + tan * (i as f64 + 0.5) * dx).collect(),
                 r0 / tan,
                 PI * r0 * r0 * (r0 / tan) / 3.0,
                 *th,
@@ -939,8 +1058,8 @@ impl Engine {
         };
         let sp: Vec<f64> = rp.iter().map(|r| PI * r * r).collect();
         let sh: Vec<f64> = rh.iter().map(|r| PI * r * r).collect();
-        let mut cap_base: Vec<f64> = sp.iter().map(|s| s * DX).collect();
-        cap_base[0] = vmp + sp[0] * DX / 2.0;
+        let mut cap_base: Vec<f64> = sp.iter().map(|s| s * dx).collect();
+        cap_base[0] = vmp + sp[0] * dx / 2.0;
         let (mut a_kp, mut a_dtl, mut a_r) = (Vec::new(), Vec::new(), Vec::new());
         for k in 1..=m.apex {
             let av = vmp * 6.0 / (PI * PI * (k * k) as f64);
@@ -951,7 +1070,7 @@ impl Engine {
             a_r.push(wn * al / APEX_Q);
             cap_base[0] -= av;
         }
-        cap_base[n] = sp[n] * DX / 2.0;
+        cap_base[n] = sp[n] * dx / 2.0;
         let nh = m.holes.len() + m.vents.len();
         let hb: Vec<f64> = m.holes.iter().map(|h| h.radius).chain(m.vents.iter().map(|v| v.radius)).collect();
         let sho: Vec<f64> = hb.iter().map(|b| PI * b * b).collect();
@@ -963,13 +1082,14 @@ impl Engine {
         let hvol: Vec<f64> = (0..nh).map(|j| if j < m.holes.len() { sho[j] * t_closed } else { 0.0 }).collect();
         let nl: Vec<f64> = (0..nh).map(|j| m.hole_nl * rho / (sho[j] * sho[j] * lh[j])).collect();
         let h_le: Vec<f64> = (0..nh).map(|j| if m.hole_rad { rho * 0.6 * hb[j] / sho[j] } else { 0.0 }).collect();
-        let h_dec: Vec<f64> = (0..nh).map(|j| if m.hole_rad { (-DT * (rho * c / sho[j]) / h_le[j]).exp() } else { 1.0 }).collect();
+        let h_dec: Vec<f64> = (0..nh).map(|j| if m.hole_rad { (-dt * (rho * c / sho[j]) / h_le[j]).exp() } else { 1.0 }).collect();
         let c_r: Vec<f64> = (0..nh).map(|j| if m.closed_loss > 0.0 && hvol[j] > 0.0 {
             m.closed_loss / (2.0 * PI * 300.0 * hvol[j] / (rho * c * c)) } else { 0.0 }).collect();
         let a = rp[n];
         let se = PI * a * a;
         let mut e = Engine {
             n,
+            dt, fs, dx, bz_t0,
             sig: rh.iter().map(|r| m.params.a_lo / r).collect(),
             sh,
             rh,
@@ -1009,6 +1129,9 @@ impl Engine {
             u: vec![0.0; n],
             z: std::array::from_fn(|_| vec![0.0; n]),
             acc: vec![0.0; n],
+            memo_f: f64::NAN, jm: [0.0; 4], bm: [0.0; 3], tongue_memo: (f64::NAN, 0.0), c_open: vec![f64::NAN; nh], c_e: vec![0.0; nh], c_cc: vec![0.0; nh], c_ccdt: vec![0.0; nh], hole_memo: false, h_fric: Vec::new(), h_ilh: Vec::new(), h_ili: Vec::new(),
+            #[cfg(target_arch = "x86_64")]
+            avx2: std::env::var_os("OPENHORN_NO_AVX2").is_none() && is_x86_feature_detected!("avx2"),
             inv_rh: Vec::new(),
             s1: Vec::new(),
             s2: Vec::new(),
@@ -1042,12 +1165,12 @@ impl Engine {
             vloss,
             a_phys: m.params.a_phys,
             wid: m.params.wid,
-            pad_step: { let t = m.finger_ms.map_or(pad_time, |ms| ms / 1000.0); if t > 0.0 { DT / t } else { 2.0 } },
+            pad_step: { let t = m.finger_ms.map_or(pad_time, |ms| ms / 1000.0); if t > 0.0 { dt / t } else { 2.0 } },
             resets: 0,
             emb: m.embouchure.clone(),
             lips: m.params.lips.clone(),
             brass: m.kind.brass(),
-            bz_j: 0, bz_k: 0.0, bz_tf: 0.0, bz_rad: vec![0.0; BZ_N], bz_p: vec![0.0; BZ_N], bz_t: 0, bz_s: -BZ_T0,
+            bz_j: 0, bz_k: 0.0, bz_tf: 0.0, bz_rad: vec![0.0; BZ_N], bz_p: vec![0.0; BZ_N], bz_t: 0, bz_s: -bz_t0,
             ly: m.params.lips.h0,
             lv: 0.0,
             lx: m.params.lips.fwd,
@@ -1073,7 +1196,7 @@ impl Engine {
             tongue_hold: 0.0,
             tongue_ms: 4.0,
             jet_goal: 440.0,
-            jet_glide: if m.jet_ms > 0.0 { DT / (m.jet_ms / 1000.0) } else { 0.0 },
+            jet_glide: if m.jet_ms > 0.0 { dt / (m.jet_ms / 1000.0) } else { 0.0 },
             jet_first: true,
             jet: m.params.jet.clone(),
             e_area: m.embouchure.as_ref().map_or(0.0, |x| PI * x.radius * x.radius),
@@ -1092,12 +1215,12 @@ impl Engine {
             jet_f: 440.0,
         };
         e.inv_rh = e.rh.iter().map(|r| (1.0 / r) as Fl).collect();
-        e.s1 = e.sig.iter().map(|s| ((1.0 - 0.5 * DT * s) / (1.0 + 0.5 * DT * s)) as Fl).collect();
-        e.s2 = (0..n).map(|i| (DT / (rho * DX) * e.sh[i] / (1.0 + 0.5 * DT * e.sig[i])) as Fl).collect();
+        e.s1 = e.sig.iter().map(|s| ((1.0 - 0.5 * dt * s) / (1.0 + 0.5 * dt * s)) as Fl).collect();
+        e.s2 = (0..n).map(|i| (dt / (rho * dx) * e.sh[i] / (1.0 + 0.5 * dt * e.sig[i])) as Fl).collect();
         e.kcap = vec![0.0; n + 1];
         e.refresh_caps();
         for i in 0..=n {
-            e.kcap[i] = (DT * rho * c * c / e.cap[i]) as Fl;
+            e.kcap[i] = (dt * rho * c * c / e.cap[i]) as Fl;
         }
         e.set_listen(m.listen_deg);
         if e.brass {
@@ -1106,8 +1229,8 @@ impl Engine {
             r.sort_by(|a, b| a.partial_cmp(b).unwrap());
             let med = r[r.len() / 2];
             e.bz_j = (0..n).rev().find(|&i| e.rh[i] <= 1.5 * med).unwrap_or(0).min(n - 1);
-            e.bz_k = e.bz_j as f64 * DX * 2.4 / (2.0 * 1.4 * 101325.0 * c);
-            e.bz_tf = (n - e.bz_j) as f64 * DX / c / DT;
+            e.bz_k = e.bz_j as f64 * dx * 2.4 / (2.0 * 1.4 * 101325.0 * c);
+            e.bz_tf = (n - e.bz_j) as f64 * dx / c / dt;
         }
         e
     }
@@ -1121,7 +1244,7 @@ impl Engine {
         }
         if !self.kcap.is_empty() {
             for j in 0..self.hnode.len() {
-                self.kcap[self.hnode[j]] = (DT * self.rho * self.c * self.c / self.cap[self.hnode[j]]) as Fl;
+                self.kcap[self.hnode[j]] = (self.dt * self.rho * self.c * self.c / self.cap[self.hnode[j]]) as Fl;
             }
         }
     }
@@ -1225,8 +1348,38 @@ impl Engine {
 
     /// One 96 kHz sample. Returns the radiated sound (d/dt of all flows leaving the bell and open holes).
     #[inline]
+    /// One time step. On a processor with AVX2 the same code runs compiled for it (vectors twice as wide; no fused
+    /// multiply-add, so the numbers are the same).
     pub fn step(&mut self, d: Drive) -> f64 {
+        #[cfg(target_arch = "x86_64")]
+        {
+            if self.avx2 { return unsafe { self.step_avx2(d) } }
+        }
+        self.step_impl(d)
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2")]
+    unsafe fn step_avx2(&mut self, d: Drive) -> f64 { self.step_impl(d) }
+
+    #[inline(always)]
+    fn step_impl(&mut self, d: Drive) -> f64 {
         let n = self.n;
+        if !self.hole_memo {
+            self.hole_memo = true;
+            self.h_fric = (0..self.hnode.len()).map(|j| self.vloss[j].unwrap_or(self.a_lo / self.hb[j])).collect();
+            self.h_ilh = self.lh.iter().map(|l| 1.0 / l).collect();
+            self.h_ili = self.lh.iter().zip(&self.h_le).map(|(l, e)| 1.0 / (l - e)).collect();
+        }
+        if self.memo_f != self.jet_f {
+            self.memo_f = self.jet_f;
+            let j = &self.jet;
+            self.jm = [(self.jet_f / 440.0).powf(j.rise), (j.w_min * (440.0 / self.jet_f).powf(j.reach).max(1.0)).min(j.w_max),
+                       if j.widen == 0.0 { j.b } else { j.b * (440.0 / self.jet_f).powf(j.widen).clamp(1.0, 2.2) }, j.angle.to_radians().tan()];
+            let l = &self.lips;
+            let rel = self.jet_f / l.mu_at;
+            self.bm = [rel.powf(l.rise), if l.mass_low == 0.0 { l.mu } else { l.mu * (l.mu_at / self.jet_f).powf(l.mass_low) }, if l.narrow == 0.0 { l.h0 } else { l.h0 / rel.powf(l.narrow) }];
+        }
         let nh = self.hnode.len();
         // pads
         let mut moved = false;
@@ -1234,7 +1387,7 @@ impl Engine {
             let t = self.goal(j);
             if self.open[j] != t {
                 let o = self.open[j] + (t - self.open[j]).clamp(-self.pad_step, self.pad_step);
-                self.pad_u[j] = (self.open[j] - o) * self.pad_pop * self.pad_vol[j] / DT;      // a closing pad pushes air in, an opening one draws it out
+                self.pad_u[j] = (self.open[j] - o) * self.pad_pop * self.pad_vol[j] / self.dt;      // a closing pad pushes air in, an opening one draws it out
                 self.open[j] = o;
                 if o == 0.0 {
                     self.uh[j] = 0.0;
@@ -1264,7 +1417,7 @@ impl Engine {
             else { (self.p[..span].iter().map(|v| *v as f64).sum::<f64>() + sfrac * self.p[span] as f64) / sw };
         let dp = d.pm - self.tr_p - p_reed;
         // end stop stiffness in units of the reed's own; the newer reed laws keep it inside what the time step can carry
-        let kstop = if self.lay > 0.0 || self.lay_c > 1.0 { (1.4 / (wr * DT)).powi(2).min(100.0) } else { 100.0 };
+        let kstop = if self.lay > 0.0 || self.lay_c > 1.0 { (1.4 / (wr * self.dt)).powi(2).min(100.0) } else { 100.0 };
         let mut ys = self.y;
         if self.contact_kc > 0.0 {
         } else if self.lay > 0.0 && self.y > 0.5 * d.h {
@@ -1286,16 +1439,17 @@ impl Engine {
         // the damping one time step can carry takes the reed's whole speed and no more: beyond it this step sent the
         // reed's speed back and forth, growing (a soprano's top notes at full breath with a note's own damping of 3
         // and the lip far in: the model blew up and was reset some 300 times a second)
-        let damp = (d.qr * wr).min(1.0 / DT);
+        let damp = (d.qr * wr).min(1.0 / self.dt);
         let mut f = dp / mu - damp * self.v - wr * wr * ys;
         if self.contact_kc > 0.0 {
             if self.y > d.h { f -= self.contact_kc * wr * wr * (self.y - d.h) * (self.y - d.h) / d.h; }
         } else if self.lay == 0.0 && self.y > d.h {
             f -= kstop * wr * wr * (self.y - d.h);
         }
-        self.v += DT * f;
-        self.y += DT * self.v;
-        self.tongue_hold = if self.tongue_on { 1.0 } else { self.tongue_hold * (-DT / (self.tongue_ms.max(0.01) / 1000.0)).exp() };
+        self.v += self.dt * f;
+        self.y += self.dt * self.v;
+        if self.tongue_memo.0 != self.tongue_ms { self.tongue_memo = (self.tongue_ms, (-self.dt / (self.tongue_ms.max(0.01) / 1000.0)).exp()) }
+        self.tongue_hold = if self.tongue_on { 1.0 } else { self.tongue_hold * self.tongue_memo.1 };
         if self.tongue_hold > 1e-3 && self.y < d.h * self.tongue_hold { self.y = d.h * self.tongue_hold; self.v = self.v.max(0.0) }
         let h = d.h - self.y;
         let mut ur = if self.emb.is_some() { 0.0 } else if h > 0.0 { self.wid * h * (2.0 * dp.abs() / self.rho).sqrt() * dp.signum() } else { 0.0 };
@@ -1306,12 +1460,13 @@ impl Engine {
             let ratio = match l.band { Some([lo, hi, r]) if self.jet_f >= lo && self.jet_f < hi => r, _ => l.ratio };
             let ratio = if l.ease != 0.0 && l.ease_at[1] > l.ease_at[0] { ratio * (1.0 + l.ease * (1.0 - ((d.pm - l.ease_at[0]) / (l.ease_at[1] - l.ease_at[0])).clamp(0.0, 1.0))) } else { ratio };
             let wl = 2.0 * PI * ratio * slack * self.jet_f / lp;
-            let mu = if l.mass_low == 0.0 { l.mu } else { l.mu * (l.mu_at / self.jet_f).powf(l.mass_low) };
+            let mu = self.bm[1];
             let rel = self.jet_f / l.mu_at;
-            if self.dip > 0.0 { self.dip *= 1.0 - (DT / (l.slur_ms.max(0.1) / 1000.0)).min(1.0); if self.dip < 1e-4 { self.dip = 0.0 } }
+            if self.dip > 0.0 { self.dip *= 1.0 - (self.dt / (l.slur_ms.max(0.1) / 1000.0)).min(1.0); if self.dip < 1e-4 { self.dip = 0.0 } }
             let pm_now = d.pm * (1.0 - self.dip);
-            let dpl = pm_now * rel.powf(l.rise) - p_reed;
-            let h0 = if l.narrow == 0.0 { l.h0 } else { l.h0 / rel.powf(l.narrow) };
+            let rel_rise = self.bm[0];
+            let dpl = pm_now * rel_rise - p_reed;
+            let h0 = self.bm[2];
             let was_held = self.held;
             self.held = self.tongue_on || (l.tongue > 0.0 && d.pm < if self.held { l.tongue } else { (if l.tongue_off > 0.0 { l.tongue_off } else { 0.5 }) * l.tongue });
             if was_held && !self.held && l.kick > 0.0 {
@@ -1326,29 +1481,29 @@ impl Engine {
                 self.lx = l.fwd;
                 self.lvx = 0.0;
             } else if l.swing > 0.0 {
-                self.since_tongue += DT;
+                self.since_tongue += self.dt;
                 let shut = self.ly < 0.0;
                 // `soft` > 0: the lips meet gradually over that depth (the damping and the spring grow in), not at once
                 let meet = if !shut { 0.0 } else if l.soft > 0.0 { (-self.ly / l.soft).min(1.0) } else { 1.0 };
-                let damp = if l.q_shut > 0.0 { wl / l.q + meet * (wl / l.q_shut - wl / l.q) } else { wl / l.q }.min(1.0 / DT);
+                let damp = if l.q_shut > 0.0 { wl / l.q + meet * (wl / l.q_shut - wl / l.q) } else { wl / l.q }.min(1.0 / self.dt);
                 let m2 = 2.0 * wl / (2.0 * PI) / l.m_hz.max(1e-6) * l.width;          // 2 width / mass
                 // the pressure between the lips, from the flow of the step before
                 let s_lip = 2.0 * l.width * self.ly.max(0.0) * if l.corner > 0.0 { (self.ly.max(0.0) / l.corner).tanh() } else { 1.0 };
-                let p_lip = if s_lip > 1e-9 { pm_now * rel.powf(l.rise) - 0.5 * self.rho * (self.lu / s_lip).powi(2) } else { p_reed };
+                let p_lip = if s_lip > 1e-9 { pm_now * rel_rise - 0.5 * self.rho * (self.lu / s_lip).powi(2) } else { p_reed };
                 let press = meet * 2.0 * l.k_shut * wl * wl * self.ly;
                 let ax = -damp * self.lvx - wl * wl * (self.lx - l.fwd) + m2 * (l.swing - self.ly) * dpl;
                 let ay = -damp * self.lv - wl * wl * (self.ly - h0) + m2 * (self.lx * dpl + l.thick * p_lip) - press;
-                self.lvx += DT * ax;
-                self.lv += DT * ay;
-                self.lx += DT * self.lvx;
-                self.ly += DT * self.lv;
+                self.lvx += self.dt * ax;
+                self.lv += self.dt * ay;
+                self.lx += self.dt * self.lvx;
+                self.ly += self.dt * self.lv;
             } else {
-                self.since_tongue += DT;
+                self.since_tongue += self.dt;
                 let shut = self.ly < 0.0;
                 let q = if shut && l.q_shut > 0.0 { l.q_shut } else { l.q };
                 let press = if shut { l.k_shut * wl * wl * self.ly } else { 0.0 };
-                self.lv += DT * (dpl / mu - (wl / q).min(1.0 / DT) * self.lv - wl * wl * (self.ly - h0) - press);
-                self.ly += DT * self.lv;
+                self.lv += self.dt * (dpl / mu - (wl / q).min(1.0 / self.dt) * self.lv - wl * wl * (self.ly - h0) - press);
+                self.ly += self.dt * self.lv;
             }
             let wide = if l.corner > 0.0 { l.width * (self.ly / l.corner).tanh() } else { l.width };
             ur = if self.ly > 0.0 { wide * self.ly * (2.0 * dpl.abs() / self.rho).sqrt() * dpl.signum() } else { 0.0 };
@@ -1384,31 +1539,33 @@ impl Engine {
             let (z, f) = if self.jet_f >= from { (zt, r * self.jet_f) } else { (zl, self.jet_f + hl) };
             let w = 2.0 * PI * f;
             let a = z * w / q * ur - w / q * self.tr_p - w * w * self.tr_x;
-            self.tr_p += DT * a;
-            self.tr_x += DT * self.tr_p;
+            self.tr_p += self.dt * a;
+            self.tr_x += self.dt * self.tr_p;
         }
         if self.brass { let j = self.bz_j; self.lip_probe = [d.pm, p_reed, if self.lips.swing > 0.0 { 2.0 * self.ly } else { self.ly }, ur, 0.5 * (self.p[j] as f64 + self.rho * self.c / self.sh[j] * self.u[j] as f64)] }
         ur += self.probe_u;
-        // flows (u_new = s1*u - s2*(p[i+1]-p[i]) - DT*a_phys*acc/r, acc from the 5 loss sections on the old u)
-        if self.a_phys > 0.0 {
-            self.acc.iter_mut().for_each(|a| *a = 0.0);
-            for q in 0..5 {
-                let (ck, wkdt) = (CK[q] as Fl, (DT * self.wk[q]) as Fl);
-                for ((z, a), u) in self.z[q].iter_mut().zip(self.acc.iter_mut()).zip(self.u.iter()) {
-                    let dq = *u - *z;
-                    *a += ck * dq;
-                    *z += wkdt * dq;
+        // flows (u_new = s1*u - s2*(p[i+1]-p[i]) - self.dt*a_phys*acc/r, acc from the 5 loss sections on the old u)
+        // The five loss sections and the flow update in one pass over the cells (they were six passes over the same
+        // arrays): each cell's arithmetic and its order are unchanged, so the result is the same to the last bit.
+        // Written over slices of equal length, so that the compiler can drop the bounds checks and use SIMD.
+        let ka = (self.dt * self.a_phys) as Fl;
+        {
+            let (pl, pr) = (&self.p[..n], &self.p[1..n + 1]);
+            let (u, acc, s1, s2, ir) = (&mut self.u[..n], &mut self.acc[..n], &self.s1[..n], &self.s2[..n], &self.inv_rh[..n]);
+            if self.a_phys > 0.0 {
+                let ck: [Fl; 5] = std::array::from_fn(|q| CK[q] as Fl);
+                let wkdt: [Fl; 5] = std::array::from_fn(|q| (self.dt * self.wk[q]) as Fl);
+                let [z0, z1, z2, z3, z4] = &mut self.z;
+                let z = [&mut z0[..n], &mut z1[..n], &mut z2[..n], &mut z3[..n], &mut z4[..n]];
+                #[cfg(target_arch = "x86_64")]
+                { if self.avx2 { unsafe { flow_cells_avx2(u, acc, z, s1, s2, ir, pl, pr, ck, wkdt, ka) } } else { flow_cells_base(u, acc, z, s1, s2, ir, pl, pr, ck, wkdt, ka) } }
+                #[cfg(not(target_arch = "x86_64"))]
+                flow_cells_base(u, acc, z, s1, s2, ir, pl, pr, ck, wkdt, ka);
+            } else {
+                for i in 0..n {
+                    u[i] = u[i] * s1[i] - s2[i] * (pr[i] - pl[i]) - ka * acc[i] * ir[i];
                 }
             }
-        }
-        let ka = (DT * self.a_phys) as Fl;
-        // written over slices of equal length, so that the compiler can drop the bounds checks and use SIMD;
-        // the arithmetic per cell is unchanged
-        let (pl, pr) = (&self.p[..n], &self.p[1..n + 1]);
-        for (((((u, s1), s2), a), ir), (l, r)) in
-            self.u[..n].iter_mut().zip(&self.s1[..n]).zip(&self.s2[..n]).zip(&self.acc[..n]).zip(&self.inv_rh[..n]).zip(pl.iter().zip(pr))
-        {
-            *u = *u * *s1 - *s2 * (*r - *l) - ka * *a * *ir;
         }
         // tone holes
         let mut rad = 0.0;
@@ -1423,17 +1580,17 @@ impl Engine {
                 let (nlo, gap) = if closing == 0.0 && o < 1.0 && self.part_loss {
                     (1.0 / o, Some((2.0 * 1.5e-5 * 2.0 * PI * self.jet_f).sqrt() / (o * PI * self.hb[j] / 4.0)))
                 } else { (1.0, None) };
-                let fric = gap.unwrap_or(self.vloss[j].unwrap_or(self.a_lo / self.hb[j]));
+                let fric = gap.unwrap_or(self.h_fric[j]);
                 if self.h_le[j] > 0.0 {
                     // the end: its inertance carries h_ul, the rest of the hole's flow goes out as radiation; the end's
                     // pressure is what moves h_ul this step (exact for a held hole flow, so stable at any hole size)
                     let ul = self.uh[j] + (self.h_ul[j] - self.uh[j]) * self.h_dec[j];
-                    let pe = self.h_le[j] * (ul - self.h_ul[j]) / DT;
+                    let pe = self.h_le[j] * (ul - self.h_ul[j]) * self.fs;
                     self.h_ul[j] = ul;
-                    let li = self.lh[j] - self.h_le[j];
-                    self.uh[j] += DT * ((o * self.p[self.hnode[j]] as f64 - pe) / li - (fric + closing) * self.uh[j] - nlo * self.nl[j] * self.uh[j] * self.uh[j].abs() * self.lh[j] / li);
+                    let ili = self.h_ili[j];
+                    self.uh[j] += self.dt * ((o * self.p[self.hnode[j]] as f64 - pe) * ili - (fric + closing) * self.uh[j] - nlo * self.nl[j] * self.uh[j] * self.uh[j].abs() * self.lh[j] * ili);
                 } else {
-                    self.uh[j] += DT * (o * self.p[self.hnode[j]] as f64 / self.lh[j] - (fric + closing) * self.uh[j] - nlo * self.nl[j] * self.uh[j] * self.uh[j].abs());
+                    self.uh[j] += self.dt * (o * self.p[self.hnode[j]] as f64 * self.h_ilh[j] - (fric + closing) * self.uh[j] - nlo * self.nl[j] * self.uh[j] * self.uh[j].abs());
                 }
                 if self.ring.is_empty() {
                     rad += self.uh[j];
@@ -1454,9 +1611,9 @@ impl Engine {
             self.e_hist[self.e_pos] = v_ac;
             // a flute player blows harder the higher the note, about in proportion to its frequency (Fletcher); the
             // pressure asked for (Params::pM times the breath's g) is that of A4
-            let pj = (d.pm * (self.jet_f / 440.0).powf(j.rise)).max(0.0);
+            let pj = (d.pm * self.jm[0]).max(0.0);
             let uj = if j.channel > 0.0 {
-                self.e_uj = (self.e_uj + DT * (pj - 0.5 * self.rho * self.e_uj * self.e_uj) / (self.rho * j.channel)).max(0.0);
+                self.e_uj = (self.e_uj + self.dt * (pj - 0.5 * self.rho * self.e_uj * self.e_uj) / (self.rho * j.channel)).max(0.0);
                 self.e_uj
             } else { (2.0 * pj / self.rho).sqrt() };
             let mut drive = 0.0;
@@ -1465,7 +1622,7 @@ impl Engine {
                 // the jet's own flow, fed in under the window: as a pressure in the window's branch it is the
                 // window's inertance times the flow's rate of change
                 let qj = j.flow * uj * j.h * j.b;
-                kick = -self.e_l * (qj - self.e_qj) / DT;
+                kick = -self.e_l * (qj - self.e_qj) / self.dt;
                 self.e_qj = qj;
             }
             if uj > 1.0 {
@@ -1475,11 +1632,13 @@ impl Engine {
                     let x = 2.0 * PI * self.jet_f * j.h / uj;       // the note's angular frequency over uj / h
                     (if j.cut > 0.0 { 2.0 * (x / j.cut).atan() } else { 0.0 } - if j.hp > 0.0 { 2.0 * (j.hp / x).atan() } else { 0.0 }) / (2.0 * PI * self.jet_f)
                 } else { 0.0 };
-                let w = ((j.phase * (d.h / 1.0e-3) * d.lip_pos / self.jet_f - j.lag - own).max(0.0) * j.conv * uj).clamp((j.w_min * (440.0 / self.jet_f).powf(j.reach).max(1.0)).min(j.w_max), j.w_max);
-                let delay = (w / (j.conv * uj) / DT).min((len - 2) as f64);
+                let w = ((j.phase * (d.h / 1.0e-3) * d.lip_pos / self.jet_f - j.lag - own).max(0.0) * j.conv * uj).clamp(self.jm[1], j.w_max);
+                let delay = (w / (j.conv * uj) / self.dt).min((len - 2) as f64);
                 let (di, df) = (delay.floor() as usize, delay - delay.floor());
-                let a = self.e_hist[(self.e_pos + len - di) % len];
-                let b = self.e_hist[(self.e_pos + len - di - 1) % len];
+                // `back` samples ago (back <= len): no division for the wrap
+                let at = |back: usize| { let i = self.e_pos + len - back; if i >= len { i - len } else { i } };
+                let a = self.e_hist[at(di)];
+                let b = self.e_hist[at(di + 1)];
                 let mut vd = a + (b - a) * df;
                 if j.smooth > 0.0 {
                     // the wave carried is an average over the jet's own transit, centred on the delay (a raised
@@ -1490,19 +1649,26 @@ impl Engine {
                         let (n0, n1) = ((delay - k).ceil() as usize, (delay + k).floor() as usize);
                         // `steep`: minus the second time derivative, by the cosine part of the same weights
                         let (mut sum, mut wsum, mut csum, mut cw) = (0.0, 0.0, 0.0, 0.0);
-                        for n in n0..=n1 {
-                            let c = 0.5 * (PI * (n as f64 - delay) / k).cos();
-                            let v = self.e_hist[(self.e_pos + len - n) % len];
+                        // the cosine of each tap from the one before (a turn by pi / k), not a call for each
+                        let (st, ct) = (PI * (n0 as f64 - delay) / k).sin_cos();
+                        let (sd, cd) = (PI / k).sin_cos();
+                        let (mut cs, mut sn) = (ct, st);
+                        let mut idx = at(n0);
+                        for _ in n0..=n1 {
+                            let c = 0.5 * cs;
+                            let v = self.e_hist[idx];
                             sum += (0.5 + c) * v;
                             wsum += 0.5 + c;
                             csum += c * v;
                             cw += c;
+                            (cs, sn) = (cs * cd - sn * sd, sn * cd + cs * sd);
+                            idx = if idx == 0 { len - 1 } else { idx - 1 };
                         }
                         if wsum > 0.0 { vd = (sum + j.steep * (csum - cw / wsum * sum)) / wsum }
                     }
                 }
                 if j.cut > 0.0 {
-                    let k = 1.0 - (-DT * j.cut * uj / j.h).exp();
+                    let k = 1.0 - (-self.dt * j.cut * uj / j.h).exp();
                     self.e_lp[0] += k * (vd - self.e_lp[0]);
                     self.e_lp[1] += k * (self.e_lp[0] - self.e_lp[1]);
                     vd = self.e_lp[1];
@@ -1514,7 +1680,7 @@ impl Engine {
                     let (fa, fb) = self.jet_pair.unwrap_or((self.jet_f, 0.0));
                     // two held at once: each resonance narrow enough to keep the other's harmonic out (as for the 2nd and 3rd)
                     let qf = if fb > 0.0 { j.focus * ((fa + fb) / (5.0 * (fb - fa).abs().max(1.0))).max(1.0) } else { j.focus };
-                    let f1 = 2.0 * (PI * fa * DT).sin();
+                    let f1 = 2.0 * (PI * fa * self.dt).sin();
                     self.e_bp[0] += f1 * self.e_bp[1];
                     let high = vd - self.e_bp[0] - self.e_bp[1] / qf;
                     self.e_bp[1] += f1 * high;
@@ -1522,7 +1688,7 @@ impl Engine {
                     pair_b = None;
                     if fb > 0.0 {
                         // between two harmonics the player holds both
-                        let f2 = 2.0 * (PI * fb * DT).sin();
+                        let f2 = 2.0 * (PI * fb * self.dt).sin();
                         self.e_bp2[0] += f2 * self.e_bp2[1];
                         let high = vd - self.e_bp2[0] - self.e_bp2[1] / qf;
                         self.e_bp2[1] += f2 * high;
@@ -1532,7 +1698,7 @@ impl Engine {
                 }
                 if j.hp > 0.0 {
                     // a jet amplifies slow waves less (its growth falls with the Strouhal number): two high-pass poles
-                    let k = 1.0 - (-DT * j.hp * uj / j.h).exp();
+                    let k = 1.0 - (-self.dt * j.hp * uj / j.h).exp();
                     self.e_hp[0] += k * (vd - self.e_hp[0]);
                     let v1 = vd - self.e_hp[0];
                     self.e_hp[1] += k * (v1 - self.e_hp[1]);
@@ -1542,27 +1708,27 @@ impl Engine {
                 // flow fed inside less outside: a jet with a Bickley velocity profile of half-width 2 h / 5 (as in the
                 // jet-drive papers). The offset from the edge makes the two half-cycles unequal: the even harmonics.
                 let bj = 0.4 * j.h;
-                let bw = if j.widen == 0.0 { j.b } else { j.b * (440.0 / self.jet_f).powf(j.widen).clamp(1.0, 2.2) };     // up to 2.2 times the width; never narrower than `b`
-                let mut q = bw * bj * uj * ((eta - w * j.angle.to_radians().tan()) / bj).tanh();
+                let bw = self.jm[2];     // up to 2.2 times the width; never narrower than `b`
+                let mut q = bw * bj * uj * ((eta - w * self.jm[3]) / bj).tanh();
                 if let Some(vb) = pair_b {
                     // not physics: between two harmonics each drives half of the jet on its own, so that neither puts the other out
                     let eta_b = (j.growth * w / j.h).exp() * (j.h / uj) * vb;
-                    q = 0.6 * q + 0.6 * bw * bj * uj * ((eta_b - w * j.angle.to_radians().tan()) / bj).tanh();
+                    q = 0.6 * q + 0.6 * bw * bj * uj * ((eta_b - w * self.jm[3]) / bj).tanh();
                 }
                 if j.noise > 0.0 {
                     self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
                     q += bw * bj * uj * j.noise * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
                 }
                 let dd = j.delta * (4.0 / PI) * (2.0 * j.h * w).sqrt();
-                drive = self.rho * dd / self.e_area * (q - self.e_q) / DT;
+                drive = self.rho * dd / self.e_area * (q - self.e_q) / self.dt;
                 self.e_q = q;
             } else {
                 self.e_q = 0.0;
             }
             let loss = 0.5 * self.rho * (v_ac / j.vena) * (v_ac / j.vena).abs();
             let pn = self.p[e.node] as f64;
-            self.e_u += DT * ((pn + drive + kick + self.probe_pe - loss) / self.e_l - self.a_lo / e.radius * self.e_u);
-            self.e_pos = (self.e_pos + 1) % len;
+            self.e_u += self.dt * ((pn + drive + kick + self.probe_pe - loss) / self.e_l - self.a_lo / e.radius * self.e_u);
+            self.e_pos = if self.e_pos + 1 == len { 0 } else { self.e_pos + 1 };
             if self.ring.is_empty() {
                 rad += self.e_u;
             } else {
@@ -1578,8 +1744,8 @@ impl Engine {
             if mb.amount > 0.0 {
                 let w = 2.0 * PI * mb.hz;
                 let k = 1.0 + (self.mx / mb.slack) * (self.mx / mb.slack);
-                self.mv += DT * (self.p[mb.node] as f64 / mb.mass - w / mb.q * self.mv - w * w * k * self.mx);
-                self.mx = (self.mx + DT * self.mv).clamp(-20.0 * mb.slack, 20.0 * mb.slack);
+                self.mv += self.dt * (self.p[mb.node] as f64 / mb.mass - w / mb.q * self.mv - w * w * k * self.mx);
+                self.mx = (self.mx + self.dt * self.mv).clamp(-20.0 * mb.slack, 20.0 * mb.slack);
                 self.mu_flow = mb.amount * PI * mb.radius * mb.radius * self.mv;
                 if self.ring.is_empty() {
                     rad += self.mu_flow;
@@ -1595,16 +1761,20 @@ impl Engine {
         let mut qa = 0.0;
         for k in 0..self.aq.len() {
             // same operation order as alto.py, so the two engines agree to rounding (a_dtl = L, a_kp = V)
-            self.aq[k] += DT * (self.p[0] as f64 - self.ap[k] - self.a_r[k] * self.aq[k]) / self.a_dtl[k];
-            self.ap[k] += DT * self.rho * self.c * self.c / self.a_kp[k] * self.aq[k];
+            self.aq[k] += self.dt * (self.p[0] as f64 - self.ap[k] - self.a_r[k] * self.aq[k]) / self.a_dtl[k];
+            self.ap[k] += self.dt * self.rho * self.c * self.c / self.a_kp[k] * self.aq[k];
             qa += self.aq[k];
         }
         // the reed's flow comes in at the tip, or evenly over the cells it spans
         let ur0 = if span == 1 && sfrac == 0.0 { ur } else if sfrac == 0.0 { ur / span as f64 } else { ur / sw };
         self.p[0] += self.kcap[0] * ((ur0 - self.u[0] as f64 - qa) as Fl);
-        let (ua, ub) = (&self.u[..n - 1], &self.u[1..n]);
-        for ((p, k), (a, b)) in self.p[1..n].iter_mut().zip(&self.kcap[1..n]).zip(ua.iter().zip(ub)) {
-            *p -= *k * (*b - *a);
+        {
+            let (ua, ub) = (&self.u[..n - 1], &self.u[1..n]);
+            let (p, k) = (&mut self.p[1..n], &self.kcap[1..n]);
+            #[cfg(target_arch = "x86_64")]
+            { if self.avx2 { unsafe { pressure_cells_avx2(p, k, ua, ub) } } else { pressure_cells_base(p, k, ua, ub) } }
+            #[cfg(not(target_arch = "x86_64"))]
+            pressure_cells_base(p, k, ua, ub);
         }
         for i in 1..span {
             self.p[i] += self.kcap[i] * (ur0 as Fl);
@@ -1625,10 +1795,16 @@ impl Engine {
                 // the closed part of the chimney, reached through its throat's resistance: its pressure relaxes toward
                 // the bore's (exactly, for the bore's pressure held over the step), and the air that moved is the flow
                 let nd = self.hnode[j];
-                let cc = (1.0 - self.open[j]) * self.hvol[j] / (self.rho * self.c * self.c);
-                if cc > 0.0 {
-                    let pc = self.p[nd] as f64 + (self.c_p[j] - self.p[nd] as f64) * (-DT / (self.c_r[j] * cc)).exp();
-                    let q = cc * (pc - self.c_p[j]) / DT;
+                if self.c_open[j] != self.open[j] {
+                    self.c_open[j] = self.open[j];
+                    let cc = (1.0 - self.open[j]) * self.hvol[j] / (self.rho * self.c * self.c);
+                    self.c_cc[j] = cc;
+                    self.c_ccdt[j] = cc * self.fs;
+                    self.c_e[j] = if cc > 0.0 { (-self.dt / (self.c_r[j] * cc)).exp() } else { 0.0 };
+                }
+                if self.c_cc[j] > 0.0 {
+                    let pc = self.p[nd] as f64 + (self.c_p[j] - self.p[nd] as f64) * self.c_e[j];
+                    let q = self.c_ccdt[j] * (pc - self.c_p[j]);
                     self.c_p[j] = pc;
                     self.p[nd] -= self.kcap[nd] * q as Fl;
                 } else {
@@ -1649,7 +1825,7 @@ impl Engine {
         }
         let eo = self.end_open;
         self.p[n] = ((self.p[n] as f64 + kk * (self.u[n - 1] as f64 - eo * self.ul)) / (1.0 + eo * kk / self.rr)) as Fl;
-        self.ul += DT * self.p[n] as f64 / self.lr;
+        self.ul += self.dt * self.p[n] as f64 / self.lr;
         if eo < 1.0 { self.ul *= 1.0 - (1.0 - eo) * 0.002 }       // no air stands moving behind a stopped end
         if self.ring.is_empty() {
             rad += eo * (self.ul + self.p[n] as f64 / self.rr);
@@ -1657,10 +1833,10 @@ impl Engine {
             self.send(nh, eo * (self.ul + self.p[n] as f64 / self.rr));
             rad = self.ring[self.rpos];
             self.ring[self.rpos] = 0.0;
-            self.rpos = (self.rpos + 1) % self.ring.len();
+            self.rpos = if self.rpos + 1 == self.ring.len() { 0 } else { self.rpos + 1 };
         }
         if self.brass && self.lips.brassy > 0.0 { rad = self.steepen(rad) }
-        let out = (rad - self.last) / DT;
+        let out = (rad - self.last) / self.dt;
         self.last = rad;
         if !out.is_finite() {
             self.reset();
@@ -1670,7 +1846,7 @@ impl Engine {
     }
 
     /// Brassiness (Lips::brassy): `rad`, what leaves the bell now, goes in; out comes what left it a little earlier or
-    /// later, by the pressure of the forward wave that carried it (crests early, troughs late), BZ_T0 samples behind.
+    /// later, by the pressure of the forward wave that carried it (crests early, troughs late), self.bz_t0 samples behind.
     fn steepen(&mut self, rad: f64) -> f64 {
         let j = self.bz_j;
         let pf = 0.5 * (self.p[j] as f64 + self.rho * self.c / self.sh[j] * self.u[j] as f64);
@@ -1683,12 +1859,12 @@ impl Engine {
             let (y0, y1, y2, y3) = (g(-1), g(0), g(1), g(2));
             y1 + 0.5 * f * (y2 - y0 + f * (2.0 * y0 - 5.0 * y1 + 4.0 * y2 - y3 + f * (3.0 * (y1 - y2) + y3 - y0)))
         };
-        let k = self.lips.brassy * self.bz_k / DT;                       // samples a Pa gains
+        let k = self.lips.brassy * self.bz_k / self.dt;                       // samples a Pa gains
         let t = self.bz_t as f64;
         let tf = self.bz_tf + if self.ring.is_empty() { 0.0 } else { self.ldel.last().map_or(0.0, |d| d.0 as f64 + d.1) };
         // the sound that left at s arrives at s + T0 - k p(s): find the s that arrives now
         let mut s = self.bz_s + 1.0;
-        for _ in 0..3 { s = t - BZ_T0 + (k * at(&self.bz_p, s - tf)).clamp(-0.8 * BZ_T0, 0.8 * BZ_T0) }
+        for _ in 0..3 { s = t - self.bz_t0 + (k * at(&self.bz_p, s - tf)).clamp(-0.8 * self.bz_t0, 0.8 * self.bz_t0) }
         // a crest that has caught up with the trough before it is a shock: time does not run backwards through it
         // and a front may only steepen so far (BZ_STEEP times), or its harmonics pass half the sampling rate and fold
         // back as tones that belong to no harmonic (heard on the trumpet's C6 at once)
@@ -1700,6 +1876,9 @@ impl Engine {
 
     /// Change reed and loss settings while running (GUI).
     pub fn set_params(&mut self, par: &Params) {
+        self.memo_f = f64::NAN;
+        self.hole_memo = false;
+        self.c_open.iter_mut().for_each(|o| *o = f64::NAN);
         self.wr = 2.0 * PI * par.fr;
         self.jet = par.jet.clone();
         self.lips = par.lips.clone();
@@ -1719,15 +1898,15 @@ impl Engine {
             self.cap_base[0] = c0;
             self.cap[0] = c0;
             self.refresh_caps();
-            if !self.kcap.is_empty() { self.kcap[0] = (DT * self.rho * self.c * self.c / self.cap[0]) as Fl }
+            if !self.kcap.is_empty() { self.kcap[0] = (self.dt * self.rho * self.c * self.c / self.cap[0]) as Fl }
         }
         if par.a_lo != self.a_lo || par.a_phys != self.a_phys {
             self.a_lo = par.a_lo;
             self.a_phys = par.a_phys;
             for i in 0..self.n {
                 self.sig[i] = par.a_lo / self.rh[i];
-                self.s1[i] = ((1.0 - 0.5 * DT * self.sig[i]) / (1.0 + 0.5 * DT * self.sig[i])) as Fl;
-                self.s2[i] = (DT / (self.rho * DX) * self.sh[i] / (1.0 + 0.5 * DT * self.sig[i])) as Fl;
+                self.s1[i] = ((1.0 - 0.5 * self.dt * self.sig[i]) / (1.0 + 0.5 * self.dt * self.sig[i])) as Fl;
+                self.s2[i] = (self.dt / (self.rho * self.dx) * self.sh[i] / (1.0 + 0.5 * self.dt * self.sig[i])) as Fl;
             }
         }
     }
@@ -1749,9 +1928,9 @@ impl Engine {
             return;
         }
         let cs = (deg * PI / 180.0).cos();
-        let far = (self.n as f64 * DX * cs).max(0.0);      // the end of the bore nearest the listener arrives first
+        let far = (self.n as f64 * self.dx * cs).max(0.0);      // the end of the bore nearest the listener arrives first
         // holes, the bell, a flute's embouchure hole, and last a membrane
-        self.ldel = self.hnode.iter().copied().chain(std::iter::once(self.n)).chain(self.emb.iter().map(|e| e.node)).chain(self.mem.iter().map(|m| m.node)).map(|k| { let d = (far - k as f64 * DX * cs) / self.c / DT; (d.floor() as usize, d - d.floor()) }).collect();
+        self.ldel = self.hnode.iter().copied().chain(std::iter::once(self.n)).chain(self.emb.iter().map(|e| e.node)).chain(self.mem.iter().map(|m| m.node)).map(|k| { let d = (far - k as f64 * self.dx * cs) / self.c / self.dt; (d.floor() as usize, d - d.floor()) }).collect();
         self.ring = vec![0.0; self.ldel.iter().map(|d| d.0).max().map_or(0, |d| d + 3)];
     }
 
@@ -1760,8 +1939,12 @@ impl Engine {
     fn send(&mut self, j: usize, q: f64) {
         let (d, f) = self.ldel[j];
         let l = self.ring.len();
-        self.ring[(self.rpos + d) % l] += (1.0 - f) * q;
-        self.ring[(self.rpos + d + 1) % l] += f * q;
+        // the wrap without a division (the delay is shorter than the ring, but a longer one is still taken right)
+        let mut a = self.rpos + d;
+        if a >= l { a -= l; if a >= l { a %= l } }
+        let b = if a + 1 == l { 0 } else { a + 1 };
+        self.ring[a] += (1.0 - f) * q;
+        self.ring[b] += f * q;
     }
 
     /// Clear the acoustic state (after a numerical blow-up); fingering and parameters stay.
@@ -1789,7 +1972,7 @@ impl Engine {
         self.lvx = 0.0;
         self.bz_rad.iter_mut().for_each(|x| *x = 0.0);
         self.bz_p.iter_mut().for_each(|x| *x = 0.0);
-        self.bz_s = self.bz_t as f64 - BZ_T0;
+        self.bz_s = self.bz_t as f64 - self.bz_t0;
         self.mx = 0.0;
         self.mv = 0.0;
         self.mu_flow = 0.0;
@@ -1860,14 +2043,21 @@ pub struct Player {
     voicing: f64,
     lowv: f64,
     settle: f64,
+    /// The engine's time step.
+    dt: f64,
+    /// The settle rate for one step (an exponential), kept for the setting it was worked out for.
+    settle_memo: (f64, f64),
     /// On a palm-key note (set by the voice), and its smoothed value.
     palm: bool,
     palmv: f64,
 }
 
 impl Player {
-    pub fn new(par: &Params) -> Player {
-        Player { par: par.clone(), breath: 0.0, lip: 0.0, smooth: 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp(), voicing: 0.0, lowv: 0.0, settle: 0.0, palm: false, palmv: 0.0, emb: [1.0; 3], embv: [1.0; 3], note_emb: None, emb_lipv: 1.0, auto: [1.0; 3], auto_lip: 1.0, auto_lipv: 1.0 }
+    pub fn new(par: &Params) -> Player { Player::new_at(par, DT) }
+
+    /// For an engine with time step `dt` (Engine::dt).
+    pub fn new_at(par: &Params, dt: f64) -> Player {
+        Player { dt, par: par.clone(), breath: 0.0, lip: 0.0, smooth: 1.0 - (-dt / (par.breath_ms.max(0.1) / 1000.0)).exp(), voicing: 0.0, lowv: 0.0, settle: 0.0, settle_memo: (f64::NAN, 0.0), palm: false, palmv: 0.0, emb: [1.0; 3], embv: [1.0; 3], note_emb: None, emb_lipv: 1.0, auto: [1.0; 3], auto_lip: 1.0, auto_lipv: 1.0 }
     }
 
     /// Breath b in 0..1: below 0.2 the pressure rises to the pp setting; 0.2 → pp, 0.6 → mf, 1.0 → ff.
@@ -1911,7 +2101,7 @@ impl Player {
 
     pub fn set_params(&mut self, par: &Params) {
         self.par = par.clone();
-        self.smooth = 1.0 - (-DT / (par.breath_ms.max(0.1) / 1000.0)).exp();
+        self.smooth = 1.0 - (-self.dt / (par.breath_ms.max(0.1) / 1000.0)).exp();
     }
 
     #[inline]
@@ -1949,7 +2139,8 @@ impl Player {
         let a = Self::drive_for(&self.par, self.breath, self.lip, false);
         let mut b = Self::drive_for(&self.par, self.breath, self.lip, true);
         if vented && self.breath > 0.05 {
-            self.settle += (1.0 - (-DT / (self.par.vent_settle_ms.max(1.0) / 1000.0)).exp()) * (1.0 - self.settle);
+            if self.settle_memo.0 != self.par.vent_settle_ms { self.settle_memo = (self.par.vent_settle_ms, 1.0 - (-self.dt / (self.par.vent_settle_ms.max(1.0) / 1000.0)).exp()) }
+            self.settle += self.settle_memo.1 * (1.0 - self.settle);
         } else {
             self.settle = 0.0;
         }

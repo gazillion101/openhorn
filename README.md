@@ -1,10 +1,13 @@
 # Openhorn
 
-A physical model of a saxophone that you play from a wind controller, in real time.
+Physical models of wind instruments that you play from a wind controller, in real time: four saxophones, clarinet,
+oboe, duduk, flute, kaval, ney, quena, pan flute, two recorders, a fujara, trumpet, trombone, French horn and tuba.
+It began with the saxophone, which is still the most worked on.
 
-The horn is simulated as an air column: a conical bore with tone holes, a bell, a mouthpiece and a reed, solved
-sample by sample. Notes are played the way the instrument plays them, by opening holes and blowing, so slurs,
-attacks, octave breaks and breath noise come out of the physics instead of being added afterwards.
+Each instrument is simulated as an air column: its bore with the tone holes, the bell, the mouthpiece, and the reed,
+the lips or the jet of air that drives it, solved sample by sample. Notes are played the way the instrument plays
+them, by opening holes and blowing, so slurs, attacks, register breaks and breath noise come out of the physics
+instead of being added afterwards. No samples, no oscillators.
 
 **Try it in your browser: https://openhorn.pixtorium.com** (no installation; play the on-screen keyboard, or connect a
 MIDI wind controller in Chrome or Edge).
@@ -14,17 +17,22 @@ MIDI wind controller in Chrome or Edge).
 [macOS, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.zip) ·
 Linux: build from source, below.
 Both are signed; the macOS one is notarized by Apple. Any MIDI wind controller or keyboard that is
-plugged in is used; without one, the on-screen keyboard plays.
-Instrument and preset are chosen from one menu: first the instrument (four saxophones, a clarinet, a duduk, a flute, a kaval, a ney, a quena, a pan flute, an oboe (provisional, `synth/cone/measured/oboe/README.md`), a baroque and a renaissance recorder, a fujara played as an overtone flute without fingering (`synth/cone/measured/fujara/README.md`), drafts of a trumpet, a trombone, a French horn and a tuba), then one of its
+plugged in is used; without one, the on-screen keyboard plays. Which MIDI input, how the controller sends its breath
+(breath controller, expression, volume or channel pressure: the first start asks), the sound card and the engine's
+rate are chosen on the Audio tab.
+Instrument and preset are chosen from one menu: first the instrument (four saxophones, a clarinet, a duduk, a flute, a kaval, a ney, a quena, a pan flute, an oboe (provisional, `synth/cone/measured/oboe/README.md`), a baroque and a renaissance recorder, a fujara played as an overtone flute without fingering (`synth/cone/measured/fujara/README.md`), a trumpet, a trombone, a French horn and a tuba (`synth/cone/measured/brass/README.md`)), then one of its
 preset tones (`rt/presets/`). Each preset is a starting position for the same controls, and every control keeps working
 from it. Each instrument brings its own pages of controls (player, horn, tuning); effects, EQ, room and audio follow.
 
 How it was built: [A physical model of saxophone](https://www.igorplotnikov.com/p/a-physical-model-of-saxophone). More writing by the author: https://igorplotnikov.com
 
-Status: research prototype. Four horns on measured bores (alto, the most worked on; soprano, tenor and baritone with
-the alto's reed scaled to them), two registers and palm keys, fingered as a real saxophone, playable live from a Yamaha WX5 over MIDI, or
-from the on-screen keyboard with no instrument at all. A clarinet in B flat (two registers a twelfth apart, no altissimo
-fingerings yet) was added from published measurements; it is the newest and least worked on. It is not finished, and the known faults are listed below.
+Status: research prototype, version 0.5.0 a preview (what changed and what is still wrong: "Changes in 0.5.0" below).
+The saxophones stand on measured bores (alto, the most worked on; soprano, tenor and baritone with the alto's reed
+scaled to them), with two registers and palm keys, fingered as a real saxophone. The clarinet, flute, kaval, ney and
+recorders are built from published measurements or makers' tables; the brass on measured tubes with lips after Adachi
+and Sato; the oboe, duduk, quena and pan flute are provisional. Each instrument's own notes say what is measured and
+what is ours. Playable live from any wind controller over MIDI (developed on a Yamaha WX5), or from the on-screen
+keyboard with no instrument at all. It is not finished, and the known faults are listed below.
 
 ## Background
 
@@ -61,6 +69,7 @@ their code or voice data.
 | `rt/` | Rust real-time engine. `play` and `gui` play live from MIDI; `render` and `replay` render offline. Model files are `rt/alto_v*.json`. |
 | `synth/cone/` | Python reference of the same model (`alto.py`), and the fit of its reed, loss and bore parameters to recordings of a real alto (`fit.py`). The Rust engine is checked against it sample by sample. `measured/` holds the measured bore and the tools that turn it into a horn. |
 | `synth/takes/` | Playability tests: a generated etude and replays of recorded performances, judged for wrong notes. |
+| `synth/tone_match/` | Fitting a preset to a recording of a player (the recordings themselves are not in the repository), and the checks of slurs, starts and loudness across voices. |
 | `docs/` | The web demo: the same engine compiled to WebAssembly (`rt/src/web.rs`), running in an audio worklet. `docs/deploy.sh` builds and uploads it. |
 | `spec/` | Rules the code must follow, written in Agda and compiled to an oracle that the tests ask (MIDI decoding, note to fingering, register and size rules). |
 | `hardware/mouthpiece/` | CAD sketch of an instrumented test mouthpiece (visualisation only). |
@@ -69,12 +78,16 @@ their code or voice data.
 
 ```
 cd rt
-cargo build --release
+cargo build --release --features single
 ./target/release/gui
 ```
 
-The GUI listens on a MIDI input if there is one. It expects breath on CC 2 and lip on pitch bend, as a WX5 sends
-them. Without a controller, play the keyboard at the bottom of the window with the mouse or the computer keys.
+`--features single` computes the air column in single precision: lighter, and what the released apps use. Without
+it the engine is in double precision and matches the Python reference to rounding.
+
+The GUI listens on a MIDI input if there is one (choose it on the Audio tab). Breath is read from CC 2 and the lip
+from pitch bend, as a WX5 sends them, unless another breath source is chosen there. Without a controller, play the
+keyboard at the bottom of the window with the mouse or the computer keys.
 `chain_natural.json` switches the effects off, apart from a little room reverb. `alto_v14.json` is the last
 straight-cone model, for comparison.
 
@@ -87,6 +100,52 @@ resonance, wall loss, the player's embouchure at three dynamics and the bore's e
 are then fitted so that the radiated spectrum, noise level and attack time match anechoic recordings of a real
 alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
 Instrument Samples.
+
+## Changes in 0.5.0 (2026-12-19, a preview)
+
+The app
+- A wind controller other than a WX5: the MIDI input is chosen on the Audio tab, and so is where the breath is read
+  from (breath controller, expression, volume or channel pressure). The first start asks: blow, and what the
+  controller sends is marked. `spec/WxControl.agda` `BreathFrom`.
+- The sound card and its driver are chosen on the Audio tab.
+- Volume at the top of the window, in decibels: up to 0 dB it only turns the finished sound down; above, it pushes the
+  sound into the output limiter, and "limiting" shows when the limiter is at work.
+- `<` and `>` beside the instrument selector step through the instrument's voices. The indicators at the top keep
+  their places.
+- Breath vibrato to pitch belongs to each voice (a preset's `vib`), not to the app.
+- Engine rate (Audio tab): automatic, 96 kHz or 48 kHz. Automatic runs the brass at 48 kHz, where the pitch moves
+  10 cents at most and the tone hardly at all, for a third of the work; the other instruments go out of tune there
+  (13 to 38 cents: their tuning was made at 96 kHz) and stay at 96. The soprano cannot run at 48 kHz at all.
+- The engine is lighter: the recorders take a third of what they did, the others 10 to 30 % less
+  (`rt/src/bin/bench.rs` measures every instrument across its range).
+
+Notes outside an instrument's range (`spec/WxControl.agda` `place`)
+- Under the lowest note the lowest fingering is kept and the horn made larger by the semitones missing; above the top
+  note of flute, kaval, ney, quena, the recorders, clarinet and trumpet the top fingering is kept on a smaller horn.
+  Before, both were folded by octaves onto another fingering, with a jump in tone and level at the edge. The fujara
+  and, above the top, the saxophones, oboe and the others keep the octaves.
+
+Instruments (new files; the earlier ones are kept)
+- `alto_v29`: note 67 no longer drops an octave when slurred to. `tenor_v13`: sounding 54 and 55 in tune (they were
+  up to 53 cents flat), 47 no longer jumps up, the low notes take more mouthpiece. `clarinet_v2`: breath noise a
+  quarter. `flute_v3`, `ney_v3`: half the jet noise (flute) and an even level across the register break.
+- `trumpet_v3`, `trombone_v3`: lips that shut fully (see `synth/cone/measured/brass/README.md`).
+
+Presets
+- Brass, recorders, flutes, kavals, neys and quenas fitted again on the instruments as built; clarinet "Dark" and
+  the quenas from the instrument up. A room on the presets that had none. Breath noise at -50 dB on the recorders.
+- The loudness of the voices was evened at a medium breath where that does not push the loud end into the limiter
+  (`synth/tone_match/even.py`).
+
+Still wrong
+- The tenor's low register is not as steady as a real tenor's, and its first note of the upper register (sounding
+  60) loses its pitch on about a tenth of hard-blown notes. The tube matches the measured tenor; the fault is in the
+  reed and player.
+- Run twice as fine (192 kHz) the saxophones come out 4 to 8 cents flatter: their model depends on the time step
+  more than the other instruments' do.
+- The oboe's top note sounds about 800 cents flat. Soprano 85 and 86 slur badly at a hard breath on some presets.
+- Presets against their recordings are matched in tone balance only: not in vibrato, attack or room.
+- Windows: no ASIO driver. Nothing in this version has been played on Windows or macOS before the release.
 
 ## Known faults (models `alto_v24`, `soprano_v7`, `tenor_v7`, `baritone_v3`)
 

@@ -196,17 +196,26 @@ pub const MAX_UP: i32 = 3;
 pub struct Place {
     pub on_horn: u8,
     pub oct: i32,
+    /// Semitones the horn is made larger still, for a note under its lowest (spec `Place.down`).
+    pub down: u8,
+    /// Semitones the horn is made smaller, for a note above its top on the kinds that do not fold (spec `Place.up`).
+    pub up: u8,
 }
 
 /// `top`: the horn's top note (`top_note`).
 pub fn place(kind: Kind, note: u8, top: u8) -> Place {
     let low = kind.low_note() as i32;
     let mut n = note as i32;
+    // under the lowest note: its fingering, on a horn made larger by the semitones missing (at most 8 times; spec `place`)
+    if n < low && kind != Kind::Fujara { return Place { on_horn: low as u8, oct: 0, down: (low - n).min(MAX_UP * 12) as u8, up: 0 } }
+    // above the top note, on the kinds whose top note carries it: its fingering, on a horn made smaller by the semitones missing (at most 4 times)
+    if n > top as i32 && !folds_above(kind) { return Place { on_horn: top, oct: 0, down: 0, up: (n - top as i32).min(MAX_DOWN * 12) as u8 } }
     let mut oct = 0;
     while n > top as i32 && oct < MAX_DOWN {
         n -= 12;
         oct += 1;
     }
+    // the fujara keeps the octaves under its lowest key (spec `foldsUnder`)
     while n < low && oct > -MAX_UP {
         n += 12;
         oct -= 1;
@@ -218,7 +227,13 @@ pub fn place(kind: Kind, note: u8, top: u8) -> Place {
     while n < low {
         n += 12;
     }
-    Place { on_horn: n as u8, oct }
+    Place { on_horn: n as u8, oct, down: 0, up: 0 }
+}
+
+/// Does a note above the top note come from a lower fingering on a horn octaves smaller (spec `foldsAbove`)? The
+/// others keep the top note's fingering on a horn a few semitones smaller.
+pub fn folds_above(kind: Kind) -> bool {
+    !matches!(kind, Kind::Flute | Kind::Kaval | Kind::Ney | Kind::Quena | Kind::Recorder | Kind::Ganassi | Kind::Clarinet | Kind::Trumpet)
 }
 
 /// Open tone holes (counted from the bell) for a note on the horn: in the second register, those of the note one
@@ -338,17 +353,39 @@ pub enum Event {
     Ignored,
 }
 
-/// Decode one 3-byte MIDI message (channel ignored).
-pub fn decode(status: u8, d1: u8, d2: u8) -> Event {
-    match status >> 4 {
+/// Where the breath comes from (spec `BreathFrom`): a WX5 sends controller 2; other wind controllers send expression
+/// (controller 11), volume (controller 7) or channel pressure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BreathFrom { Cc2, Cc11, Cc7, Pressure }
+impl BreathFrom {
+    pub const ALL: [BreathFrom; 4] = [BreathFrom::Cc2, BreathFrom::Cc11, BreathFrom::Cc7, BreathFrom::Pressure];
+    /// Is this message (its kind, the status's upper half, and first data byte) the breath? (spec `isBreath`)
+    pub fn is_breath(self, kind: u8, d1: u8) -> bool {
+        match self {
+            BreathFrom::Cc2 => kind == 11 && d1 == 2,
+            BreathFrom::Cc11 => kind == 11 && d1 == 11,
+            BreathFrom::Cc7 => kind == 11 && d1 == 7,
+            BreathFrom::Pressure => kind == 13,
+        }
+    }
+}
+
+/// Decode one MIDI message (channel ignored), the breath read from `from` (spec `decodeFrom`). A channel-pressure
+/// message has one data byte: give it as d1 (d2 is not looked at).
+pub fn decode_from(from: BreathFrom, status: u8, d1: u8, d2: u8) -> Event {
+    let kind = status >> 4;
+    match kind {
         9 if d2 == 0 => Event::NoteOff { key: d1 },
         9 => Event::NoteOn { key: d1, vel: d2 },
         8 => Event::NoteOff { key: d1 },
-        11 if d1 == 2 => Event::Breath(d2),
+        _ if from.is_breath(kind, d1) => Event::Breath(if kind == 13 { d1 } else { d2 }),
         14 => Event::Bend(((d2 as i32) * 128 + d1 as i32 - 8192) as i16),
         _ => Event::Ignored,
     }
 }
+
+/// Decode one 3-byte MIDI message as a WX5 sends it: breath on controller 2 (spec `decode`).
+pub fn decode(status: u8, d1: u8, d2: u8) -> Event { decode_from(BreathFrom::Cc2, status, d1, d2) }
 
 /// The fingered note after an event: it follows the last note-on; nothing else moves the keys.
 pub fn fingered(state: Option<u8>, ev: Event) -> Option<u8> {

@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use openhorn_rt::chain::{self, ChainParams};
 use openhorn_rt::check;
-use openhorn_rt::control::{decode, fingered, holes, place, vent, Event, Kind};
+use openhorn_rt::control::{decode_from, fingered, holes, place, vent, BreathFrom, Event, Kind};
 use openhorn_rt::engine::{air, Bore, Model, Params, Player, DX};
 use openhorn_rt::voice::Voice;
 
@@ -86,6 +86,9 @@ struct Preset {
     resize: i32,
     /// Breath sensitivity for this preset ("breath_gain"; none: 1). A preset fitted to a recording has the recording's
     /// soft-to-loud on breath 60 to 124; played breath is mostly 30 to 70. Ours, to confirm (2026-12-07).
+    /// Breath vibrato to pitch for this voice ("vib": cents per 10 % swing of the breath; none: 0). It belongs to the
+    /// voice, not to the app (owner, 2026-12-19: "makes no sense global").
+    vib: i32,
     breath_pct: i32,
     params: serde_json::Value,
     /// The horn's own values a preset may set: "out_lp_hz" (how dark it is heard), "hole_nl" (loss at the holes) and
@@ -230,6 +233,11 @@ struct App {
     buffer: u32,
     /// The outputs the chosen driver offers (Audio tab), read when the tab is first shown and on Refresh.
     out_devs: Option<Vec<(String, String)>>,
+    /// The MIDI inputs listed for the selector.
+    midi_ports: Option<Vec<String>>,
+    /// First run: ask how the controller sends its breath. `asked_pick`: the user has chosen by hand, so what is detected no longer moves the choice.
+    ask_breath: bool,
+    asked_pick: bool,
     fft: Arc<dyn rustfft::Fft<f32>>,
     /// The start check (Horn tab): the one running or last run, if any.
     check: Option<Arc<CheckJob>>,
@@ -334,9 +342,9 @@ const SLIDER_W: f32 = 190.0;
 /// What a control does, shown when the pointer rests on it.
 fn help(label: &str) -> &'static str {
     match label {
-        "volume" => "Loudness at the speakers. Does not change the sound.",
+        "volume" => "How loud the instrument is (also at the top of the window). The output passes a limiter after it: past the point where 'limiting' shows at the top, more volume squeezes the loud end.",
         "lip bend (semitones)" => "How far the lip sensor bends the pitch at full travel.",
-        "breath vibrato to pitch (cents per 10% swing)" => "Turns a diaphragm vibrato into a pitch vibrato, as a jaw makes on a reed. The quick pulsing of the breath bends the pitch by this much for each tenth the breath swings; the slow rise and fall of a phrase does not. 0 is off. Negative makes the pitch fall as the breath pulses up.",
+        "breath vibrato (cents)" => "Cents of pitch for each 10 % the breath swings. Part of the voice: each preset has its own, and saving a preset keeps it. Turns a diaphragm vibrato into a pitch vibrato, as a jaw makes on a reed. The quick pulsing of the breath bends the pitch by this much for each tenth the breath swings; the slow rise and fall of a phrase does not. 0 is off. Negative makes the pitch fall as the breath pulses up.",
         "breath sensitivity (%)" => "The breath that arrives is multiplied by this before it blows the horn. Presets fitted to a recording set it above 100, so that ordinary breath reaches the recording's loud playing.",
         "transpose (key to sounding note)" => "Semitones from the MIDI note a key sends to the note that sounds. A wind controller sends each fingering an octave below where a saxophone writes it, so an alto is +3 (written to sounding would be -9).",
         "horn size (semitones from as built)" => "Scales the whole horn. Negative makes a larger, lower instrument; 0 is the instrument as it was measured.",
@@ -793,6 +801,23 @@ fn style(ctx: &egui::Context) {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        if self.ask_breath {
+            // until chosen by hand, follow what the controller is heard to send
+            if !self.asked_pick {
+                if let Some((i, _)) = BREATH_SEEN.iter().map(|c| c.load(Ordering::Relaxed)).enumerate().filter(|(_, c)| *c > 8).max_by_key(|(_, c)| *c) { BREATH_FROM.store(i as u32, Ordering::Relaxed) }
+            }
+            let mut done = false;
+            egui::Window::new("Your wind controller").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
+                ui.label("Wind controllers send the breath in different ways. Blow into yours now: the way it uses is marked and chosen.");
+                ui.label(format!("MIDI input: {}", self.midi_name));
+                ui.add_space(6.0);
+                if breath_choice(ui) { self.asked_pick = true }
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new("You can change this, and the MIDI input, on the Audio tab.").small().color(egui::Color32::from_gray(140)));
+                if ui.button("Done").clicked() { done = true }
+            });
+            if done { self.ask_breath = false; self.remember() }
+        }
         let sh = self.sh.clone();
         let note = sh.note.load(Ordering::Relaxed);
         let breath = sh.breath.load(Ordering::Relaxed) as f32 / 127.0;
@@ -848,6 +873,15 @@ impl eframe::App for App {
                         } else { entry(ui, i, ins.name) }
                     }
                 }).response.on_hover_text("Choose an instrument, then one of its presets. A preset is a starting position for the same knobs: every knob keeps working from it.");
+                // step to the previous or the next voice of this instrument (owner, 2026-12-19), round and round; to the right of the selector
+                {
+                    let voices: Vec<usize> = (0..self.presets.len()).filter(|&j| if j == 0 { self.instruments[self.inst].id != "soprano" } else { self.presets[j].inst == Some(self.inst) }).collect();
+                    let at = voices.iter().position(|&j| j == self.preset).unwrap_or(0);
+                    if voices.len() > 1 {
+                        if ui.button(egui::RichText::new("<").size(18.0)).on_hover_text("The previous voice of this instrument.").clicked() { pick = Some((self.inst, voices[(at + voices.len() - 1) % voices.len()])) }
+                        if ui.button(egui::RichText::new(">").size(18.0)).on_hover_text("The next voice of this instrument.").clicked() { pick = Some((self.inst, voices[(at + 1) % voices.len()])) }
+                    }
+                }
                 if pick.is_none() { pick = self.restore.take() }
                 if let Some((i, j)) = pick {
                     self.choose(i, j);
@@ -861,15 +895,35 @@ impl eframe::App for App {
                         self.chain.enabled = bare;
                         top_chain_changed = true;
                     }
+                    // the volume where it is always seen (owner, 2026-12-19: "there is no volume AT ALL"); it was only on the EQ tab
+                    ui.add_space(12.0);
+                    let level = (self.volume / VOLUME_0DB).min(1.0);
+                    let limiting = self.peak_hold / level > 0.76;       // the output is tanh(drive x sound): above 1 before it, 0.76 after
+                    ui.add_sized([64.0, 18.0], egui::Label::new(egui::RichText::new(if limiting { "limiting" } else { "" }).small().color(egui::Color32::from_rgb(240, 160, 90))))
+                        .on_hover_text("The loudest moments are being held back by the output limiter: playing harder adds less loudness. That is part of each voice's sound at 0 dB; above 0 dB it grows.");
+                    // in decibels, so that equal steps of the slider are equal steps of loudness
+                    let mut db = 20.0 * (self.volume / VOLUME_0DB).log10();
+                    if ui.add(egui::Slider::new(&mut db, -40.0..=10.0).fixed_decimals(0).suffix(" dB"))
+                        .on_hover_text("How loud the instrument is. Up to 0 dB it only turns the sound down and changes nothing else. Above 0 dB it is louder at the cost of the loud end, which the limiter squeezes. For more loudness without that, raise the computer's own volume.").changed() {
+                        self.volume = (VOLUME_0DB * 10f64.powf(db / 20.0)).clamp(0.03, 10.0);
+                        sh.volume.store(self.volume.to_bits(), Ordering::Relaxed);
+                        self.remember();
+                    }
+                    ui.label("Volume");
                 });
             });
             ui.horizontal(|ui| {
                 let names = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
                 let txt = if note == 255 { "note --".to_string() } else {
                     let pl = place(self.model.kind, (note as i32 - self.size()).clamp(0, 127) as u8, self.model.top());
-                    format!("{}{}  (note {}{})", names[note as usize % 12], note as i32 / 12 - 1, note, if pl.oct != 0 { format!(", octave {:+}", pl.oct) } else { String::new() })
+                    format!("{:<2}{}  (note {:>3}{})", names[note as usize % 12], note as i32 / 12 - 1, note, if pl.oct != 0 { format!(", octave {:+}", pl.oct) } else if pl.down != 0 { format!(", horn {} semitones larger", pl.down) } else if pl.up != 0 { format!(", horn {} semitones smaller", pl.up) } else { String::new() })
                 };
-                ui.monospace(txt);
+                // every indicator in its own fixed place (owner, 2026-12-19: "otherwise one can't read them"): the note and
+                // the tuner each get a cell wide enough for their longest text, filled or not, so the meters never move
+                let cell = |ui: &mut egui::Ui, w: f32, add: &mut dyn FnMut(&mut egui::Ui)| {
+                    ui.allocate_ui_with_layout(egui::vec2(w, ui.spacing().interact_size.y), egui::Layout::left_to_right(egui::Align::Center), |ui| { ui.set_min_width(w); ui.set_max_width(w); add(ui) });
+                };
+                cell(ui, 330.0, &mut |ui| { ui.add(egui::Label::new(egui::RichText::new(txt.clone()).monospace()).truncate()); });
                 // the tuner: the pitch that actually leaves the engine, against the note asked for
                 if self.tuner_at.elapsed().as_millis() >= 150 {
                     self.tuner_at = std::time::Instant::now();
@@ -885,21 +939,25 @@ impl eframe::App for App {
                         println!("tuner {} note {} breath {} bend {} hz {:.1} off {:+.2} semitones", self.instruments[self.inst].name, note, sh.breath.load(Ordering::Relaxed), sh.bend.load(Ordering::Relaxed), self.tuner_hz, st);
                     }
                 }
-                if self.tuner_hz > 0.0 && note != 255 {
-                    let st = 12.0 * (self.tuner_hz / (440.0 * 2f64.powf((note as f64 - 69.0) / 12.0))).log2();
-                    let near = st.round();
-                    let c = (st - near) * 100.0;
-                    let col = if near == 0.0 && c.abs() < 10.0 { egui::Color32::from_rgb(120, 220, 140) } else { egui::Color32::from_rgb(240, 160, 90) };
-                    ui.label(egui::RichText::new(if near == 0.0 { format!("measured {:.1} Hz: {:+.0} cents", self.tuner_hz, c) } else { format!("measured {:.1} Hz: {:+.0} semitones {:+.0} cents", self.tuner_hz, near, c) }).monospace().color(col))
-                        .on_hover_text("The pitch measured from the sound itself, against the note asked for.");
-                }
+                let (tuner_hz, show) = (self.tuner_hz, self.tuner_hz > 0.0 && note != 255);
+                cell(ui, 370.0, &mut |ui| {
+                    if show {
+                        let st = 12.0 * (tuner_hz / (440.0 * 2f64.powf((note as f64 - 69.0) / 12.0))).log2();
+                        let near = st.round();
+                        let c = (st - near) * 100.0;
+                        let col = if near == 0.0 && c.abs() < 10.0 { egui::Color32::from_rgb(120, 220, 140) } else { egui::Color32::from_rgb(240, 160, 90) };
+                        // numbers in fixed-width fields, so the digits stay put as they change
+                        ui.add(egui::Label::new(egui::RichText::new(if near == 0.0 { format!("measured {:7.1} Hz: {:+4.0} cents", tuner_hz, c) } else { format!("measured {:7.1} Hz: {:+4.0} cents {:+3.0} semitones", tuner_hz, c, near) }).monospace().color(col)).truncate())
+                            .on_hover_text("The pitch measured from the sound itself, against the note asked for.");
+                    }
+                });
                 ui.separator();
                 ui.label("breath");
                 ui.add(egui::ProgressBar::new(breath).desired_width(120.0));
                 ui.label("lip");
                 ui.add(egui::ProgressBar::new((lip + 1.0) / 2.0).desired_width(80.0));
                 ui.label("out");
-                ui.add(egui::ProgressBar::new(self.peak_hold as f32).desired_width(120.0).text(format!("{:.0} dBFS", 20.0 * (self.peak_hold + 1e-9).log10())));
+                ui.add(egui::ProgressBar::new(self.peak_hold as f32).desired_width(120.0).text(egui::RichText::new(format!("{:4.0} dBFS", (20.0 * (self.peak_hold + 1e-9).log10()).max(-99.0))).monospace()));
             });
         });
 
@@ -1007,6 +1065,22 @@ impl eframe::App for App {
                         }
                     }
                 });
+                ui.horizontal(|ui| {
+                    ui.label("Engine rate");
+                    let before = ENGINE_RATE.load(Ordering::Relaxed);
+                    let mut now = before;
+                    egui::ComboBox::from_id_salt("enginerate").selected_text(RATE_NAMES[before as usize % 3]).show_ui(ui, |ui| {
+                        for (i, name) in RATE_NAMES.iter().enumerate() { ui.selectable_value(&mut now, i as u32, *name); }
+                    }).response.on_hover_text("How finely the physics is stepped. 96 kHz is what the instruments were built and tuned at. 48 kHz takes a third to a half of the work and is a little less exact: a few cents on the brass, more on the others. Automatic uses 48 kHz for the brass only. The sound restarts when you change it.");
+                    ui.label(egui::RichText::new(format!("now {} kHz", if engine_coarse(&self.model) == 1.0 { 96 } else { 48 })).small().color(egui::Color32::from_gray(140)));
+                    if now != before {
+                        ENGINE_RATE.store(now, Ordering::Relaxed);
+                        match build_stream(&sh, &self.model, &self.params, &self.chain, self.bend_range, self.buffer) {
+                            Ok(st) => { self._stream = st; self.status = format!("engine rate: {}", RATE_NAMES[now as usize % 3]); self.remember() }
+                            Err(e) => { self.status = format!("engine rate not changed: {e}"); ENGINE_RATE.store(before, Ordering::Relaxed) }
+                        }
+                    }
+                });
                 let load = sh.load.swap(0, Ordering::Relaxed);
                 // a buffer that took longer to compute than it lasts is a dropout: macOS does not report one (the counter stayed at 0 while long horns crackled)
                 {
@@ -1020,8 +1094,25 @@ impl eframe::App for App {
                 ui.label(egui::RichText::new(format!("audio load {:>3} %   dropouts {}   engine resets {}", load, sh.xruns.load(Ordering::Relaxed), sh.resets.load(Ordering::Relaxed))).color(if load > 100 { egui::Color32::from_rgb(230, 80, 60) } else { egui::Color32::from_gray(170) }));
                 ui.label(egui::RichText::new("Load is the share of real time the model needs. Dropouts count the times the sound card ran dry.").small().color(egui::Color32::from_gray(140)));
                 group(ui, "Controller");
-                ui.label(format!("MIDI input: {}", self.midi_name));
-                ui.label(egui::RichText::new("Breath is read from controller 2, the lip from pitch bend, as a WX5 sends them. Without a controller, use the keyboard at the bottom.").small().color(egui::Color32::from_gray(140)));
+                ui.horizontal(|ui| {
+                    ui.label("MIDI input");
+                    if self.midi_ports.is_none() { self.midi_ports = Some(midi_inputs()) }
+                    let mut pick: Option<String> = None;
+                    egui::ComboBox::from_id_salt("midiin").width(320.0).selected_text(self.midi_name.clone()).show_ui(ui, |ui| {
+                        for p in self.midi_ports.iter().flatten() { if ui.selectable_label(*p == self.midi_name, p).clicked() { pick = Some(p.clone()) } }
+                    });
+                    if ui.small_button("Refresh").on_hover_text("Look again for inputs (after plugging a controller in).").clicked() { self.midi_ports = None }
+                    if let Some(p) = pick {
+                        self._midi = None;                 // close the old input first
+                        match midi_open(&self.sh.clone(), &p, false) {
+                            Ok((c, n)) => { self._midi = c; self.midi_name = n; *MIDI_WANT.lock().unwrap() = p; self.remember() }
+                            Err(e) => self.midi_name = format!("none ({e})"),
+                        }
+                    }
+                });
+                ui.label("Breath is read from");
+                if breath_choice(ui) { self.remember() }
+                ui.label(egui::RichText::new("Wind controllers differ in how they send the breath; blow, and the one yours sends is marked. The lip (or bite) is read from pitch bend. Without a controller, use the keyboard at the bottom.").small().color(egui::Color32::from_gray(140)));
                 } else if self.tab == Panel::About {
                     ui.add_space(6.0);
                     ui.label(egui::RichText::new("OpenHorn").size(26.0).color(ACCENT).strong());
@@ -1060,14 +1151,14 @@ impl eframe::App for App {
                 group(ui, "EQ");
                 chain_changed |= eq_graph(ui, &mut c.eq);
                 group(ui, "Level");
-                if slider(ui, "volume", &mut self.volume, 0.1..=10.0, true) { sh.volume.store(self.volume.to_bits(), Ordering::Relaxed) }
+                ui.label(egui::RichText::new("The volume is at the top of the window.").small().color(egui::Color32::from_gray(140)));
                 chain_changed |= slider(ui, "chain gain", &mut c.gain, 0.05..=4.0, true);
                 chain_changed |= slider(ui, "louder with breath (dB)", &mut c.dyn_db, 0.0..=30.0, false);
                 chain_changed |= slider(ui, "brighter as the breath swells (dB)", &mut c.swell_db, 0.0..=60.0, false);
                 } else if !room {
                 chain_changed |= ui.checkbox(&mut c.enabled, "enabled").on_hover_text("Off: the bare instrument, no effects, EQ or room.").changed();
                 group(ui, "Vibrato from the breath");
-                row(ui, "breath vibrato to pitch (cents per 10% swing)", &mut self.vib, -60..=60, false);
+                row(ui, "breath vibrato (cents)", &mut self.vib, -15..=15, false);
                 group(ui, "Enhancer (adds overtones)");
                 chain_changed |= slider(ui, "drive", &mut c.enh_drive, 0.0..=20.0, false);
                 chain_changed |= slider(ui, "drive from breath", &mut c.enh_drive_breath, 0.0..=100.0, false);
@@ -1393,6 +1484,9 @@ impl App {
         if j == 0 {
             if let Some(room) = self.presets.iter().find(|p| p.inst == Some(i) && p.name == "Room") {
                 self.chain = ChainParams { rev_mix: 0.0, echo_mix: 0.0, ..room.chain.clone() };
+            } else if let Some(db) = serde_json::from_str::<serde_json::Value>(include_str!("../../plain_levels.json")).ok().and_then(|v| v[self.instruments[i].id].as_f64()) {
+                // as loud as the other voices (owner, 2026-12-19; synth/tone_match/even.py measures the dB)
+                self.chain.gain *= 10f64.powf(db / 20.0);
             }
         }
         self.transpose = pr.transpose.unwrap_or(self.instruments[i].transpose);
@@ -1408,6 +1502,8 @@ impl App {
         sh.lip_on.store(self.lip_on, Ordering::Relaxed);
         self.resize = pr.resize;
         self.breath_pct = pr.breath_pct;
+        self.vib = pr.vib;
+        sh.vib.store(self.vib, Ordering::Relaxed);
         let mut model = self.instruments[i].model.clone();
         if let Some(v) = pr.model["out_lp_hz"].as_f64() { model.out_lp_hz = v.clamp(200.0, 20000.0) }
         if let Some(v) = pr.model["hole_nl"].as_f64() { model.hole_nl = v.clamp(0.0, 5.0) }
@@ -1454,7 +1550,7 @@ impl App {
     fn remember(&mut self) {
         let v = serde_json::json!({ "instrument": self.instruments[self.inst].id, "preset": if self.preset == 0 { "" } else { self.presets[self.preset].name.as_str() },
             "lip": self.lip, "volume": self.volume, "bend_range": self.bend_range, "fine": self.fine, "bare": !self.chain.enabled,
-            "audio_driver": OUT.lock().unwrap().0.clone(), "audio_output": OUT.lock().unwrap().1.clone() }).to_string();
+            "audio_driver": OUT.lock().unwrap().0.clone(), "audio_output": OUT.lock().unwrap().1.clone(), "midi_input": MIDI_WANT.lock().unwrap().clone(), "breath_from": BREATH_IDS[BREATH_FROM.load(Ordering::Relaxed) as usize % 4], "engine_rate": RATE_IDS[ENGINE_RATE.load(Ordering::Relaxed) as usize % 3] }).to_string();
         if v == self.remembered { return }
         let _ = std::fs::create_dir_all(format!("{}/..", self.user_dir)).and_then(|_| std::fs::write(format!("{}/../last.json", self.user_dir), &v));
         self.remembered = v;
@@ -1478,6 +1574,7 @@ impl App {
         v["transpose"] = serde_json::json!(self.transpose);
         v["resize"] = serde_json::json!(self.resize);
         v["breath_gain"] = serde_json::json!(self.breath_pct as f64 / 100.0);
+        v["vib"] = serde_json::json!(self.vib);
         v["params"] = params.clone();
         v["model"] = model.clone();
         let file: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' }).collect();
@@ -1486,7 +1583,7 @@ impl App {
             .and_then(|_| serde_json::to_string_pretty(&v).map_err(|e| e.to_string()))
             .and_then(|s| std::fs::write(&path, s).map_err(|e| e.to_string()));
         if let Err(e) = w { return format!("save failed: {path}: {e}") }
-        let pr = Preset { name: name.to_string(), chain: self.chain.clone(), transpose: Some(self.transpose), resize: self.resize, breath_pct: self.breath_pct, params, model, inst: Some(self.inst) };
+        let pr = Preset { name: name.to_string(), chain: self.chain.clone(), transpose: Some(self.transpose), resize: self.resize, breath_pct: self.breath_pct, vib: self.vib, params, model, inst: Some(self.inst) };
         match (1..self.presets.len()).find(|&j| self.presets[j].name == name && self.presets[j].inst == Some(self.inst)) {
             Some(j) => { self.presets[j] = pr; self.preset = j }
             None => { self.presets.push(pr); self.preset = self.presets.len() - 1 }
@@ -1671,7 +1768,9 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
     let ch = cfg.channels as usize;
     let (mut vb_fast, mut vb_slow, mut vb_on) = (0.0f64, 0.0f64, 0.0f64);
     let mut kp = KeyPlayer::default();
-    let mut voice = Voice::new(model, 3.0, bend_range, ChainParams { match_bare: true, ..chain.clone() });
+    let coarse = engine_coarse(model);
+    println!("engine: {} kHz", if coarse == 1.0 { 96 } else { 48 });
+    let mut voice = Voice::new_at(model, 3.0, bend_range, ChainParams { match_bare: true, ..chain.clone() }, coarse);
     voice.set_params(params);
     voice.rate = 48000.0 / cfg.sample_rate.0 as f64;
     let s3 = sh.clone();
@@ -1724,7 +1823,10 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
             voice.extra = if vib == 0.0 { 0.0 } else { (gate * vib / 100.0 * (vb_fast - vb_slow) / vb_slow.max(0.1) / 0.1).clamp(-1.0, 1.0) };
             let (b, lip, g) = if keys { let (kb, cents, g, t) = kp.step(raw, key, dt, kvib, klung, reed); voice.set_tongue(t); ((kb * pct).min(1.0), lip0 + cents / 200.0, g) } else { (b, lip0, 1.0) };
             let (l, r) = voice.sample_stereo(b, lip);
-            let (l, r) = ((l * volume * g).tanh(), (r * volume * g).tanh());
+            // Volume: up to 3 (0 dB, where the app starts) it only turns the finished sound down, after the limiter, so the
+            // sound itself does not change; above, it pushes the sound harder into the limiter (louder, the loud end squeezed)
+            let (drive, level) = if volume >= VOLUME_0DB { (volume, 1.0) } else { (VOLUME_0DB, volume / VOLUME_0DB) };
+            let (l, r) = ((l * drive * g).tanh() * level, (r * drive * g).tanh() * level);
             pk = pk.max(l.abs()).max(r.abs());
             fr.fill(0.0);
             if ch == 1 { fr[0] = (0.5 * (l + r)) as f32 } else { fr[0] = l as f32; fr[1] = r as f32 }
@@ -1745,9 +1847,114 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
     Ok(stream)
 }
 
+/// The MIDI inputs there are now, loop-backs left out.
+fn midi_inputs() -> Vec<String> {
+    midir::MidiInput::new("openhorn-list").map(|m| m.ports().iter().filter_map(|p| m.port_name(p).ok()).filter(|n| !n.contains("Through")).collect()).unwrap_or_default()
+}
+/// Listen to the MIDI input whose name contains `want`; with `any`, failing that, to the first input that is not a loop-back.
+fn midi_open(sh: &Arc<Shared>, want: &str, any: bool) -> Result<(Option<midir::MidiInputConnection<()>>, String), String> {
+    let midi = midir::MidiInput::new("openhorn-gui").map_err(|e| e.to_string())?;
+    let ports = midi.ports();
+    // the named input; with no name asked for, any input that is not a loop-back ("Through")
+    let found = ports.iter().find(|p| !want.is_empty() && midi.port_name(p).map(|n| n.contains(want)).unwrap_or(false))
+        .or_else(|| if any { ports.iter().find(|p| midi.port_name(p).map(|n| !n.contains("Through")).unwrap_or(false)) } else { None }).cloned();
+    // a keyboard sends no breath: until the device has sent breath (CC 2), its held keys blow at a fixed breath
+    let (mut wind, mut down): (bool, Vec<u8>) = (false, Vec::new());
+    let s2 = sh.clone();
+    let mut state: Option<u8> = None;
+    // no instrument connected: the on-screen keyboard still plays
+    Ok(match found {
+        None => (None, format!("none (no input containing {want:?}): play the keyboard below")),
+        Some(port) => {
+            let name = midi.port_name(&port).map_err(|e| e.to_string())?;
+            let c = midi.connect(&port, "openhorn-in", move |_, msg, _| {
+                // a channel-pressure message has one data byte
+                let whole: Option<[u8; 3]> = if msg.len() == 3 && msg[0] >= 0x80 && msg[0] < 0xF0 { Some([msg[0], msg[1], msg[2]]) } else if msg.len() == 2 && msg[0] >> 4 == 13 { Some([msg[0], msg[1], 0]) } else { None };
+                if let Some(msg) = whole {
+                    // which of the possible breath sources this controller uses (shown where the source is chosen)
+                    for (i, f) in BreathFrom::ALL.iter().enumerate() {
+                        if f.is_breath(msg[0] >> 4, msg[1]) && (if msg[0] >> 4 == 13 { msg[1] } else { msg[2] }) > 0 { BREATH_SEEN[i].fetch_add(1, Ordering::Relaxed); }
+                    }
+                    // what the controller sent, with its time, so that a passage that went wrong can be played again offline (replay)
+                    println!("midi {:.4} {} {} {}", T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64(), msg[0], msg[1], msg[2]);
+                    let ev = decode_from(BreathFrom::ALL[BREATH_FROM.load(Ordering::Relaxed) as usize % 4], msg[0], msg[1], msg[2]);
+                    state = fingered(state, ev);
+                    if !wind {
+                        match ev {
+                            Event::Breath(_) => { wind = true; s2.kb_play.store(false, Ordering::Relaxed) }
+                            Event::NoteOn { .. } | Event::NoteOff { .. } => {
+                                down.retain(|k| *k != msg[1]);
+                                if msg[0] >> 4 == 9 && msg[2] > 0 { down.push(msg[1]) }
+                                match down.last() {
+                                    Some(k) => {
+                                        // velocity blows softer or harder around the keys' breath; a slur (a key under a held one) keeps the breath
+                                        if msg[0] >> 4 == 9 && msg[2] > 0 {
+                                            let base = s2.kb_base.load(Ordering::Relaxed) as f64;
+                                            s2.breath.store((base * (0.45 + 0.75 * msg[2] as f64 / 127.0)).clamp(10.0, 127.0) as u32, Ordering::Relaxed);
+                                        }
+                                        s2.kb_play.store(true, Ordering::Relaxed);
+                                        s2.key.store(*k as u32, Ordering::Relaxed);
+                                    }
+                                    None => s2.breath.store(0, Ordering::Relaxed),
+                                }
+                                return;
+                            }
+                            _ => {}
+                        }
+                    }
+                    match ev {
+                        Event::Breath(v) => { s2.kb_play.store(false, Ordering::Relaxed); s2.breath.store(v as u32, Ordering::Relaxed) }
+                        Event::Bend(v) => s2.bend.store(v as i32, Ordering::Relaxed),
+                        Event::NoteOn { .. } => {
+                            if let Some(k) = state { s2.key.store(k as u32, Ordering::Relaxed) }
+                        }
+                        Event::NoteOff { .. } | Event::Ignored => {}
+                    }
+                }
+            }, ()).map_err(|e| e.to_string())?;
+            (Some(c), name)
+        }
+    })
+}
+/// The MIDI input chosen in the app (part of its name; empty: any), kept for the next run.
+/// The volume at which the slider reads 0 dB: what the app has always started with.
+const VOLUME_0DB: f64 = 3.0;
+static MIDI_WANT: Mutex<String> = Mutex::new(String::new());
+/// The engine's rate (owner, 2026-12-19: "either automate the sampling, or have a manual selector that goes to 48 from
+/// 96"): 0 automatic, 1 always 96 kHz, 2 48 kHz wherever the horn can run at it.
+/// Ours, to confirm (2026-12-19), from each built-in horn played at both rates (every third note at two breaths; the
+/// brass and the flute every note at four): automatic takes 48 kHz for the brass only. There the pitch moves 4 to 10
+/// cents at most and the octave bands 0.7 to 3.8 dB, for a third of the work; on the saxophones 13 to 18 cents and up
+/// to 15 dB in a band, on clarinet, recorders, ney and pan flute 20 to 38 cents (their tuning tables were made at 96).
+static ENGINE_RATE: AtomicU32 = AtomicU32::new(0);
+const RATE_IDS: [&str; 3] = ["auto", "96", "48"];
+const RATE_NAMES: [&str; 3] = ["Automatic", "96 kHz (reference)", "48 kHz (economy)"];
+/// How coarse the engine runs for this horn (Engine::new_at): 2 is 48 kHz.
+fn engine_coarse(model: &Model) -> f64 {
+    let brass = matches!(model.kind, Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba);
+    let want = match ENGINE_RATE.load(Ordering::Relaxed) { 1 => 1.0, 2 => 2.0, _ => if brass { 2.0 } else { 1.0 } };
+    if model.coarse_ok(want) { want } else { 1.0 }
+}
+/// Where the breath is read from (an index into BreathFrom::ALL), and how many messages with a value above 0 each
+/// possible source has sent since the app started.
+static BREATH_FROM: AtomicU32 = AtomicU32::new(0);
+static BREATH_SEEN: [AtomicU32; 4] = [AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0)];
+const BREATH_IDS: [&str; 4] = ["cc2", "cc11", "cc7", "pressure"];
+const BREATH_NAMES: [&str; 4] = ["Breath controller (CC 2)", "Expression (CC 11)", "Volume (CC 7)", "Aftertouch (channel pressure)"];
+/// The choice of the breath's source, one line each; a source the controller is sending now is marked. -> changed
+fn breath_choice(ui: &mut egui::Ui) -> bool {
+    let was = BREATH_FROM.load(Ordering::Relaxed); let mut now = was;
+    for (i, name) in BREATH_NAMES.iter().enumerate() {
+        ui.horizontal(|ui| {
+            ui.radio_value(&mut now, i as u32, *name);
+            if BREATH_SEEN[i].load(Ordering::Relaxed) > 8 { ui.label(egui::RichText::new("your controller is sending this").small().color(ACCENT)); }
+        });
+    }
+    BREATH_FROM.store(now, Ordering::Relaxed); now != was
+}
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v28.json".into());
+    let model_path = args.iter().find(|a| a.ends_with(".json") && !a.contains("chain")).cloned().unwrap_or_else(|| "alto_v29.json".into());
     let chain_path = arg(&args, "--chain").unwrap_or_else(|| "chain.json".into());
     let buffer: u32 = arg(&args, "--buffer").map(|v| v.parse().unwrap()).unwrap_or(256);
     let want = arg(&args, "--midi").unwrap_or_else(|| "USB MIDI".into());
@@ -1785,17 +1992,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         (vec![Instrument { name, id, model: m, transpose, path: model_path.clone() }], 0)
     } else {
-        let mut alto = built_in("Alto saxophone", "alto", include_str!("../../alto_v28.json"), 3)?;
+        let mut alto = built_in("Alto saxophone", "alto", include_str!("../../alto_v29.json"), 3)?;
         if std::path::Path::new(&model_path).exists() { alto.model = Model::load(&model_path)?; alto.path = model_path.clone() }
         (vec![built_in("Soprano saxophone", "soprano", include_str!("../../soprano_v7.json"), 10)?, alto,
-              built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v7.json"), -2)?,
+              built_in("Tenor saxophone", "tenor", include_str!("../../tenor_v13.json"), -2)?,
               built_in("Baritone saxophone", "baritone", include_str!("../../baritone_v3.json"), -9)?,
-              built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v1.json"), 10)?,
+              built_in("Clarinet in B flat", "clarinet", include_str!("../../clarinet_v2.json"), 10)?,
               built_in("Oboe", "oboe", include_str!("../../oboe_v1.json"), 12)?,
               built_in("Duduk in A", "duduk", include_str!("../../duduk_v1.json"), 9)?,
-              built_in("Flute", "flute", include_str!("../../flute_v2.json"), 12)?,
+              built_in("Flute", "flute", include_str!("../../flute_v3.json"), 12)?,
               built_in("Kaval", "kaval", include_str!("../../kaval_v2.json"), 12)?,
-              built_in("Ney", "ney", include_str!("../../ney_v2.json"), 12)?,
+              built_in("Ney", "ney", include_str!("../../ney_v3.json"), 12)?,
               built_in("Quena", "quena", include_str!("../../quena_v1.json"), 12)?,
               built_in("Pan flute", "siku", include_str!("../../siku_v1.json"), 12)?,
               built_in("Baroque recorder", "recorder", include_str!("../../recorder_v2.json"), 12)?,
@@ -1810,7 +2017,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
     // also carry "name", "transpose", and the instrument it is for: "instrument" (alto, tenor, soprano, baritone,
     // clarinet, duduk) or, in older files, "size" (the saxophone's pitch against the alto).
-    let mut presets = vec![Preset { name: "As started".to_string(), chain: chain0.clone(), transpose: None, resize: 0, breath_pct: 100, params: serde_json::Value::Null, model: serde_json::Value::Null, inst: None }];
+    let mut presets = vec![Preset { name: "As started".to_string(), chain: chain0.clone(), transpose: None, resize: 0, breath_pct: 100, vib: 0, params: serde_json::Value::Null, model: serde_json::Value::Null, inst: None }];
     let mut add = |t: &str, fallback: &str| -> Result<(), Box<dyn std::error::Error>> {
         let (c, v): (ChainParams, serde_json::Value) = (serde_json::from_str(t)?, serde_json::from_str(t)?);
         let inst = match v["instrument"].as_str() {
@@ -1818,10 +2025,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             None => { let size = v["size"].as_i64().unwrap_or(0) as i32; instruments.iter().position(|i| i.model.kind == Kind::Saxophone && i.model.pitch == size) }
         };
         // a preset for an instrument that is not on offer is left out
-        if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), resize: v["resize"].as_i64().unwrap_or(0).clamp(-12, 12) as i32, breath_pct: (v["breath_gain"].as_f64().unwrap_or(1.0) * 100.0).round().clamp(50.0, 250.0) as i32, params: v["params"].clone(), model: v["model"].clone(), inst }) }
+        if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), resize: v["resize"].as_i64().unwrap_or(0).clamp(-12, 12) as i32, vib: v["vib"].as_i64().unwrap_or(0).clamp(-15, 15) as i32, breath_pct: (v["breath_gain"].as_f64().unwrap_or(1.0) * 100.0).round().clamp(50.0, 250.0) as i32, params: v["params"].clone(), model: v["model"].clone(), inst }) }
         Ok(())
     };
-    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/51_alto_7.json"), include_str!("../../presets/53_alto_8.json"), include_str!("../../presets/54_alto_9.json"), include_str!("../../presets/55_alto_10.json"), include_str!("../../presets/56_alto_11.json"), include_str!("../../presets/57_alto_12.json"), include_str!("../../presets/34_tenor_8.json"), include_str!("../../presets/52_tenor_9.json"), include_str!("../../presets/35_soprano_3.json"), include_str!("../../presets/36_soprano_4.json"), include_str!("../../presets/37_soprano_5.json"), include_str!("../../presets/49_soprano_6.json"), include_str!("../../presets/50_soprano_7.json"), include_str!("../../presets/59_soprano_8.json"), include_str!("../../presets/87_fujara2_1.json"), include_str!("../../presets/88_fujara2_2.json"), include_str!("../../presets/38_baritone_1.json"), include_str!("../../presets/39_baritone_2.json"), include_str!("../../presets/40_clarinet_3.json"), include_str!("../../presets/41_oboe_1.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/31_tenor_6.json"), include_str!("../../presets/32_tenor_7.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/72_duduk_3.json"), include_str!("../../presets/73_duduk_4.json"), include_str!("../../presets/74_duduk_5.json"), include_str!("../../presets/121_flute_room.json"), include_str!("../../presets/122_flute_hall.json"), include_str!("../../presets/131_kaval_room.json"), include_str!("../../presets/132_kaval_hall.json"), include_str!("../../presets/133_kaval_d.json"), include_str!("../../presets/134_kaval_a.json"), include_str!("../../presets/141_ney_room.json"), include_str!("../../presets/142_ney_hall.json"), include_str!("../../presets/23_trumpet_1.json"), include_str!("../../presets/24_trumpet_2.json"), include_str!("../../presets/25_trombone_1.json"), include_str!("../../presets/26_trombone_2.json"), include_str!("../../presets/27_horn_1.json"), include_str!("../../presets/28_horn_2.json"), include_str!("../../presets/29_tuba_1.json"), include_str!("../../presets/30_tuba_2.json"), include_str!("../../presets/101_recorder_room.json"), include_str!("../../presets/102_recorder_hall.json"), include_str!("../../presets/103_recorder_alto.json"), include_str!("../../presets/104_recorder_soprano.json"), include_str!("../../presets/105_recorder_tenor.json"), include_str!("../../presets/111_ganassi_room.json"), include_str!("../../presets/112_ganassi_hall.json"), include_str!("../../presets/113_ganassi_alto.json"), include_str!("../../presets/114_ganassi_soprano.json"), include_str!("../../presets/115_ganassi_tenor.json"), include_str!("../../presets/91_quena_1.json"), include_str!("../../presets/92_quena_2.json"), include_str!("../../presets/97_quena_3.json"), include_str!("../../presets/98_quena_4.json"), include_str!("../../presets/93_siku_1.json"), include_str!("../../presets/94_siku_2.json"), include_str!("../../presets/99_siku_3.json"), include_str!("../../presets/43_recorder_4.json"), include_str!("../../presets/44_recorder_5.json"), include_str!("../../presets/45_recorder_6.json"), include_str!("../../presets/83_recorder_9.json"), include_str!("../../presets/84_recorder_10.json"), include_str!("../../presets/75_ganassi_3.json"), include_str!("../../presets/76_ganassi_4.json"), include_str!("../../presets/77_ganassi_5.json"), include_str!("../../presets/82_ganassi_8.json"), include_str!("../../presets/85_flute_3.json"), include_str!("../../presets/65_kaval_3.json"), include_str!("../../presets/66_kaval_4.json"), include_str!("../../presets/67_kaval_5.json"), include_str!("../../presets/68_kaval_6.json"), include_str!("../../presets/70_ney_4.json"), include_str!("../../presets/46_trumpet_3.json"), include_str!("../../presets/60_trumpet_4.json"), include_str!("../../presets/61_trumpet_5.json"), include_str!("../../presets/62_trumpet_6.json"), include_str!("../../presets/63_trumpet_7.json"), include_str!("../../presets/64_trumpet_8.json"), include_str!("../../presets/48_trombone_3.json"), include_str!("../../presets/47_horn_3.json")] { add(t, "preset")? }
+    for t in [include_str!("../../presets/01_alto_1.json"), include_str!("../../presets/02_alto_2.json"), include_str!("../../presets/03_alto_3.json"), include_str!("../../presets/04_alto_4.json"), include_str!("../../presets/05_alto_5.json"), include_str!("../../presets/51_alto_7.json"), include_str!("../../presets/53_alto_8.json"), include_str!("../../presets/54_alto_9.json"), include_str!("../../presets/55_alto_10.json"), include_str!("../../presets/56_alto_11.json"), include_str!("../../presets/57_alto_12.json"), include_str!("../../presets/34_tenor_8.json"), include_str!("../../presets/52_tenor_9.json"), include_str!("../../presets/35_soprano_3.json"), include_str!("../../presets/58_soprano_9.json"), include_str!("../../presets/36_soprano_4.json"), include_str!("../../presets/37_soprano_5.json"), include_str!("../../presets/49_soprano_6.json"), include_str!("../../presets/50_soprano_7.json"), include_str!("../../presets/59_soprano_8.json"), include_str!("../../presets/87_fujara2_1.json"), include_str!("../../presets/88_fujara2_2.json"), include_str!("../../presets/38_baritone_1.json"), include_str!("../../presets/39_baritone_2.json"), include_str!("../../presets/40_clarinet_3.json"), include_str!("../../presets/41_oboe_1.json"), include_str!("../../presets/06_tenor_1.json"), include_str!("../../presets/07_tenor_2.json"), include_str!("../../presets/08_tenor_3.json"), include_str!("../../presets/09_tenor_4.json"), include_str!("../../presets/10_tenor_5.json"), include_str!("../../presets/31_tenor_6.json"), include_str!("../../presets/32_tenor_7.json"), include_str!("../../presets/13_clarinet_1.json"), include_str!("../../presets/14_clarinet_2.json"), include_str!("../../presets/15_duduk_1.json"), include_str!("../../presets/16_duduk_2.json"), include_str!("../../presets/72_duduk_3.json"), include_str!("../../presets/73_duduk_4.json"), include_str!("../../presets/74_duduk_5.json"), include_str!("../../presets/121_flute_room.json"), include_str!("../../presets/122_flute_hall.json"), include_str!("../../presets/131_kaval_room.json"), include_str!("../../presets/132_kaval_hall.json"), include_str!("../../presets/133_kaval_d.json"), include_str!("../../presets/134_kaval_a.json"), include_str!("../../presets/141_ney_room.json"), include_str!("../../presets/142_ney_hall.json"), include_str!("../../presets/23_trumpet_1.json"), include_str!("../../presets/24_trumpet_2.json"), include_str!("../../presets/25_trombone_1.json"), include_str!("../../presets/26_trombone_2.json"), include_str!("../../presets/27_horn_1.json"), include_str!("../../presets/28_horn_2.json"), include_str!("../../presets/29_tuba_1.json"), include_str!("../../presets/30_tuba_2.json"), include_str!("../../presets/101_recorder_room.json"), include_str!("../../presets/102_recorder_hall.json"), include_str!("../../presets/103_recorder_alto.json"), include_str!("../../presets/104_recorder_soprano.json"), include_str!("../../presets/105_recorder_tenor.json"), include_str!("../../presets/111_ganassi_room.json"), include_str!("../../presets/112_ganassi_hall.json"), include_str!("../../presets/113_ganassi_alto.json"), include_str!("../../presets/114_ganassi_soprano.json"), include_str!("../../presets/115_ganassi_tenor.json"), include_str!("../../presets/91_quena_1.json"), include_str!("../../presets/92_quena_2.json"), include_str!("../../presets/97_quena_3.json"), include_str!("../../presets/98_quena_4.json"), include_str!("../../presets/93_siku_1.json"), include_str!("../../presets/94_siku_2.json"), include_str!("../../presets/99_siku_3.json"), include_str!("../../presets/42_recorder_3.json"), include_str!("../../presets/43_recorder_4.json"), include_str!("../../presets/44_recorder_5.json"), include_str!("../../presets/45_recorder_6.json"), include_str!("../../presets/83_recorder_9.json"), include_str!("../../presets/84_recorder_10.json"), include_str!("../../presets/75_ganassi_3.json"), include_str!("../../presets/76_ganassi_4.json"), include_str!("../../presets/77_ganassi_5.json"), include_str!("../../presets/82_ganassi_8.json"), include_str!("../../presets/85_flute_3.json"), include_str!("../../presets/86_flute_4.json"), include_str!("../../presets/65_kaval_3.json"), include_str!("../../presets/66_kaval_4.json"), include_str!("../../presets/67_kaval_5.json"), include_str!("../../presets/68_kaval_6.json"), include_str!("../../presets/69_ney_3.json"), include_str!("../../presets/70_ney_4.json"), include_str!("../../presets/46_trumpet_3.json"), include_str!("../../presets/60_trumpet_4.json"), include_str!("../../presets/61_trumpet_5.json"), include_str!("../../presets/62_trumpet_6.json"), include_str!("../../presets/63_trumpet_7.json"), include_str!("../../presets/64_trumpet_8.json"), include_str!("../../presets/48_trombone_3.json"), include_str!("../../presets/47_horn_3.json")] { add(t, "preset")? }
     if let Some(dir) = arg(&args, "--presets") {
         let mut files: Vec<_> = std::fs::read_dir(&dir).map_err(|e| format!("{dir}: {e}"))?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "json")).collect();
         files.sort();
@@ -1845,7 +2052,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // what the last use left (last.json): the settings, and the instrument and preset (those not when a horn file was
     // named on the command line)
     let last = std::fs::read_to_string(format!("{user_dir}/../last.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()).unwrap_or_default();
-    let volume = last["volume"].as_f64().filter(|v| (0.1..=10.0).contains(v)).unwrap_or(3.0);
+    let volume = last["volume"].as_f64().filter(|v| (0.03..=10.0).contains(v)).unwrap_or(VOLUME_0DB);
     let bend_range = last["bend_range"].as_f64().filter(|v| (0.0..=12.0).contains(v)).unwrap_or(2.0);
     let fine0 = last["fine"].as_bool().unwrap_or(false);
     let lip: std::collections::BTreeMap<String, bool> = serde_json::from_value(last["lip"].clone()).unwrap_or_default();
@@ -1868,62 +2075,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
     });
 
-    let midi = midir::MidiInput::new("openhorn-gui")?;
-    let ports = midi.ports();
-    // the named input; with no name asked for, any input that is not a loop-back ("Through")
-    let found = ports.iter().find(|p| midi.port_name(p).map(|n| n.contains(&want)).unwrap_or(false))
-        .or_else(|| if any_midi { ports.iter().find(|p| midi.port_name(p).map(|n| !n.contains("Through")).unwrap_or(false)) } else { None }).cloned();
-    // a keyboard sends no breath: until the device has sent breath (CC 2), its held keys blow at a fixed breath
-    let (mut wind, mut down): (bool, Vec<u8>) = (false, Vec::new());
-    let s2 = sh.clone();
-    let mut state: Option<u8> = None;
-    // no instrument connected: the on-screen keyboard still plays
-    let (conn, midi_name) = match found {
-        None => (None, format!("none (no input containing {want:?}): play the keyboard below")),
-        Some(port) => {
-            let name = midi.port_name(&port)?;
-            let c = midi.connect(&port, "openhorn-in", move |_, msg, _| {
-                if msg.len() == 3 && msg[0] >= 0x80 && msg[0] < 0xF0 {
-                    // what the controller sent, with its time, so that a passage that went wrong can be played again offline (replay)
-                    println!("midi {:.4} {} {} {}", T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64(), msg[0], msg[1], msg[2]);
-                    let ev = decode(msg[0], msg[1], msg[2]);
-                    state = fingered(state, ev);
-                    if !wind {
-                        match ev {
-                            Event::Breath(_) => { wind = true; s2.kb_play.store(false, Ordering::Relaxed) }
-                            Event::NoteOn { .. } | Event::NoteOff { .. } => {
-                                down.retain(|k| *k != msg[1]);
-                                if msg[0] >> 4 == 9 && msg[2] > 0 { down.push(msg[1]) }
-                                match down.last() {
-                                    Some(k) => {
-                                        // velocity blows softer or harder around the keys' breath; a slur (a key under a held one) keeps the breath
-                                        if msg[0] >> 4 == 9 && msg[2] > 0 {
-                                            let base = s2.kb_base.load(Ordering::Relaxed) as f64;
-                                            s2.breath.store((base * (0.45 + 0.75 * msg[2] as f64 / 127.0)).clamp(10.0, 127.0) as u32, Ordering::Relaxed);
-                                        }
-                                        s2.kb_play.store(true, Ordering::Relaxed);
-                                        s2.key.store(*k as u32, Ordering::Relaxed);
-                                    }
-                                    None => s2.breath.store(0, Ordering::Relaxed),
-                                }
-                                return;
-                            }
-                            _ => {}
-                        }
-                    }
-                    match ev {
-                        Event::Breath(v) => { s2.kb_play.store(false, Ordering::Relaxed); s2.breath.store(v as u32, Ordering::Relaxed) }
-                        Event::Bend(v) => s2.bend.store(v as i32, Ordering::Relaxed),
-                        Event::NoteOn { .. } => {
-                            if let Some(k) = state { s2.key.store(k as u32, Ordering::Relaxed) }
-                        }
-                        Event::NoteOff { .. } | Event::Ignored => {}
-                    }
-                }
-            }, ()).map_err(|e| e.to_string())?;
-            (Some(c), name)
-        }
-    };
+    // the input named on the command line; else the one chosen last time; else any
+    *MIDI_WANT.lock().unwrap() = last["midi_input"].as_str().unwrap_or("").to_string();
+    ENGINE_RATE.store(last["engine_rate"].as_str().and_then(|r| RATE_IDS.iter().position(|i| *i == r)).unwrap_or(0) as u32, Ordering::Relaxed);
+    // the breath's source chosen before; never chosen: the app asks once
+    let breath_known = last["breath_from"].as_str().and_then(|b| BREATH_IDS.iter().position(|i| *i == b));
+    BREATH_FROM.store(breath_known.unwrap_or(0) as u32, Ordering::Relaxed);
+    let (conn, midi_name) = if any_midi { let w = MIDI_WANT.lock().unwrap().clone(); midi_open(&sh, &w, true)? } else { midi_open(&sh, &want, false)? };
 
     // the output chosen last time; if it is gone (unplugged), the system's own
     *OUT.lock().unwrap() = (last["audio_driver"].as_str().unwrap_or("").to_string(), last["audio_output"].as_str().unwrap_or("").to_string());
@@ -1936,6 +2094,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = App {
         sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, lip_on: lip0, lip, remembered: String::new(), transpose: transpose0, breath_pct: 100, vib: 0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), pad_db: pad_db_of(model.pad_pop), fine: fine0,
         out_devs: None,
+        midi_ports: None, ask_breath: breath_known.is_none(), asked_pick: false,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), kb_press: None, tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, kb_vib: 50, kb_lung: 7.0, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,
         fft: rustfft::FftPlanner::new().plan_fft_forward(SCOPE),
         check: None,

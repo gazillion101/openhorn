@@ -173,8 +173,8 @@ fn notes_outside_the_horn_are_placed_on_it() {
             assert!((49..=top).contains(&p.on_horn), "note {n}");
             assert!((holes(SAX, p.on_horn) as usize) <= n_holes);
         }
-        assert_eq!(place(SAX, 76, 76), Place { on_horn: 76, oct: 0 });
-        assert_eq!(place(SAX, 77, 76), Place { on_horn: 65, oct: 1 });
+        assert_eq!(place(SAX, 76, 76), Place { on_horn: 76, oct: 0, down: 0, up: 0 });
+        assert_eq!(place(SAX, 77, 76), Place { on_horn: 65, oct: 1, down: 0, up: 0 });
         assert_eq!(vent_of(SAX, &[65, 71], 70), Some(0));
         assert_eq!(vent_of(SAX, &[65, 71], 76), Some(1));
         assert_eq!(vent_of(SAX, &[65, 71], 64), None);
@@ -298,7 +298,7 @@ fn soprano_and_tenor_horns_sound_their_own_pitch_with_the_altos_fingerings() {
 fn two_register_vents_serve_the_whole_second_register() {
     // A real saxophone has a body vent and a neck vent, each a small hole serving several notes. The horn files still
     // name a vent for every vented note; in the current horns those are two holes.
-    for (file, semis) in [("alto_v24.json", 0), ("alto_v25.json", 0), ("alto_v26.json", 0), ("alto_v27.json", 0), ("alto_v28.json", 0), ("baritone_v3.json", -12), ("baritone_v4.json", -12), ("baritone_v5.json", -12), ("soprano_v9.json", 7), ("soprano_v10.json", 7), ("alto_v23.json", 0), ("soprano_v6.json", 7), ("soprano_v7.json", 7), ("soprano_v8.json", 7), ("tenor_v7.json", -5), ("tenor_v8.json", -5), ("tenor_v9.json", -5), ("tenor_v10.json", -5), ("tenor_v11.json", -5), ("tenor_v5.json", -5), ("baritone_v2.json", -12), ("soprano_v5.json", 7), ("tenor_v4.json", -5), ("alto_v22.json", 0), ("baritone_v1.json", -12), ("alto_v18.json", 0), ("soprano_v3.json", 7), ("tenor_v2.json", -5)] {
+    for (file, semis) in [("alto_v24.json", 0), ("alto_v25.json", 0), ("alto_v26.json", 0), ("alto_v27.json", 0), ("alto_v28.json", 0), ("alto_v29.json", 0), ("baritone_v3.json", -12), ("baritone_v4.json", -12), ("baritone_v5.json", -12), ("soprano_v9.json", 7), ("soprano_v10.json", 7), ("alto_v23.json", 0), ("soprano_v6.json", 7), ("soprano_v7.json", 7), ("soprano_v8.json", 7), ("tenor_v7.json", -5), ("tenor_v13.json", -5), ("tenor_v8.json", -5), ("tenor_v9.json", -5), ("tenor_v10.json", -5), ("tenor_v11.json", -5), ("tenor_v5.json", -5), ("baritone_v2.json", -12), ("soprano_v5.json", 7), ("tenor_v4.json", -5), ("alto_v22.json", 0), ("baritone_v1.json", -12), ("alto_v18.json", 0), ("soprano_v3.json", 7), ("tenor_v2.json", -5)] {
         let m = model(file);
         let mut places: Vec<(usize, u64)> = m.vents.iter().map(|v| (v.node, (v.radius * 1e9) as u64)).collect();
         places.sort();
@@ -352,7 +352,7 @@ fn clarinet_model_loads() {
     let m = Model::parse(include_str!("../clarinet_v1.json"), "clarinet").unwrap();
     assert_eq!(m.kind, Kind::Clarinet);
     assert_eq!((m.holes.len(), m.top()), (18, 82));
-    assert_eq!(place(m.kind, 83, m.top()), Place { on_horn: 71, oct: 1 });
+    assert_eq!(place(m.kind, 83, m.top()), Place { on_horn: 82, oct: 0, down: 0, up: 1 });
     assert_eq!((holes(m.kind, 68), vent(m.kind, 68)), (18, false));
     assert_eq!((holes(m.kind, 69), vent(m.kind, 69)), (0, true));
     assert_eq!(vent_of(m.kind, &[69], 82), Some(0));
@@ -364,7 +364,7 @@ fn duduk_model_loads() {
     let m = Model::parse(include_str!("../duduk_v1.json"), "duduk").unwrap();
     assert_eq!(m.kind, Kind::Duduk);
     assert_eq!((m.holes.len(), m.top(), m.vents.len()), (17, 71, 0));
-    assert_eq!(place(m.kind, 72, m.top()), Place { on_horn: 60, oct: 1 });
+    assert_eq!(place(m.kind, 72, m.top()), Place { on_horn: 60, oct: 1, down: 0, up: 0 });
     assert_eq!((holes(m.kind, 71), vent(m.kind, 71)), (17, false));
     assert_eq!(vent_of(m.kind, &[], 71), None);
 }
@@ -379,7 +379,7 @@ fn flute_model_loads() {
     assert_eq!((holes(m.kind, 73), vent(m.kind, 73)), (13, false));
     assert_eq!((holes(m.kind, 74), vent(m.kind, 74)), (2, true));
     assert_eq!(vent_of(m.kind, &[], 80), None);
-    assert_eq!(place(m.kind, 86, m.top()), Place { on_horn: 74, oct: 1 });
+    assert_eq!(place(m.kind, 86, m.top()), Place { on_horn: 85, oct: 0, down: 0, up: 1 });
 }
 
 /// The built-in kaval and ney: rim-blown, fewer holes than semitones, half holes and the lip for the notes between.
@@ -394,7 +394,7 @@ fn kaval_and_ney_load() {
     let n = Model::parse(include_str!("../ney_v1.json"), "ney").unwrap();
     assert_eq!((n.kind, n.holes.len(), n.top(), n.vents.len()), (Kind::Ney, 6, 83, 0));
     assert_eq!((holes(n.kind, 69), half(n.kind, 68), lip_up(n.kind, 71), holes(n.kind, 72)), (6, true, 2, 0));
-    assert_eq!(place(n.kind, 84, n.top()), Place { on_horn: 72, oct: 1 });
+    assert_eq!(place(n.kind, 84, n.top()), Place { on_horn: 83, oct: 0, down: 0, up: 1 });
 }
 
 /// The built-in quena: a notch flute in G, 7 holes (the thumb hole the highest), G major by the holes, half holes between.
@@ -407,7 +407,7 @@ fn quena_loads() {
     assert_eq!((holes(q.kind, 67), half(q.kind, 67), holes(q.kind, 68), half(q.kind, 68)), (0, false, 0, true));
     assert_eq!((holes(q.kind, 72), half(q.kind, 73), holes(q.kind, 78), holes(q.kind, 79), vent(q.kind, 79), lip_up(q.kind, 79)), (3, true, 6, 7, false, 0));
     assert_eq!((holes(q.kind, 80), half(q.kind, 80), vent(q.kind, 80), holes(q.kind, 91)), (0, true, true, 7));
-    assert_eq!(place(q.kind, 92, q.top()), Place { on_horn: 80, oct: 1 });
+    assert_eq!(place(q.kind, 92, q.top()), Place { on_horn: 91, oct: 0, down: 0, up: 1 });
 }
 
 /// The built-in siku (pan flute): one stopped pipe, scaled to every key from E4 to E6; no holes, no vents; it speaks its note.
@@ -420,8 +420,8 @@ fn siku_loads() {
     assert!(s.embouchure.is_some() && s.fundamental_hz.is_some() && s.free_blow.is_none());
     for n in 64..=88u8 { assert_eq!((overtone(s.kind, n), stopped(s.kind, n), holes(s.kind, n), half(s.kind, n), vent(s.kind, n)), (1, true, 0, false, false)) }
     assert!(scaled(s.kind) && !stopped(Kind::Quena, 70));
-    assert_eq!(place(s.kind, 52, s.top()), Place { on_horn: 64, oct: -1 });
-    assert_eq!(place(s.kind, 89, s.top()), Place { on_horn: 77, oct: 1 });
+    assert_eq!(place(s.kind, 52, s.top()), Place { on_horn: 64, oct: 0, down: 12, up: 0 });
+    assert_eq!(place(s.kind, 89, s.top()), Place { on_horn: 77, oct: 1, down: 0, up: 0 });
     // A4 at a middle breath sounds A4: count the cycles of the held note
     let mut v = Voice::new(&s, 3.0, 2.0, ChainParams { enabled: false, ..ChainParams::default() });
     v.set_note(Some(69));

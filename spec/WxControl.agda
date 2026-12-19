@@ -4,13 +4,15 @@
 -- MIDI 49 = all closed … 64 = all 15 open).
 -- Implemented by rt/src/control.rs.
 --
--- MIDI (channel ignored): 9n k v (v > 0) note on; 9n k 0 and 8n k v note off; Bn 02 v breath;
+-- MIDI (channel ignored): 9n k v (v > 0) note on; 9n k 0 and 8n k v note off; Bn 02 v breath (or another source,
+-- see `BreathFrom`);
 -- En l m pitch bend = m·128 + l − 8192 (the WX5 lip sensor); everything else is ignored.
 --
 -- Ours, to confirm (owner, 2026-12-02):
 --  * Registers. First register: notes 49–64, one fingering each (holes = note − 49).
---  * Size. "WX5 covers 7 octaves": a note outside the horn's range is played on the same horn scaled by whole
---    octaves (the model's clock runs 2^oct times faster): `place` gives the note on the horn and oct.
+--  * Size. "WX5 covers 7 octaves": a note above the horn's range is played on the same horn scaled by whole
+--    octaves (the model's clock runs 2^oct times faster): `place` gives the note on the horn and oct. (A note under
+--    the range: see `place`, 2026-12-19.)
 --    oct is limited to −3 … +2 (compute cost); beyond that the note sounds octaves away from the key.
 --  * Fingering follows the last note-on. A note-off does not move the keys; breath alone gates the sound.
 --
@@ -309,16 +311,78 @@ record Place : Set where
   field
     onHorn : ℕ     -- the note fingered on the horn, lowNote … highNote when oct is not at its limit
     oct    : ℤ     -- size: the horn is scaled to sound 2^oct times higher
+    down   : ℕ     -- size: and this many semitones lower still (a note under the horn's lowest)
+    up     : ℕ     -- size: or this many semitones higher (a note above the top, on the kinds that do not fold)
 
 open import Data.Nat.Base using (_⊓_)
+
+-- Under the lowest note (owner, 2026-12-19, on the soprano: "56 to 55 ... the timbral change is too high", "the timbre
+-- change is too abrupt"; how, he leaves to us). Ours, to confirm (2026-12-19): a note under the horn's lowest is no
+-- longer folded up by octaves onto a horn made whole octaves larger (55 on a soprano was the fingering of 67 on a horn
+-- twice the size: another tone from one semitone to the next). It keeps the lowest note's fingering, every hole
+-- closed, and the horn is made larger by just the semitones missing (`down`), at most as large as before (8×, 36
+-- semitones; under that the lowest note of the largest horn sounds). The tone then changes with the size, a little
+-- with each semitone. Not the fujara (`foldsUnder`). Above the top note: see `foldsAbove`.
+-- The fujara keeps the octaves under its lowest key too: its keys choose harmonics by a chart of their own (below),
+-- and the low keys were set with the owner by that chart on the pipe an octave longer.
+foldsUnder : Kind → Bool
+foldsUnder saxophone = false
+foldsUnder clarinet = false
+foldsUnder duduk = false
+foldsUnder flute = false
+foldsUnder kaval = false
+foldsUnder ney = false
+foldsUnder trumpet = false
+foldsUnder trombone = false
+foldsUnder horn = false
+foldsUnder tuba = false
+foldsUnder recorder = false
+foldsUnder ganassi = false
+foldsUnder fistula = false
+foldsUnder chindinkalu = false
+foldsUnder fujara = true
+foldsUnder oboe = false
+foldsUnder quena = false
+foldsUnder siku = false
+foldsUnder kalyuka = false
+
+-- Above the top note (owner, 2026-12-19, on a kaval in A: "transition to 81 sucks"; 81 was the first note above its
+-- top and came from the fingering an octave lower on a horn half the size, 9 dB quieter). Ours, to confirm
+-- (2026-12-19): on the kinds whose top note sounds as its neighbours do when played so (measured: flute, kaval, ney,
+-- quena, both recorders, clarinet, trumpet), a note above the top keeps the top note's fingering and the horn is made
+-- smaller by just the semitones missing (`up`), at most as small as before (4×, 24 semitones). The other kinds keep
+-- the octaves (`foldsAbove`): a saxophone's and the oboe's top notes are themselves weak or wrong on our horns, and
+-- the rest were not measured.
+foldsAbove : Kind → Bool
+foldsAbove saxophone = true
+foldsAbove clarinet = false
+foldsAbove duduk = true
+foldsAbove flute = false
+foldsAbove kaval = false
+foldsAbove ney = false
+foldsAbove trumpet = false
+foldsAbove trombone = true
+foldsAbove horn = true
+foldsAbove tuba = true
+foldsAbove recorder = false
+foldsAbove ganassi = false
+foldsAbove fistula = true
+foldsAbove chindinkalu = true
+foldsAbove fujara = true
+foldsAbove oboe = true
+foldsAbove quena = false
+foldsAbove siku = true
+foldsAbove kalyuka = true
 
 place : Kind → (highNote : ℕ) → ℕ → Place
 place kind highNote n =
   let d = downs highNote 11 n ⊓ maxDown
       u = ups (lowNote kind) 11 n ⊓ maxUp
-  in if highNote <ᵇ n then place′ (foldInto (n ∸ d * 12)) (+ d)
-     else if n <ᵇ lowNote kind then place′ (foldInto (n + u * 12)) (ℤ.- (+ u))
-     else place′ n (+ 0)
+  in if highNote <ᵇ n then (if foldsAbove kind then place′ (foldInto (n ∸ d * 12)) (+ d) 0 0
+                            else place′ highNote (+ 0) 0 ((n ∸ highNote) ⊓ (maxDown * 12)))
+     else if n <ᵇ lowNote kind then (if foldsUnder kind then place′ (foldInto (n + u * 12)) (ℤ.- (+ u)) 0 0
+                                     else place′ (lowNote kind) (+ 0) ((lowNote kind ∸ n) ⊓ (maxUp * 12)) 0)
+     else place′ n (+ 0) 0 0
   where
     -- past the size limit: keep folding by octaves so the fingering is still valid
     fd : ℕ → ℕ → ℕ
@@ -466,14 +530,34 @@ data Event : Set where
   bend    : (value : ℤ) → Event
   ignored : Event
 
-decode : (status d1 d2 : ℕ) → Event
-decode s d1 d2 =
+-- Where the breath comes from (owner, 2026-12-19, for wind controllers other than the WX5: "this must be
+-- configurable, and perhaps asked at onboarding"). Ours, to confirm (2026-12-19):
+--  * Four sources: the breath controller (Bn 02 v, what a WX5 sends and what `decode` reads), expression (Bn 0B v),
+--    volume (Bn 07 v), and channel pressure (Dn v, "aftertouch").
+--  * One source at a time. The other three are ignored, not added.
+--  * A channel-pressure message has one data byte, the pressure; it is given as d1, and d2 is not looked at.
+--  * Notes and pitch bend mean the same whatever the source.
+data BreathFrom : Set where
+  cc2 cc11 cc7 pressure : BreathFrom
+
+isBreath : BreathFrom → (kind d1 : ℕ) → Bool
+isBreath cc2      kind d1 = (kind ≡ᵇ 11) ∧ (d1 ≡ᵇ 2)
+isBreath cc11     kind d1 = (kind ≡ᵇ 11) ∧ (d1 ≡ᵇ 11)
+isBreath cc7      kind d1 = (kind ≡ᵇ 11) ∧ (d1 ≡ᵇ 7)
+isBreath pressure kind d1 = kind ≡ᵇ 13
+
+decodeFrom : BreathFrom → (status d1 d2 : ℕ) → Event
+decodeFrom from s d1 d2 =
   let kind = s / 16 in
   if kind ≡ᵇ 9 then (if d2 ≡ᵇ 0 then noteOff d1 else noteOn d1 d2)
   else if kind ≡ᵇ 8 then noteOff d1
-  else if (kind ≡ᵇ 11) ∧ (d1 ≡ᵇ 2) then breath d2
+  else if isBreath from kind d1 then breath (if kind ≡ᵇ 13 then d1 else d2)
   else if kind ≡ᵇ 14 then bend ((+ (d2 * 128 + d1)) ℤ.- (+ 8192))
   else ignored
+
+-- The WX5's reading: breath from the breath controller.
+decode : (status d1 d2 : ℕ) → Event
+decode = decodeFrom cc2
 
 -- The fingered note after an event (nothing before the first note-on).
 
@@ -505,9 +589,9 @@ fixedOn kind top count = and (map (λ k → Place.onHorn (place kind top (lowNot
 place-fixed : fixedOn saxophone (topNote saxophone 15) 28 ∧ fixedOn saxophone (topNote saxophone 20) 33 ∧ fixedOn clarinet (topNote clarinet 18) 33 ≡ true
 place-fixed = refl
 
--- Within the size limits the sounding pitch is the key pressed: onHorn + 12·oct = n (saxophone: 13 … 97; clarinet: 14 … 103).
+-- Within the size limits the sounding pitch is the key pressed: onHorn + 12·oct − down + up = n (saxophone: 13 … 97; clarinet: 14 … 103).
 pitchKept : Kind → (top from count : ℕ) → Bool
-pitchKept kind top from count = and (map (λ k → (let n = from + k ; pl = place kind top n in ℤ._≤ᵇ_ (+ n) ((+ Place.onHorn pl) ℤ.+ (+ 12) ℤ.* Place.oct pl) ∧ ℤ._≤ᵇ_ ((+ Place.onHorn pl) ℤ.+ (+ 12) ℤ.* Place.oct pl) (+ n))) (upTo count))
+pitchKept kind top from count = and (map (λ k → (let n = from + k ; pl = place kind top n in ℤ._≤ᵇ_ (+ n) ((+ Place.onHorn pl) ℤ.+ (+ 12) ℤ.* Place.oct pl ℤ.- (+ Place.down pl) ℤ.+ (+ Place.up pl)) ∧ ℤ._≤ᵇ_ ((+ Place.onHorn pl) ℤ.+ (+ 12) ℤ.* Place.oct pl ℤ.- (+ Place.down pl) ℤ.+ (+ Place.up pl)) (+ n))) (upTo count))
 
 place-pitch : pitchKept saxophone (topNote saxophone 15) 13 85 ∧ pitchKept clarinet (topNote clarinet 18) 14 90 ≡ true
 place-pitch = refl
@@ -527,8 +611,9 @@ oboe-registers : (holes oboe 58 ≡ᵇ 0) ∧ (holes oboe 73 ≡ᵇ 15) ∧ not 
                ∧ inRange oboe 82 ∧ (Place.onHorn (place oboe 82 83) ≡ᵇ 71) ≡ true
 oboe-registers = refl
 
--- One octave above the clarinet's top note: the same fingering as an octave below, on a horn half the size.
-clarinet-above : (Place.onHorn (place clarinet 82 83) ≡ᵇ 71) ∧ (Place.onHorn (place clarinet 82 49) ≡ᵇ 61) ≡ true
+-- One semitone above the clarinet's top note: the top note's fingering on a horn one semitone smaller. One
+-- semitone under its lowest: the lowest note's fingering on a horn one semitone larger.
+clarinet-above : (Place.onHorn (place clarinet 82 83) ≡ᵇ 82) ∧ (Place.up (place clarinet 82 83) ≡ᵇ 1) ∧ (Place.onHorn (place clarinet 82 49) ≡ᵇ 50) ∧ (Place.down (place clarinet 82 49) ≡ᵇ 1) ≡ true
 clarinet-above = refl
 
 -- A duduk: every MIDI note lands on its one octave, no note opens a vent, the pitch is the key pressed over the same
@@ -537,7 +622,7 @@ duduk-one-register : inRange duduk (topNote duduk 17) ∧ pitchKept duduk (topNo
                    ∧ (holes duduk 54 ≡ᵇ 0) ∧ (holes duduk 71 ≡ᵇ 17) ∧ not (vent duduk 71) ≡ true
 duduk-one-register = refl
 
-duduk-above : (Place.onHorn (place duduk 71 72) ≡ᵇ 60) ∧ (Place.onHorn (place duduk 71 53) ≡ᵇ 65) ≡ true
+duduk-above : (Place.onHorn (place duduk 71 72) ≡ᵇ 60) ∧ (Place.onHorn (place duduk 71 53) ≡ᵇ 54) ∧ (Place.down (place duduk 71 53) ≡ᵇ 1) ≡ true
 duduk-above = refl
 
 duduk-no-vent : ventOf duduk (55 ∷ []) 71 ≡ nothing

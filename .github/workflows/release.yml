@@ -20,7 +20,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build
         working-directory: rt
-        run: cargo build --release --bin gui
+        # single precision: what the app has been played and tuned with, and lighter
+        run: cargo build --release --features single --bin gui
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: bash

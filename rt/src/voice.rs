@@ -68,15 +68,20 @@ pub struct Voice {
 }
 
 impl Voice {
-    pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
-        let mut v = Voice::bare(model, pad_ms, bend_range, chain);
+    pub fn new(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice { Voice::new_at(model, pad_ms, bend_range, chain, 1.0) }
+
+    /// With the engine `coarse` times as coarse (Engine::new_at): 2 runs it at 48 kHz.
+    pub fn new_at(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams, coarse: f64) -> Voice {
+        let mut v = Voice::bare(model, pad_ms, bend_range, chain, coarse);
         // a reed or mouthpiece other than the horn's own (Params::reed_strength, cork_dv) is applied from the first sample
         if model.params.reed_strength != 0.0 || model.params.cork_dv != 0.0 { v.set_params(&model.params) }
         v
     }
 
-    fn bare(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams) -> Voice {
-        Voice { eng: Engine::new(model, pad_ms / 1000.0), player: Player::new(&model.params), chain: Chain::new(chain),
+    fn bare(model: &Model, pad_ms: f64, bend_range: f64, chain: ChainParams, coarse: f64) -> Voice {
+        let eng = Engine::new_at(model, pad_ms / 1000.0, coarse);
+        let player = Player::new_at(&model.params, eng.dt());
+        Voice { eng, player, chain: Chain::new(chain),
                 level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), free_blow: model.free_blow, emb: model.note_voicing.clone(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), extra: 0.0, lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, xh: [0.0; 16], xi: 0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0,  fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
     }
 
@@ -118,7 +123,7 @@ impl Voice {
                     self.eng.set_half(if half(k, pl.on_horn) { Some(holes(k, pl.on_horn)) } else { None });
                     self.eng.finger(pl.on_horn, self.cur_note.is_none());
                 }
-                self.oct = pl.oct as f64;
+                self.oct = pl.oct as f64 + (pl.up as f64 - pl.down as f64) / 12.0;
                 self.vented = vent(k, pl.on_horn);
                 let ot = if self.free_blow.is_some() { 0 } else { overtone(k, pl.on_horn) };
                 if let (Some(f), Some(h0)) = (self.fundamental, self.free_blow) {
@@ -228,7 +233,8 @@ impl Voice {
         let target = if self.fine { self.tune_oct - self.fine_at(breath) / 1200.0 } else { self.tune_oct };
         self.tune_s += 0.01 * (target - self.tune_s);          // glide the correction over ~2 ms
         let ratio = 2f64.powf(self.oct + self.tune_s + ((self.size - self.pitch) as f64 + lip * self.bend_range + self.extra) / 12.0);
-        self.phase += 2.0 * ratio * self.rate;                    // engine steps (96 kHz at ratio 1) per output sample
+        let steps = self.eng.fs() / 48000.0 * ratio * self.rate;  // engine steps per output sample (2 at 96 kHz and the horn's own size)
+        self.phase += steps;
         let k = self.phase.floor() as usize;
         self.phase -= k as f64;
         for _ in 0..k {
@@ -248,7 +254,7 @@ impl Voice {
         // a point on a line: at a size slightly off the horn's own (a tuning table's correction, a lip bend) the two
         // alternated in a regular pattern and put tones beside every harmonic (owner, 2026-12-16: "baroque recorder,
         // note 71, exhibits weird oscillations": 208 Hz either side of each harmonic, 44 dB down).
-        let w = ((2.0 * ratio * self.rate).round() as usize).clamp(2, 8);
+        let w = (steps.round() as usize).clamp(2, 8);
         let z = |back: usize| -> f64 { (0..w).map(|i| self.xh[(self.xi + 32 - back - i) & 15]).sum::<f64>() / w as f64 };
         let (z0, z1, z2, z3) = (z(3), z(2), z(1), z(0));         // oldest to newest; the output instant lies between z1 and z2
         let t = self.phase;

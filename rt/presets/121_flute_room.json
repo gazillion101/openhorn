@@ -8,7 +8,7 @@
  "filt_hi_hz": 20000.0,
  "filt_curve": 1.0,
  "filt_q": 0.707,
- "noise": 0.04,
+ "noise": 0.0,
  "hpf_hz": 40.0,
  "eq": [
   [
