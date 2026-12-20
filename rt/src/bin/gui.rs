@@ -107,7 +107,6 @@ enum Panel {
     Eq,
     Room,
     Audio,
-    About,
 }
 
 impl Panel {
@@ -198,6 +197,11 @@ struct App {
     pad_db: i32,
     /// Fine tuning overlay on (off by default: the horn plays as it is).
     fine: bool,
+    /// Basic shows what a player needs to choose a voice and play it; Advanced adds what makes or repairs a voice
+    /// (owner, 2026-12-20: "time to start breaking down into basic/advanced"; Room and EQ stay in Basic).
+    advanced: bool,
+    /// The dialog that is open: 0 none, 1 audio, 2 MIDI controller, 3 about.
+    dialog: u8,
     lip_on: bool,
     /// The lip toggle each instrument was left with (by instrument id); one not in here takes its kind's default.
     lip: std::collections::BTreeMap<String, bool>,
@@ -888,13 +892,17 @@ impl eframe::App for App {
                     top_chain_changed = true;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    // One click between the produced sound (effects, EQ, room: the default) and the bare model.
-                    let bare = !self.chain.enabled;
-                    if ui.add(egui::SelectableLabel::new(bare, if bare { "Bare instrument: ON" } else { "Bare instrument" }))
-                        .on_hover_text("Hear the physical model alone, with effects, EQ and room switched off. Click again for the produced sound.").clicked() {
-                        self.chain.enabled = bare;
-                        top_chain_changed = true;
-                    }
+                    ui.menu_button(egui::RichText::new("⚙").size(20.0), |ui| {
+                        ui.set_min_width(220.0);
+                        if ui.radio(!self.advanced, "Basic view").on_hover_text("What is needed to choose a voice and play it.").clicked() { self.advanced = false }
+                        if ui.radio(self.advanced, "Advanced view").on_hover_text("Everything that makes a voice: the reed, lips or jet, the player, the effects, the horn's size.").clicked() { self.advanced = true }
+                        ui.separator();
+                        ui.checkbox(&mut self.fine, "Fine tuning").on_hover_text(if self.model.fine_cents.is_empty() { "This horn has no fine-tuning table: the switch does nothing." } else { "On: each note is brought in tune at every breath, by what was measured on this voice. Off: the horn plays as the physical model does, a little out of tune here and there like a real one. The horn itself is not changed." });
+                        sh.fine.store(self.fine, Ordering::Relaxed);
+                        ui.separator();
+                        for (i, name) in [(1u8, "Audio…"), (2, "MIDI controller…"), (3, "About…")] { if ui.button(name).clicked() { self.dialog = i; ui.close_menu() } }
+                    }).response.on_hover_text("Settings: view, fine tuning, audio, the MIDI controller, about.");
+                    ui.add_space(8.0);
                     // the volume where it is always seen (owner, 2026-12-19: "there is no volume AT ALL"); it was only on the EQ tab
                     ui.add_space(12.0);
                     let level = (self.volume / VOLUME_0DB).min(1.0);
@@ -964,75 +972,42 @@ impl eframe::App for App {
                     let _ = txt;
                 });
                 ui.separator();
+                // Level meters, drawn as meters: flat bars with a scale, no knob (owner, 2026-12-20: the rounded bars
+                // "look as a toggle or a slider"). Breath fills from the left; the lip from the middle, either way; the
+                // output on a decibel scale, amber in its top 6 dB and red at full scale, its number beside it.
+                let meter = |ui: &mut egui::Ui, w: f32, from: f32, to: f32, col: egui::Color32, ticks: usize, mid: bool| {
+                    let (r, _) = ui.allocate_exact_size(egui::vec2(w, 12.0), egui::Sense::hover()); let p = ui.painter();
+                    p.rect_filled(r, 1.0, egui::Color32::from_gray(30));
+                    let x = |v: f32| r.left() + r.width() * v.clamp(0.0, 1.0);
+                    if to > from { p.rect_filled(egui::Rect::from_x_y_ranges(x(from)..=x(to), r.top() + 1.0..=r.bottom() - 1.0), 0.0, col); }
+                    for k in 1..ticks { let xx = x(k as f32 / ticks as f32); p.line_segment([egui::pos2(xx, r.top()), egui::pos2(xx, r.bottom())], egui::Stroke::new(1.0, egui::Color32::from_gray(18))); }
+                    if mid { p.line_segment([egui::pos2(x(0.5), r.top() - 2.0), egui::pos2(x(0.5), r.bottom() + 2.0)], egui::Stroke::new(1.0, egui::Color32::from_gray(150))); }
+                    p.rect_stroke(r, 1.0, egui::Stroke::new(1.0, egui::Color32::from_gray(70)));
+                };
+                let green = egui::Color32::from_rgb(110, 200, 130);
                 ui.label("breath");
-                ui.add(egui::ProgressBar::new(breath).desired_width(120.0));
+                meter(ui, 120.0, 0.0, breath, green, 10, false);
                 ui.label("lip");
-                ui.add(egui::ProgressBar::new((lip + 1.0) / 2.0).desired_width(80.0));
+                let lm = (lip + 1.0) / 2.0;
+                meter(ui, 80.0, lm.min(0.5), lm.max(0.5), egui::Color32::from_rgb(120, 170, 230), 8, true);
                 ui.label("out");
-                ui.add(egui::ProgressBar::new(self.peak_hold as f32).desired_width(120.0).text(egui::RichText::new(format!("{:4.0} dBFS", (20.0 * (self.peak_hold + 1e-9).log10()).max(-99.0))).monospace()));
+                let db = (20.0 * (self.peak_hold + 1e-9).log10()).max(-99.0);
+                meter(ui, 120.0, 0.0, ((db + 60.0) / 60.0) as f32, if db > -0.5 { egui::Color32::from_rgb(230, 90, 80) } else if db > -6.0 { egui::Color32::from_rgb(240, 170, 80) } else { green }, 10, false);
+                ui.add_sized([64.0, 14.0], egui::Label::new(egui::RichText::new(format!("{:4.0} dBFS", db)).monospace().small()));
             });
         });
 
-        egui::SidePanel::left("controls").min_width(540.0).show(ctx, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                let kind = self.model.kind;
-                let wd = words(kind);
-                sh.transpose.store(self.transpose, Ordering::Relaxed);
-                sh.breath_pct.store(self.breath_pct, Ordering::Relaxed);
-                sh.vib.store(self.vib, Ordering::Relaxed);
-                sh.size.store(self.size(), Ordering::Relaxed);
-                // the instrument's own panels, then the common ones
-                if self.tab != Panel::About && !Panel::of(kind).iter().chain(Panel::COMMON.iter()).any(|(p, _)| *p == self.tab) { self.tab = Panel::of(kind)[0].0 }
-                // one row, never two (owner, 2026-12-18): a size at which the tabs fit the panel's least width, and About
-                // is not a tab among them but a small link at the row's end
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 16.0;
-                    for (p, name) in Panel::of(kind) { if tab_label(ui, self.tab == *p, name, 17.0) { self.tab = *p } }
-                    ui.separator();
-                    for (p, name) in Panel::COMMON.iter() { if tab_label(ui, self.tab == *p, name, 17.0) { self.tab = *p } }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if tab_label(ui, self.tab == Panel::About, "About", 17.0) { self.tab = Panel::About }
-                    });
-                });
-                ui.separator();
-                if self.tab == Panel::Tuning {
-                    ui.label("How the keys map to notes, and the size of the instrument.");
-                    group(ui, "Transposition");
-                    row(ui, "transpose (key to sounding note)", &mut self.transpose, -36..=24, false);
-                    if ui.checkbox(&mut self.lip_on, "The lip bends the pitch (pitch bend)").on_hover_text("Off: the pitch bend that arrives is left out. A WX5 sends its lip sensor as pitch bend; if the sensor's zero is off, or the lip tightens with a hard breath, every note goes sharp.").changed() { sh.lip_on.store(self.lip_on, Ordering::Relaxed); self.lip.insert(self.instruments[self.inst].id.to_string(), self.lip_on); }
-                    if slider(ui, "lip bend (semitones)", &mut self.bend_range, 0.0..=12.0, false) { sh.bend_range.store(self.bend_range.to_bits(), Ordering::Relaxed) }
-                    row(ui, "breath sensitivity (%)", &mut self.breath_pct, 50..=250, false);
-                    group(ui, "Size");
-                    row(ui, "horn size (semitones from as built)", &mut self.resize, -12..=12, false);
-                    ui.label(egui::RichText::new("The same horn made larger or smaller: every length scaled, the fingerings unchanged.").small().color(egui::Color32::from_gray(140)));
-                    group(ui, "Fine tuning");
-                    ui.checkbox(&mut self.fine, "Fine tuning (an overlay: each note brought in tune at every breath)")
-                        .on_hover_text("Off: the horn plays as the physical model does, a little out of tune here and there like a real one, and the player corrects with the lip. On: each note is corrected by what was measured on this horn at each breath. The horn itself is not changed.");
-                    sh.fine.store(self.fine, Ordering::Relaxed);
-                    if self.model.fine_cents.is_empty() { ui.label(egui::RichText::new("This horn has no fine-tuning table yet: the switch does nothing.").small().color(egui::Color32::from_gray(140))); }
-                    sh.transpose.store(self.transpose, Ordering::Relaxed);
-                    sh.size.store(self.size(), Ordering::Relaxed);
-                } else                 if self.tab == Panel::Horn {
-                    row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false);
-                    sh.listen.store(self.listen, Ordering::Relaxed);
-                    if !self.model.holes.is_empty() {
-                        let mut lvl = -self.pad_db;                 // as a level: far left (-60) is none, to the right is louder
-                        if row(ui, "pad sounds (dB)", &mut lvl, -PAD_OFF..=-10, false) { self.pad_db = -lvl }
-                        sh.pad_db.store(self.pad_db, Ordering::Relaxed);
-                    }
-                    if self.model.membrane.is_some() {
-                        row(ui, "membrane buzz (0 = none)", &mut self.buzz, 0..=1000, false);
-                        sh.buzz.store(self.buzz, Ordering::Relaxed);
-                    }
-                    // the picture shows what is fingered on the horn: the sounding note less the horn size
-                    let fingered = if note == 255 { 255 } else { (note as i32 - self.size()).clamp(0, 127) as u32 };
-                    horn_view(ui, &self.model, &self.params, fingered, breath as f64, lip as f64);
-                    let name = self.instruments[self.inst].name;
-                    let size = self.size();
-                    check_view(ui, &mut self.check, &self.model, &self.params, size, &name);
-                } else if self.tab == Panel::Audio {
-                ui.label("The sound card and the controller.");
-                group(ui, "Output");
+        // The three dialogs behind the wheel (owner, 2026-12-20: "I'd put about into a popup modal, same with Audio and MIDI"):
+        // the rest of the window is dimmed, and a click outside or Escape closes the dialog.
+        if self.dialog != 0 {
+            let d = self.dialog; let mut open = true;
+            let dim = egui::Area::new(egui::Id::new("dialog-dim")).order(egui::Order::Middle).fixed_pos(egui::Pos2::ZERO).show(ctx, |ui| {
+                let r = ctx.screen_rect(); let resp = ui.allocate_rect(r, egui::Sense::click()); ui.painter().rect_filled(r, 0.0, egui::Color32::from_black_alpha(150)); resp.clicked()
+            }).inner;
+            egui::Window::new(match d { 1 => "Audio", 2 => "MIDI controller", _ => "About" }).open(&mut open).order(egui::Order::Foreground).collapsible(false).resizable(false).default_width(560.0).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
+                egui::ScrollArea::vertical().max_height((ctx.screen_rect().height() - 140.0).max(300.0)).show(ui, |ui| {
+                ui.set_min_width(520.0);
+                if d == 1 {
                 {
                     let was = OUT.lock().unwrap().clone();
                     let (mut hn, mut dn) = was.clone();
@@ -1105,7 +1080,8 @@ impl eframe::App for App {
                 if load > 100 { println!("late: audio load {load} % on {}", self.instruments[self.inst].name) }
                 ui.label(egui::RichText::new(format!("audio load {:>3} %   dropouts {}   engine resets {}", load, sh.xruns.load(Ordering::Relaxed), sh.resets.load(Ordering::Relaxed))).color(if load > 100 { egui::Color32::from_rgb(230, 80, 60) } else { egui::Color32::from_gray(170) }));
                 ui.label(egui::RichText::new("Load is the share of real time the model needs. Dropouts count the times the sound card ran dry.").small().color(egui::Color32::from_gray(140)));
-                group(ui, "Controller");
+                }
+                if d == 2 {
                 ui.horizontal(|ui| {
                     ui.label("MIDI input");
                     if self.midi_ports.is_none() { self.midi_ports = Some(midi_inputs()) }
@@ -1125,7 +1101,10 @@ impl eframe::App for App {
                 ui.label("Breath is read from");
                 if breath_choice(ui) { self.remember() }
                 ui.label(egui::RichText::new("Wind controllers differ in how they send the breath; blow, and the one yours sends is marked. The lip (or bite) is read from pitch bend. Without a controller, use the keyboard at the bottom.").small().color(egui::Color32::from_gray(140)));
-                } else if self.tab == Panel::About {
+                    if ui.checkbox(&mut self.lip_on, "The lip bends the pitch (pitch bend)").on_hover_text("Off: the pitch bend that arrives is left out. A WX5 sends its lip sensor as pitch bend; if the sensor's zero is off, or the lip tightens with a hard breath, every note goes sharp.").changed() { sh.lip_on.store(self.lip_on, Ordering::Relaxed); self.lip.insert(self.instruments[self.inst].id.to_string(), self.lip_on); }
+                    if slider(ui, "lip bend (semitones)", &mut self.bend_range, 0.0..=12.0, false) { sh.bend_range.store(self.bend_range.to_bits(), Ordering::Relaxed) }
+                }
+                if d == 3 {
                     ui.add_space(6.0);
                     ui.label(egui::RichText::new("OpenHorn").size(26.0).color(ACCENT).strong());
                     ui.label(format!("version {}", env!("CARGO_PKG_VERSION")));
@@ -1154,6 +1133,65 @@ impl eframe::App for App {
                     group(ui, "This session");
                     ui.label(format!("instrument: {} ({})", self.instruments[self.inst].name, self.model_path));
                     ui.label(format!("chain: {}", self.chain_path));
+                }
+                });
+            });
+            if !open || dim || ctx.input(|i| i.key_pressed(egui::Key::Escape)) { self.dialog = 0 }
+        }
+        egui::SidePanel::left("controls").min_width(540.0).show(ctx, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                let kind = self.model.kind;
+                let wd = words(kind);
+                sh.transpose.store(self.transpose, Ordering::Relaxed);
+                sh.breath_pct.store(self.breath_pct, Ordering::Relaxed);
+                sh.vib.store(self.vib, Ordering::Relaxed);
+                sh.size.store(self.size(), Ordering::Relaxed);
+                // the instrument's own panels, then the common ones
+                // Basic: the keys and tuning, EQ, room, and the sound card; Advanced: the physical model and the effects as well
+                let adv = self.advanced;
+                let shown = move |p: Panel| p != Panel::Audio && (adv || matches!(p, Panel::Horn | Panel::Tuning | Panel::Eq | Panel::Room));     // the horn's picture too (owner: "cute, keep it in Basic")
+                if !Panel::of(kind).iter().chain(Panel::COMMON.iter()).any(|(p, _)| *p == self.tab && shown(*p)) { self.tab = if adv { Panel::of(kind)[0].0 } else { Panel::Horn } }
+                // one row, never two (owner, 2026-12-18): a size at which the tabs fit the panel's least width, and About
+                // is not a tab among them but a small link at the row's end
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 16.0;
+                    for (p, name) in Panel::of(kind) { if shown(*p) && tab_label(ui, self.tab == *p, name, 17.0) { self.tab = *p } }
+                    ui.separator();
+                    for (p, name) in Panel::COMMON.iter() { if shown(*p) && tab_label(ui, self.tab == *p, name, 17.0) { self.tab = *p } }
+                });
+                ui.separator();
+                if self.tab == Panel::Tuning {
+                    ui.label("How the keys map to notes, and the size of the instrument.");
+                    group(ui, "Transposition");
+                    row(ui, "transpose (key to sounding note)", &mut self.transpose, -36..=24, false);
+                    row(ui, "breath sensitivity (%)", &mut self.breath_pct, 50..=250, false);
+                    group(ui, "Vibrato from the breath");
+                    row(ui, "breath vibrato (cents)", &mut self.vib, -15..=15, false);
+                    if adv {
+                    group(ui, "Size");
+                    row(ui, "horn size (semitones from as built)", &mut self.resize, -12..=12, false);
+                    ui.label(egui::RichText::new("The same horn made larger or smaller: every length scaled, the fingerings unchanged.").small().color(egui::Color32::from_gray(140)));
+                    }
+                    sh.transpose.store(self.transpose, Ordering::Relaxed);
+                    sh.size.store(self.size(), Ordering::Relaxed);
+                } else                 if self.tab == Panel::Horn {
+                    if adv { row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false); }
+                    sh.listen.store(self.listen, Ordering::Relaxed);
+                    if adv && !self.model.holes.is_empty() {
+                        let mut lvl = -self.pad_db;                 // as a level: far left (-60) is none, to the right is louder
+                        if row(ui, "pad sounds (dB)", &mut lvl, -PAD_OFF..=-10, false) { self.pad_db = -lvl }
+                        sh.pad_db.store(self.pad_db, Ordering::Relaxed);
+                    }
+                    if adv && self.model.membrane.is_some() {
+                        row(ui, "membrane buzz (0 = none)", &mut self.buzz, 0..=1000, false);
+                        sh.buzz.store(self.buzz, Ordering::Relaxed);
+                    }
+                    // the picture shows what is fingered on the horn: the sounding note less the horn size
+                    let fingered = if note == 255 { 255 } else { (note as i32 - self.size()).clamp(0, 127) as u32 };
+                    horn_view(ui, &self.model, &self.params, fingered, breath as f64, lip as f64);
+                    let name = self.instruments[self.inst].name;
+                    let size = self.size();
+                    if adv { check_view(ui, &mut self.check, &self.model, &self.params, size, &name); }
                 } else if self.tab != Panel::Player {
                 let (room, eq_tab) = (self.tab == Panel::Room, self.tab == Panel::Eq);
                 ui.label(if room { "The space the instrument is heard in." } else if eq_tab { "Tone balance and level of what goes to the speakers." } else { "Effects applied after the instrument. They do not change how it plays." });
@@ -1169,8 +1207,6 @@ impl eframe::App for App {
                 chain_changed |= slider(ui, "brighter as the breath swells (dB)", &mut c.swell_db, 0.0..=60.0, false);
                 } else if !room {
                 chain_changed |= ui.checkbox(&mut c.enabled, "enabled").on_hover_text("Off: the bare instrument, no effects, EQ or room.").changed();
-                group(ui, "Vibrato from the breath");
-                row(ui, "breath vibrato (cents)", &mut self.vib, -15..=15, false);
                 group(ui, "Enhancer (adds overtones)");
                 chain_changed |= slider(ui, "drive", &mut c.enh_drive, 0.0..=20.0, false);
                 chain_changed |= slider(ui, "drive from breath", &mut c.enh_drive_breath, 0.0..=100.0, false);
@@ -1202,7 +1238,7 @@ impl eframe::App for App {
                 chain_changed |= slider(ui, "echo time (ms)", &mut c.echo_ms, 30.0..=1500.0, true);
                 chain_changed |= slider(ui, "echo feedback", &mut c.echo_fb, 0.0..=0.9, false);
                 }
-                ui.horizontal(|ui| {
+                if adv { ui.horizontal(|ui| {
                     if ui.button("Save chain file").on_hover_text("Write effects, EQ and room settings to the chain file the app was started with. To keep a preset, use Save preset below.").clicked() {
                         self.status = match serde_json::to_string_pretty(&*c).map_err(|e| e.to_string()).and_then(|s| std::fs::write(&self.chain_path, s).map_err(|e| e.to_string())) {
                             Ok(()) => format!("saved {}", self.chain_path),
@@ -1213,7 +1249,7 @@ impl eframe::App for App {
                         match chain::load(&self.chain_path) { Ok(p) => { *c = p; chain_changed = true; self.status = "reloaded".into() } Err(e) => self.status = e }
                     }
                     if ui.button("Defaults").on_hover_text("The built-in effect settings (the older, heavily produced sound).").clicked() { *c = ChainParams::default(); chain_changed = true }
-                });
+                }); }
 
                 } else {
                 ui.label(if kind.brass() { "The physical model itself: what the player does, the lips, the air in the bore." } else { "The physical model itself: what the player does, the reed, the air in the bore." });
@@ -1565,7 +1601,7 @@ impl App {
     /// the volume, the lip bend's range, fine tuning, and whether the bare instrument is heard. Written when it changes.
     fn remember(&mut self) {
         let v = serde_json::json!({ "instrument": self.instruments[self.inst].id, "preset": if self.preset == 0 { "" } else { self.presets[self.preset].name.as_str() },
-            "lip": self.lip, "volume": self.volume, "bend_range": self.bend_range, "fine": self.fine, "bare": !self.chain.enabled,
+            "lip": self.lip, "volume": self.volume, "bend_range": self.bend_range, "fine": self.fine, "advanced": self.advanced, "bare": !self.chain.enabled,
             "audio_driver": OUT.lock().unwrap().0.clone(), "audio_output": OUT.lock().unwrap().1.clone(), "midi_input": MIDI_WANT.lock().unwrap().clone(), "breath_from": BREATH_IDS[BREATH_FROM.load(Ordering::Relaxed) as usize % 4], "engine_rate": RATE_IDS[ENGINE_RATE.load(Ordering::Relaxed) as usize % 3] }).to_string();
         if v == self.remembered { return }
         let _ = std::fs::create_dir_all(format!("{}/..", self.user_dir)).and_then(|_| std::fs::write(format!("{}/../last.json", self.user_dir), &v));
@@ -2071,6 +2107,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let volume = last["volume"].as_f64().filter(|v| (0.03..=10.0).contains(v)).unwrap_or(VOLUME_0DB);
     let bend_range = last["bend_range"].as_f64().filter(|v| (0.0..=12.0).contains(v)).unwrap_or(2.0);
     let fine0 = last["fine"].as_bool().unwrap_or(false);
+    let advanced0 = last["advanced"].as_bool().unwrap_or(false);
     let lip: std::collections::BTreeMap<String, bool> = serde_json::from_value(last["lip"].clone()).unwrap_or_default();
     let lip0 = lip_of(&lip, instruments[start].id, instruments[start].model.kind);
     let chain0 = ChainParams { enabled: chain0.enabled && last["bare"].as_bool() != Some(true), ..chain0 };
@@ -2108,7 +2145,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rt_status = if cfg!(target_os = "linux") { openhorn_rt::rtprio::promote("cpal_alsa_out", 20) } else { String::new() };
 
     let app = App {
-        sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, lip_on: lip0, lip, remembered: String::new(), transpose: transpose0, breath_pct: 100, vib: 0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), pad_db: pad_db_of(model.pad_pop), fine: fine0,
+        sh, presets, preset: 0, instruments, inst: start, chain: chain0, chain_path, params0: model.params.clone(), params: model.params.clone(), volume, bend_range, lip_on: lip0, lip, advanced: advanced0, dialog: 0, remembered: String::new(), transpose: transpose0, breath_pct: 100, vib: 0, resize: 0, listen: model.listen_deg.round() as i32, buzz: model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32), pad_db: pad_db_of(model.pad_pop), fine: fine0,
         out_devs: None,
         midi_ports: None, ask_breath: breath_known.is_none(), asked_pick: false,
         status: format!("{model_path}; MIDI in: {midi_name}; audio buffer {buffer} frames; {rt_status}"), kb_press: None, tab: Panel::Player, model_path, midi_name: midi_name.clone(), model: model.clone(), peak_hold: 0.0, tuner_at: std::time::Instant::now(), tuner_hz: 0.0, tuner_log: std::time::Instant::now(), _stream: stream, _midi: conn, kb_breath: 90.0, kb_octave: 0, kb_on: false, kb_vib: 50, kb_lung: 7.0, user_dir: user_dir.clone(), save_name: String::new(), restore, buffer,

@@ -6,7 +6,7 @@ A voice with its own embouchure list (a preset fitted to a recording) is changed
 one follow the instrument, so their notes are searched on the horn as built ("Plain") and written to the model file.
 Notes outside the horn's own range are left alone: they are played on its lowest or highest fingering (WxControl place).
 
-usage: python qa_fix.py LOG WORKDIR QA.json [--only INSTRUMENT[,..]] [--min 0.08] [--apply]"""
+usage: python qa_fix.py LOG WORKDIR QA.json [--only INSTRUMENT[,..]] [--min 0.08] [--notes INSTRUMENT/VOICE/NOTE,..] [--apply]"""
 import sys, os, re, json, collections
 from concurrent.futures import ProcessPoolExecutor
 import qa
@@ -37,6 +37,7 @@ if __name__ == "__main__":
         for d in r["notes"]:
             e = per[(inst, name if own else "Plain", d["note"])]; e[0] += d["frames"]; e[1] += sum(d["wrong"].values()) + d["silent"]
     todo = sorted((k for k, (f, b) in per.items() if f >= 40 and b / f > floor and k[0] in RANGE and RANGE[k[0]][0] <= k[2] <= RANGE[k[0]][0] + RANGE[k[0]][1] + 6 and (not only or k[0] in only.split(","))), key=lambda k: (k[0], k[1], k[2]))
+    if "--notes" in sys.argv: todo = [(i, v, int(n)) for i, v, n in (x.split("/") for x in arg("--notes", "").split(","))]      # asked for by name: INSTRUMENT/VOICE/NOTE,...
     print(len(todo), "voice-notes to search", flush=True); models = {}
     for inst, voice, note in todo:
         mpath = ins[inst]["model"]; m0 = models.setdefault(inst, json.load(open(mpath))); tr = ins[inst]["transpose"]; pf, p = presets.get((inst, voice), (None, None)) if voice != "Plain" else (None, None)
