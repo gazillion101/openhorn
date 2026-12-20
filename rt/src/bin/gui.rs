@@ -1006,7 +1006,7 @@ impl eframe::App for App {
                     row(ui, "horn size (semitones from as built)", &mut self.resize, -12..=12, false);
                     ui.label(egui::RichText::new("The same horn made larger or smaller: every length scaled, the fingerings unchanged.").small().color(egui::Color32::from_gray(140)));
                     group(ui, "Fine tuning");
-                    ui.checkbox(&mut self.fine, "Fine tuning (an overlay for keyboards and controllers without pitch bend)")
+                    ui.checkbox(&mut self.fine, "Fine tuning (an overlay: each note brought in tune at every breath)")
                         .on_hover_text("Off: the horn plays as the physical model does, a little out of tune here and there like a real one, and the player corrects with the lip. On: each note is corrected by what was measured on this horn at each breath. The horn itself is not changed.");
                     sh.fine.store(self.fine, Ordering::Relaxed);
                     if self.model.fine_cents.is_empty() { ui.label(egui::RichText::new("This horn has no fine-tuning table yet: the switch does nothing.").small().color(egui::Color32::from_gray(140))); }
@@ -1527,7 +1527,11 @@ impl App {
         if let Ok(t) = serde_json::from_value::<Vec<f64>>(pr.model["tune"].clone()) {
             if t.len() <= 128 && t.iter().all(|c| c.is_finite() && c.abs() <= 200.0) { model.tune = t }
         }
-        if i != self.inst || model.out_lp_hz != self.model.out_lp_hz || model.hole_nl != self.model.hole_nl || model.note_voicing != self.model.note_voicing || model.tune != self.model.tune {
+        // and its fine-tuning table (cents off per breath and note), which a preset with its own reed needs for itself: the instrument's was measured with another reed
+        if let (Ok(b), Ok(c)) = (serde_json::from_value::<Vec<f64>>(pr.model["fine_breaths"].clone()), serde_json::from_value::<Vec<Vec<f64>>>(pr.model["fine_cents"].clone())) {
+            if !b.is_empty() && b.len() <= 16 && c.len() == b.len() && b.iter().all(|x| x.is_finite() && (0.0..=1.0).contains(x)) && c.iter().all(|r| r.len() <= 128 && r.iter().all(|x| x.is_finite() && x.abs() <= 300.0)) { model.fine_breaths = b; model.fine_cents = c }
+        }
+        if i != self.inst || model.out_lp_hz != self.model.out_lp_hz || model.hole_nl != self.model.hole_nl || model.note_voicing != self.model.note_voicing || model.tune != self.model.tune || model.fine_cents != self.model.fine_cents || model.fine_breaths != self.model.fine_breaths {
             self.inst = i;
             self.model = model;
             self.model_path = self.instruments[i].path.clone();
@@ -1578,7 +1582,7 @@ impl App {
                 }
             }
         }
-        let model = serde_json::json!({ "out_lp_hz": self.model.out_lp_hz, "hole_nl": self.model.hole_nl, "note_voicing": self.model.note_voicing, "tune": self.model.tune });
+        let model = serde_json::json!({ "out_lp_hz": self.model.out_lp_hz, "hole_nl": self.model.hole_nl, "note_voicing": self.model.note_voicing, "tune": self.model.tune, "fine_breaths": self.model.fine_breaths, "fine_cents": self.model.fine_cents });
         let mut v = match serde_json::to_value(&self.chain) { Ok(v) => v, Err(e) => return format!("save failed: {e}") };
         let id = self.instruments[self.inst].id;
         v["name"] = serde_json::json!(name);

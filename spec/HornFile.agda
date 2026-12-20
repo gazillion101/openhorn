@@ -46,6 +46,9 @@
 --    engine uses it only when the player switches fine tuning on; it is off unless asked for, and the horn's bore,
 --    holes and reed are never changed by it. A table whose rows do not match its list of breaths is ignored.
 --    Nothing here judges the table's numbers.
+--    A preset that has its own reed and player carries its own table, measured on the horn as that preset plays it,
+--    and the engine then uses that one (2026-12-20; owner: "we do need some compensation code that brings everything
+--    in tune"). Whether the overlay is on from the start is the owner's to decide; it stays off unless asked for.
 -- Confirmed by the owner (2026-12-06: "rules are fine"):
 --  * Kind of instrument. A horn file may say it is a clarinet (WxControl.Kind); one that says nothing is a saxophone.
 --    A clarinet has exactly the 18 tone holes of its first register (WxControl: 50 to 68) and no palm keys; the other

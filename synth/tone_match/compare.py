@@ -11,7 +11,7 @@ def as_app(m0, p):
     for k, v in (p.get("params") or {}).items():
         if isinstance(v, dict): m["params"].setdefault(k, {}).update(v)      # a saved preset carries every instrument's groups
         else: m["params"][k] = v / r if (k.startswith("H_") or k == "wid") else v * r if k in ("fr", "k_reed") else v
-    for k in ("out_lp_hz", "hole_nl", "note_voicing", "tune"):
+    for k in ("out_lp_hz", "hole_nl", "note_voicing", "tune", "fine_breaths", "fine_cents"):
         if k in (p.get("model") or {}): m[k] = p["model"][k]
     return m
 def harmonics(X, df, f0, K=10):
