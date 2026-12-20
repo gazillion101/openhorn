@@ -941,15 +941,27 @@ impl eframe::App for App {
                 }
                 let (tuner_hz, show) = (self.tuner_hz, self.tuner_hz > 0.0 && note != 255);
                 cell(ui, 370.0, &mut |ui| {
+                    // a meter, not text: 50 cents flat to 50 sharp of the nearest note, in tune in the middle; the needle
+                    // is green within 10 cents of the note asked for. The frame is always there, so nothing moves.
+                    let (rect, resp) = ui.allocate_exact_size(egui::vec2(230.0, 18.0), egui::Sense::hover());
+                    let p = ui.painter(); let (mid, y0, y1) = (rect.center().x, rect.top(), rect.bottom()); let half = rect.width() / 2.0 - 4.0;
+                    p.rect_filled(rect, 3.0, egui::Color32::from_gray(38));
+                    p.rect_filled(egui::Rect::from_x_y_ranges(mid - half * 0.2..=mid + half * 0.2, y0..=y1), 0.0, egui::Color32::from_rgb(34, 58, 42));
+                    for k in -5i32..=5 { let x = mid + half * k as f32 / 5.0; let h = if k == 0 { 0.0 } else if k % 5 == 0 { 5.0 } else { 7.0 };
+                        p.line_segment([egui::pos2(x, y0 + h), egui::pos2(x, y1 - h)], egui::Stroke::new(1.0, egui::Color32::from_gray(if k == 0 { 150 } else { 85 }))); }
+                    let mut txt = String::new();
                     if show {
                         let st = 12.0 * (tuner_hz / (440.0 * 2f64.powf((note as f64 - 69.0) / 12.0))).log2();
                         let near = st.round();
                         let c = (st - near) * 100.0;
                         let col = if near == 0.0 && c.abs() < 10.0 { egui::Color32::from_rgb(120, 220, 140) } else { egui::Color32::from_rgb(240, 160, 90) };
-                        // numbers in fixed-width fields, so the digits stay put as they change
-                        ui.add(egui::Label::new(egui::RichText::new(if near == 0.0 { format!("measured {:7.1} Hz: {:+4.0} cents", tuner_hz, c) } else { format!("measured {:7.1} Hz: {:+4.0} cents {:+3.0} semitones", tuner_hz, c, near) }).monospace().color(col)).truncate())
-                            .on_hover_text("The pitch measured from the sound itself, against the note asked for.");
+                        let x = mid + half * (c as f32 / 50.0).clamp(-1.0, 1.0);
+                        p.rect_filled(egui::Rect::from_x_y_ranges(x - 3.0..=x + 3.0, y0 + 1.0..=y1 - 1.0), 2.0, col);
+                        txt = if near == 0.0 { format!("{:+4.0} c", c) } else { format!("{:+4.0} c {:+3.0} st", c, near) };
+                        ui.add(egui::Label::new(egui::RichText::new(&txt).monospace().color(col)).truncate());
                     }
+                    resp.on_hover_text(if show { format!("The pitch measured from the sound itself, against the note asked for: {:.1} Hz. The meter spans 50 cents flat to 50 sharp; the green band is 10 cents either side.", tuner_hz) } else { "The pitch measured from the sound itself, against the note asked for. The meter spans 50 cents flat to 50 sharp.".to_string() });
+                    let _ = txt;
                 });
                 ui.separator();
                 ui.label("breath");
