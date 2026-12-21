@@ -12,6 +12,9 @@ instead of being added afterwards. No samples, no oscillators.
 **Try it in your browser: https://openhorn.pixtorium.com** (no installation; play the on-screen keyboard, or connect a
 MIDI wind controller in Chrome or Edge).
 
+**Hear it:** [a minute of the tenor saxophone](https://github.com/gazillion101/openhorn/releases/download/v0.6.0/OpenHorn-jam.mp4)
+(the "Breathy" preset, played from a wind controller over a backing track; a video of the two waveforms).
+
 **Download the native application** (more controls and lower latency than the browser):
 [Windows, 64-bit](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64.exe) ·
 [macOS, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.dmg) ·
