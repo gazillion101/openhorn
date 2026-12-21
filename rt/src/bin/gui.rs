@@ -459,7 +459,9 @@ fn band_db(band: &[f64; 3], f: f64) -> f64 {
 fn eq_graph(ui: &mut egui::Ui, eq: &mut [[f64; 3]; 5]) -> bool {
     const COLORS: [egui::Color32; 5] = [egui::Color32::from_rgb(232, 120, 96), egui::Color32::from_rgb(232, 190, 80), egui::Color32::from_rgb(130, 200, 110), egui::Color32::from_rgb(90, 180, 220), egui::Color32::from_rgb(180, 140, 230)];
     let (fmin, fmax, gmax) = (40.0f64, 16000.0f64, 18.0f64);
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width().min(520.0), 280.0), egui::Sense::hover());
+    // as wide as the panel, up to 900, and as tall in proportion (owner, 2026-12-21: the pictures stood piled at the left of a wider panel)
+    let gw = ui.available_width().min(900.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(gw, 280.0 * (gw / 520.0).max(1.0).sqrt()), egui::Sense::hover());
     let p = ui.painter_at(rect);
     let fx = |f: f64| rect.left() + ((f / fmin).ln() / (fmax / fmin).ln()) as f32 * rect.width();
     let xf = |x: f32| fmin * ((x - rect.left()) as f64 / rect.width() as f64 * (fmax / fmin).ln()).exp();
@@ -546,8 +548,10 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
     let size_r = 2f64.powf(m.oversize as f64 / 12.0);              // the file's tube is this much larger than the instrument
     let far_end = if wd.mouth == "window" { "foot" } else { "bell" };
     // ---- the tube, true proportions
-    let w = ui.available_width().min(520.0);
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(w, 210.0), egui::Sense::hover());
+    // as wide as the panel, up to 900, and as tall in proportion: the pictures keep their shape
+    let w = ui.available_width().min(900.0);
+    let tall = (w / 520.0).max(1.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(w, 210.0 * tall), egui::Sense::hover());
     let p = ui.painter_at(rect);
     p.rect_filled(rect, 4.0, egui::Color32::from_gray(14));
     let mp_len = 0.075;                                            // room for the mouthpiece drawing
@@ -622,7 +626,7 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
         // the tip; a bridle round its middle, the lips on the flat part. Its height is drawn from the bore's area on the
         // tube's own width (a pressed tube keeps its circumference), not measured.
         group(ui, "Reed (a cane tube pressed flat at the tip) and lips");
-        let (rm, _) = ui.allocate_exact_size(egui::vec2(w, 150.0), egui::Sense::hover());
+        let (rm, _) = ui.allocate_exact_size(egui::vec2(w, 150.0 * tall), egui::Sense::hover());
         let pm = ui.painter_at(rm);
         pm.rect_filled(rm, 4.0, egui::Color32::from_gray(14));
         let shown = 0.125f64.min(len);
@@ -656,42 +660,97 @@ fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64,
             format!("side view; slit {:.2} mm high as played, {:.0} mm wide; the two sides of the cane meet to shut it", d.h * 1000.0, par.wid * 1000.0), egui::FontId::proportional(11.0), dim);
     } else if duct && !m.kind.brass() {
         group(ui, "Mouthpiece, reed and lip");
-        let (rm, _) = ui.allocate_exact_size(egui::vec2(w, 150.0), egui::Sense::hover());
+        // The side section of the project's own mouthpiece drawing (hardware/mouthpiece/mouthpiece.py: an alto mouthpiece
+        // of typical dimensions, in mm from the tip, z up), scaled to this horn by its bore. Owner, 2026-12-21: "the reed
+        // is flat until pressed. The chamber and bore are INSIDE the mouthpiece. The beak does not move. You have the
+        // drawings". Nothing of the body depends on what is played. From the model come only the opening at the tip as
+        // played (the reed's free end bends up from the lip towards the tip rail) and the lip's place on the reed.
+        const L: f64 = 95.0;
+        const R_BODY: f64 = 12.2; const R_SHANK: f64 = 13.0;
+        const R_BORE: f64 = 7.9; const BORE_FROM: f64 = 46.0;
+        const TABLE_Z: f64 = -8.5; const TABLE_END: f64 = 70.0;
+        const TIP_RAIL: f64 = 1.0; const BEAK_END: f64 = 44.0; const WINDOW_END: f64 = 32.0;
+        let u = (w - 40.0) as f64 / L;                              // pixels per millimetre of the drawing
+        let nc = ((0.095f64.min(len) / DX) as usize).min(n);
+        let k = rp[..=nc].iter().cloned().fold(0.0, f64::max) * 1000.0 / R_BORE;       // this horn's mouthpiece against the drawing's
+        let mm = |metres: f64| metres * 1000.0 / k.max(0.2);         // the model's lengths in the drawing's millimetres
+        let (rm, _) = ui.allocate_exact_size(egui::vec2(w, (33.0 * u) as f32 + 74.0), egui::Sense::hover());
         let pm = ui.painter_at(rm);
         pm.rect_filled(rm, 4.0, egui::Color32::from_gray(14));
-        let shown = 0.095f64.min(len);                              // metres from the tip
-        let s = (rm.width() - 40.0) as f64 / shown;
-        let (xl, yb) = (rm.left() as f64 + 20.0, rm.bottom() as f64 - 52.0);
-        let nc = ((shown / DX) as usize).min(n);
-        let roof: Vec<egui::Pos2> = (0..=nc).map(|i| egui::pos2((xl + i as f64 * DX * s) as f32, (yb - 2.0 * rp[i] * s) as f32)).collect();
-        let mut body = roof.clone();
-        body.push(egui::pos2((xl + nc as f64 * DX * s) as f32, yb as f32));
-        body.push(egui::pos2(xl as f32, yb as f32));
-        pm.add(egui::Shape::Path(egui::epaint::PathShape { points: body, closed: true, fill: egui::Color32::from_rgb(92, 70, 28), stroke: egui::Stroke::NONE.into() }));
-        pm.add(egui::Shape::line(roof, egui::Stroke::new(1.6, brass)));
-        // the lip's place: the reed's free length against its fitted one (the model's reed span), moved in on the palm keys
-        let palm = on_horn.map_or(false, |k| m.kind.palm(k));
+        let (xl, y0) = (rm.left() as f64 + 20.0, rm.top() as f64 + 22.0 + 15.5 * u);
+        let px = |x: f64, z: f64| egui::pos2((xl + x * u) as f32, (y0 - z * u) as f32);
+        // the opening the facing is cut for: this player's opening with no breath and the lip sensor at rest (from the
+        // settings alone, so it does not change while playing). There the reed lies flat; a wider opening (a loud
+        // breath, a relaxed lip) leaves it flat, a narrower one bends its free end up.
+        let rest = mm(Player::drive_for(par, 0.0, 0.0, false).h.min(Player::drive_for(par, 0.0, 0.0, true).h)).clamp(0.8, 4.0);
+        let facing = mm(m.reed_span as f64 * DX).clamp(12.0, 30.0);
+        let facing_z = |x: f64| TABLE_Z + if x < facing { rest * ((facing - x) / facing).powi(2) } else { 0.0 };
+        let body_r = |x: f64| R_BODY + (R_SHANK - R_BODY) * ((x - 30.0) / (L - 30.0)).clamp(0.0, 1.0);
+        let top_z = |x: f64| { let z0 = facing_z(0.0) + TIP_RAIL; if x < BEAK_END { (z0 + (body_r(BEAK_END) - z0) * (x / BEAK_END).powf(0.9)).min(body_r(x)) } else { body_r(x) } };
+        let roof_z = |x: f64| (top_z(x) - (TIP_RAIL + (2.4 - TIP_RAIL) * (x / 20.0).min(1.0))).min(7.0);
+        let bottom_z = |x: f64| if x <= TABLE_END { facing_z(x) } else { -body_r(x) };
+        // the reed: flat on the table; its free end, in front of the lip, bends up as the lip closes the opening
+        let palm = on_horn.map_or(false, |key| m.kind.palm(key));
         let lp = (d.lip_pos * if palm { par.lip_palm } else { 1.0 }).clamp(0.4, 1.6);
-        let free = m.reed_span as f64 * DX * lp;
-        let xlip = xl + free * s;
-        let reed = egui::Color32::from_rgb(222, 196, 140);
-        let gap = d.h * s * 3.0;                                    // the opening at the tip, drawn three times too large
-        // free part: from the open tip up to the lip; then the reed lies on the table
-        pm.line_segment([egui::pos2(xl as f32, (yb + 3.0 + gap) as f32), egui::pos2(xlip as f32, yb as f32 + 3.0)], egui::Stroke::new(4.0, reed));
-        pm.line_segment([egui::pos2(xlip as f32, yb as f32 + 3.0), egui::pos2((xl + 0.075f64.min(shown) * s) as f32, yb as f32 + 3.0)], egui::Stroke::new(4.0, egui::Color32::from_rgb(170, 148, 104)));
-        // the fitted place, as a tick, and the lip
-        let xfit = xl + m.reed_span as f64 * DX * s;
-        pm.line_segment([egui::pos2(xfit as f32, yb as f32 + 8.0), egui::pos2(xfit as f32, yb as f32 + 14.0)], egui::Stroke::new(1.0, dim));
-        pm.add(egui::Shape::ellipse_filled(egui::pos2(xlip as f32, yb as f32 + 20.0), egui::vec2(15.0, 12.0), egui::Color32::from_rgb(196, 112, 112)));
-        pm.text(egui::pos2(xlip as f32, yb as f32 + 20.0), egui::Align2::CENTER_CENTER, "lip", egui::FontId::proportional(11.0), egui::Color32::from_gray(20));
+        let free = mm(m.reed_span as f64 * DX * lp);
+        let lift = (rest - mm(d.h)).clamp(0.0, rest);
+        let reed_top = |x: f64| TABLE_Z - 0.02 + if x < free { lift * ((free - x) / free.max(1.0)).powi(2) } else { 0.0 };
+        let reed_th = |x: f64| 0.12 + (2.8 - 0.12) * (x / 33.0).min(1.0).powf(1.2);
+        let strip = |x0: f64, x1: f64, a: &dyn Fn(f64) -> f64, b: &dyn Fn(f64) -> f64, col: egui::Color32| {
+            pm.add(egui::Shape::convex_polygon(vec![px(x0, a(x0)), px(x1, a(x1)), px(x1, b(x1)), px(x0, b(x0))], col, egui::Stroke::new(1.0, col)));
+        };
+        let (ebonite, air, edge) = (egui::Color32::from_gray(58), egui::Color32::from_rgb(92, 70, 28), egui::Color32::from_gray(130));
+        let steps = 190;
+        for i in 0..steps {
+            let (x0, x1) = (L * i as f64 / steps as f64, L * (i + 1) as f64 / steps as f64);
+            strip(x0, x1, &top_z, &bottom_z, ebonite);
+            // the air inside: under the baffle it is open to the reed through the window; then the chamber, with a floor; then the bore
+            if x0 >= 1.2 && x1 <= WINDOW_END { strip(x0, x1, &roof_z, &facing_z, air) }
+            else if x0 >= WINDOW_END && x1 <= BORE_FROM { strip(x0, x1, &roof_z, &|_| TABLE_Z + 2.2, air) }
+            else if x0 >= BORE_FROM { strip(x0, x1, &|_| R_BORE, &|_| -R_BORE, air) }
+        }
+        let line = |f: &dyn Fn(f64) -> f64, a: f64, b: f64, st: egui::Stroke| { pm.add(egui::Shape::line((0..=80).map(|i| { let x = a + (b - a) * i as f64 / 80.0; px(x, f(x)) }).collect(), st)); };
+        line(&top_z, 0.0, L, egui::Stroke::new(1.2, edge));
+        line(&bottom_z, 0.0, TABLE_END, egui::Stroke::new(1.2, edge));
+        line(&bottom_z, TABLE_END + 0.01, L, egui::Stroke::new(1.2, edge));
+        pm.line_segment([px(TABLE_END, TABLE_Z), px(TABLE_END, bottom_z(TABLE_END + 0.01))], egui::Stroke::new(1.2, edge));
+        pm.line_segment([px(0.0, facing_z(0.0)), px(0.0, top_z(0.0))], egui::Stroke::new(1.2, edge));
+        pm.line_segment([px(L, top_z(L)), px(L, R_BORE)], egui::Stroke::new(1.2, edge));
+        pm.line_segment([px(L, -R_BORE), px(L, bottom_z(L))], egui::Stroke::new(1.2, edge));
+        line(&roof_z, 1.2, BORE_FROM, egui::Stroke::new(1.4, brass));
+        pm.line_segment([px(WINDOW_END, TABLE_Z), px(WINDOW_END, TABLE_Z + 2.2)], egui::Stroke::new(1.4, brass));
+        pm.line_segment([px(WINDOW_END, TABLE_Z + 2.2), px(BORE_FROM, TABLE_Z + 2.2)], egui::Stroke::new(1.4, brass));
+        pm.line_segment([px(BORE_FROM, TABLE_Z + 2.2), px(BORE_FROM, -R_BORE)], egui::Stroke::new(1.4, brass));
+        pm.line_segment([px(BORE_FROM, roof_z(BORE_FROM)), px(BORE_FROM, R_BORE)], egui::Stroke::new(1.4, brass));
+        pm.line_segment([px(BORE_FROM, R_BORE), px(L, R_BORE)], egui::Stroke::new(1.4, brass));
+        pm.line_segment([px(BORE_FROM, -R_BORE), px(L, -R_BORE)], egui::Stroke::new(1.4, brass));
+        let (cane, cane_held) = (egui::Color32::from_rgb(222, 196, 140), egui::Color32::from_rgb(170, 148, 104));
+        for i in 0..66 {
+            let (x0, x1) = (0.4 + 65.6 * i as f64 / 66.0, 0.4 + 65.6 * (i + 1) as f64 / 66.0);
+            strip(x0, x1, &reed_top, &|x| reed_top(x) - reed_th(x), if x1 <= free { cane } else { cane_held });
+        }
+        // the ligature: a band round the body and the reed, seen cut above and below
+        for (z0, z1) in [(13.2, 14.0), (-16.0, -15.2)] { pm.rect_filled(egui::Rect::from_two_pos(px(40.0, z1), px(60.0, z0)), 1.0, egui::Color32::from_gray(165)); }
+        pm.text(px(50.0, 14.4), egui::Align2::CENTER_BOTTOM, "ligature", egui::FontId::proportional(11.0), dim);
+        // the lip under the reed, and a tick at its fitted place
+        let fitx = mm(m.reed_span as f64 * DX);
+        pm.line_segment([px(fitx, reed_top(fitx) - reed_th(fitx) - 0.6), px(fitx, reed_top(fitx) - reed_th(fitx) - 1.6)], egui::Stroke::new(1.0, dim));
+        let lipc = px(free, reed_top(free) - reed_th(free)) + egui::vec2(0.0, 15.0);
+        pm.add(egui::Shape::ellipse_filled(lipc, egui::vec2(15.0, 12.0), egui::Color32::from_rgb(196, 112, 112)));
+        pm.text(lipc, egui::Align2::CENTER_CENTER, "lip", egui::FontId::proportional(11.0), egui::Color32::from_gray(20));
         pm.text(rm.left_top() + egui::vec2(8.0, 6.0), egui::Align2::LEFT_TOP, "tip", egui::FontId::proportional(11.0), dim);
         pm.text(rm.right_top() + egui::vec2(-8.0, 6.0), egui::Align2::RIGHT_TOP, wd.neck, egui::FontId::proportional(11.0), dim);
-        pm.text(egui::pos2(rm.center().x, rm.bottom() - 5.0), egui::Align2::CENTER_BOTTOM,
-            format!("free reed {:.0} mm{}; opening at the tip {:.2} mm (drawn x3); tick: the fitted place", free * 1000.0, if palm && par.lip_palm != 1.0 { " (moved for the palm keys)" } else { "" }, d.h * 1000.0),
+        pm.text(px(20.0, top_z(20.0) + 1.2), egui::Align2::RIGHT_BOTTOM, "beak", egui::FontId::proportional(11.0), egui::Color32::from_gray(170));
+        pm.text(px(16.0, 0.5 * (roof_z(16.0) + TABLE_Z)), egui::Align2::CENTER_CENTER, "baffle", egui::FontId::proportional(11.0), egui::Color32::from_gray(20));
+        pm.text(px(39.0, 0.0), egui::Align2::CENTER_CENTER, "chamber", egui::FontId::proportional(11.0), egui::Color32::from_gray(20));
+        pm.text(px(75.0, 0.0), egui::Align2::CENTER_CENTER, "bore", egui::FontId::proportional(11.0), egui::Color32::from_gray(20));
+        pm.text(egui::pos2(rm.center().x, rm.bottom() - 19.0), egui::Align2::CENTER_BOTTOM,
+            format!("free reed {:.0} mm{}; opening at the tip {:.2} mm; tick: the fitted place", m.reed_span as f64 * DX * lp * 1000.0, if palm && par.lip_palm != 1.0 { " (moved for the palm keys)" } else { "" }, d.h * 1000.0),
             egui::FontId::proportional(11.0), dim);
+        pm.text(egui::pos2(rm.center().x, rm.bottom() - 5.0), egui::Align2::CENTER_BOTTOM, "side section of a typical mouthpiece, scaled to this horn's bore; only the reed and the lip move", egui::FontId::proportional(11.0), dim);
     }
     group(ui, "Bore diameter along the tube");
-    let (rect2, _) = ui.allocate_exact_size(egui::vec2(w, 150.0), egui::Sense::hover());
+    let (rect2, _) = ui.allocate_exact_size(egui::vec2(w, 150.0 * tall), egui::Sense::hover());
     let p2 = ui.painter_at(rect2);
     p2.rect_filled(rect2, 4.0, egui::Color32::from_gray(14));
     let dmax = rp.iter().cloned().fold(0.0, f64::max) * 2000.0 / size_r * 1.15;   // the widest place (a recorder narrows to the foot)
@@ -845,6 +904,8 @@ impl eframe::App for App {
         let mut top_chain_changed = false;
         egui::TopBottomPanel::top("status").show(ctx, |ui| {
             // first row: the instrument and its preset, large, at the left (owner, 2026-12-09: "instrument overlays on out"); the bare switch at the right
+            // a narrow window: the volume has a row of its own, and the indicators wrap (owner, 2026-12-21: "Top is overlapping with itself")
+            let narrow = ctx.screen_rect().width() < 900.0;
             ui.horizontal(|ui| {
                     // Instrument, then its presets: one menu, two levels. A preset is a starting position for the same
                 // knobs (effects, EQ, room, transposition); every knob keeps working from one. The first entry of
@@ -908,23 +969,35 @@ impl eframe::App for App {
                         for (i, name) in [(1u8, "Audio…"), (2, "MIDI controller…"), (3, "About…")] { if ui.button(name).clicked() { self.dialog = i; ui.close_menu() } }
                     }).response.on_hover_text("Settings: view, fine tuning, audio, the MIDI controller, about.");
                     ui.add_space(8.0);
-                    // the volume where it is always seen (owner, 2026-12-19: "there is no volume AT ALL"); it was only on the EQ tab
-                    ui.add_space(12.0);
-                    let level = (self.volume / VOLUME_0DB).min(1.0);
-                    let limiting = self.peak_hold / level > 0.76;       // the output is tanh(drive x sound): above 1 before it, 0.76 after
-                    ui.add_sized([64.0, 18.0], egui::Label::new(egui::RichText::new(if limiting { "limiting" } else { "" }).small().color(egui::Color32::from_rgb(240, 160, 90))))
-                        .on_hover_text("The loudest moments are being held back by the output limiter: playing harder adds less loudness. That is part of each voice's sound at 0 dB; above 0 dB it grows.");
-                    // in decibels, so that equal steps of the slider are equal steps of loudness
-                    let mut db = 20.0 * (self.volume / VOLUME_0DB).log10();
-                    if ui.add(egui::Slider::new(&mut db, -40.0..=10.0).fixed_decimals(0).suffix(" dB"))
-                        .on_hover_text("How loud the instrument is. Up to 0 dB it only turns the sound down and changes nothing else. Above 0 dB it is louder at the cost of the loud end, which the limiter squeezes. For more loudness without that, raise the computer's own volume.").changed() {
-                        self.volume = (VOLUME_0DB * 10f64.powf(db / 20.0)).clamp(0.03, 10.0);
-                        sh.volume.store(self.volume.to_bits(), Ordering::Relaxed);
-                        self.remember();
-                    }
-                    ui.label("Volume");
+                    if !narrow { self.volume_ui(ui, true) }
                 });
             });
+            if narrow { ui.horizontal(|ui| self.volume_ui(ui, false)); }
+            let peak_hold = self.peak_hold;
+            let meters = |ui: &mut egui::Ui| {
+                // Level meters, drawn as meters: flat bars with a scale, no knob (owner, 2026-12-20: the rounded bars
+                // "look as a toggle or a slider"). Breath fills from the left; the lip from the middle, either way; the
+                // output on a decibel scale, amber in its top 6 dB and red at full scale, its number beside it.
+                let meter = |ui: &mut egui::Ui, w: f32, from: f32, to: f32, col: egui::Color32, ticks: usize, mid: bool| {
+                    let (r, _) = ui.allocate_exact_size(egui::vec2(w, 12.0), egui::Sense::hover()); let p = ui.painter();
+                    p.rect_filled(r, 1.0, egui::Color32::from_gray(30));
+                    let x = |v: f32| r.left() + r.width() * v.clamp(0.0, 1.0);
+                    if to > from { p.rect_filled(egui::Rect::from_x_y_ranges(x(from)..=x(to), r.top() + 1.0..=r.bottom() - 1.0), 0.0, col); }
+                    for k in 1..ticks { let xx = x(k as f32 / ticks as f32); p.line_segment([egui::pos2(xx, r.top()), egui::pos2(xx, r.bottom())], egui::Stroke::new(1.0, egui::Color32::from_gray(18))); }
+                    if mid { p.line_segment([egui::pos2(x(0.5), r.top() - 2.0), egui::pos2(x(0.5), r.bottom() + 2.0)], egui::Stroke::new(1.0, egui::Color32::from_gray(150))); }
+                    p.rect_stroke(r, 1.0, egui::Stroke::new(1.0, egui::Color32::from_gray(70)));
+                };
+                let green = egui::Color32::from_rgb(110, 200, 130);
+                ui.label("breath");
+                meter(ui, 120.0, 0.0, breath, green, 10, false);
+                ui.label("lip");
+                let lm = (lip + 1.0) / 2.0;
+                meter(ui, 80.0, lm.min(0.5), lm.max(0.5), egui::Color32::from_rgb(120, 170, 230), 8, true);
+                ui.label("out");
+                let db = (20.0 * (peak_hold + 1e-9).log10()).max(-99.0);
+                meter(ui, 120.0, 0.0, ((db + 60.0) / 60.0) as f32, if db > -0.5 { egui::Color32::from_rgb(230, 90, 80) } else if db > -6.0 { egui::Color32::from_rgb(240, 170, 80) } else { green }, 10, false);
+                ui.add_sized([64.0, 14.0], egui::Label::new(egui::RichText::new(format!("{:4.0} dBFS", db)).monospace().small()));
+            };
             ui.horizontal(|ui| {
                 let names = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
                 let txt = if note == 255 { "note --".to_string() } else {
@@ -936,7 +1009,9 @@ impl eframe::App for App {
                 let cell = |ui: &mut egui::Ui, w: f32, add: &mut dyn FnMut(&mut egui::Ui)| {
                     ui.allocate_ui_with_layout(egui::vec2(w, ui.spacing().interact_size.y), egui::Layout::left_to_right(egui::Align::Center), |ui| { ui.set_min_width(w); ui.set_max_width(w); add(ui) });
                 };
-                cell(ui, 330.0, &mut |ui| { ui.add(egui::Label::new(egui::RichText::new(txt.clone()).monospace()).truncate()); });
+                // in a narrow window the note's cell takes what the tuner leaves
+                let (note_w, tuner_w) = if narrow { ((ui.available_width() - 330.0).clamp(110.0, 330.0), 310.0) } else { (330.0, 370.0) };
+                cell(ui, note_w, &mut |ui| { ui.add(egui::Label::new(egui::RichText::new(txt.clone()).monospace()).truncate()); });
                 // the tuner: the pitch that actually leaves the engine, against the note asked for
                 if self.tuner_at.elapsed().as_millis() >= 150 {
                     self.tuner_at = std::time::Instant::now();
@@ -953,7 +1028,7 @@ impl eframe::App for App {
                     }
                 }
                 let (tuner_hz, show) = (self.tuner_hz, self.tuner_hz > 0.0 && note != 255);
-                cell(ui, 370.0, &mut |ui| {
+                cell(ui, tuner_w, &mut |ui| {
                     // a meter, not text: 50 cents flat to 50 sharp of the nearest note, in tune in the middle; the needle
                     // is green within 10 cents of the note asked for. The frame is always there, so nothing moves.
                     let (rect, resp) = ui.allocate_exact_size(egui::vec2(230.0, 18.0), egui::Sense::hover());
@@ -976,30 +1051,9 @@ impl eframe::App for App {
                     resp.on_hover_text(if show { format!("The pitch measured from the sound itself, against the note asked for: {:.1} Hz. The meter spans 50 cents flat to 50 sharp; the green band is 10 cents either side.", tuner_hz) } else { "The pitch measured from the sound itself, against the note asked for. The meter spans 50 cents flat to 50 sharp.".to_string() });
                     let _ = txt;
                 });
-                ui.separator();
-                // Level meters, drawn as meters: flat bars with a scale, no knob (owner, 2026-12-20: the rounded bars
-                // "look as a toggle or a slider"). Breath fills from the left; the lip from the middle, either way; the
-                // output on a decibel scale, amber in its top 6 dB and red at full scale, its number beside it.
-                let meter = |ui: &mut egui::Ui, w: f32, from: f32, to: f32, col: egui::Color32, ticks: usize, mid: bool| {
-                    let (r, _) = ui.allocate_exact_size(egui::vec2(w, 12.0), egui::Sense::hover()); let p = ui.painter();
-                    p.rect_filled(r, 1.0, egui::Color32::from_gray(30));
-                    let x = |v: f32| r.left() + r.width() * v.clamp(0.0, 1.0);
-                    if to > from { p.rect_filled(egui::Rect::from_x_y_ranges(x(from)..=x(to), r.top() + 1.0..=r.bottom() - 1.0), 0.0, col); }
-                    for k in 1..ticks { let xx = x(k as f32 / ticks as f32); p.line_segment([egui::pos2(xx, r.top()), egui::pos2(xx, r.bottom())], egui::Stroke::new(1.0, egui::Color32::from_gray(18))); }
-                    if mid { p.line_segment([egui::pos2(x(0.5), r.top() - 2.0), egui::pos2(x(0.5), r.bottom() + 2.0)], egui::Stroke::new(1.0, egui::Color32::from_gray(150))); }
-                    p.rect_stroke(r, 1.0, egui::Stroke::new(1.0, egui::Color32::from_gray(70)));
-                };
-                let green = egui::Color32::from_rgb(110, 200, 130);
-                ui.label("breath");
-                meter(ui, 120.0, 0.0, breath, green, 10, false);
-                ui.label("lip");
-                let lm = (lip + 1.0) / 2.0;
-                meter(ui, 80.0, lm.min(0.5), lm.max(0.5), egui::Color32::from_rgb(120, 170, 230), 8, true);
-                ui.label("out");
-                let db = (20.0 * (self.peak_hold + 1e-9).log10()).max(-99.0);
-                meter(ui, 120.0, 0.0, ((db + 60.0) / 60.0) as f32, if db > -0.5 { egui::Color32::from_rgb(230, 90, 80) } else if db > -6.0 { egui::Color32::from_rgb(240, 170, 80) } else { green }, 10, false);
-                ui.add_sized([64.0, 14.0], egui::Label::new(egui::RichText::new(format!("{:4.0} dBFS", db)).monospace().small()));
+                if !narrow { ui.separator(); meters(ui) }
             });
+            if narrow { ui.horizontal(|ui| meters(ui)); }
         });
 
         // The three dialogs behind the wheel (owner, 2026-12-20: "I'd put about into a popup modal, same with Audio and MIDI"):
@@ -1145,8 +1199,8 @@ impl eframe::App for App {
         }
         // the waveform and spectrum take what the controls leave; in a narrow window, or switched off, the controls take it all
         let scope = self.scope_on && ctx.screen_rect().width() >= 540.0 + 300.0;
-        let controls = if scope { egui::SidePanel::left("controls").min_width(540.0) } else { egui::SidePanel::left("controls_alone").resizable(false).exact_width((ctx.screen_rect().width() - 16.0).max(200.0)) };
-        controls.show(ctx, |ui| {
+        if !scope { self.keys_panel(ctx) }
+        let controls = |ui: &mut egui::Ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 let kind = self.model.kind;
                 let wd = words(kind);
@@ -1396,8 +1450,57 @@ impl eframe::App for App {
                 ui.label(&self.status);
 
             });
-        });
+        };
+        if scope { egui::SidePanel::left("controls").min_width(540.0).show(ctx, controls); } else { egui::CentralPanel::default().show(ctx, controls); }
 
+        if scope { self.keys_panel(ctx) }
+
+        if scope { egui::CentralPanel::default().show(ctx, |ui| {
+            let (buf, pos) = { let g = sh.scope.lock().unwrap(); (g.0.clone(), g.1) };
+            let ordered: Vec<f32> = (0..SCOPE).map(|i| buf[(pos + i) % SCOPE]).collect();
+            let h = ui.available_height() / 2.0 - 10.0;
+            ui.label("Waveform (last 20 ms)");
+            let pts: PlotPoints = ordered[SCOPE - 960..].iter().enumerate().map(|(i, v)| [i as f64 / 48.0, *v as f64]).collect();
+            Plot::new("scope").height(h).include_y(-1.0).include_y(1.0).allow_scroll(false).show(ui, |pu| pu.line(Line::new(pts)));
+            ui.label("Spectrum (dB, 0–8 kHz)");
+            let mut x: Vec<rustfft::num_complex::Complex<f32>> = ordered.iter().enumerate()
+                .map(|(i, v)| rustfft::num_complex::Complex::new(*v * (0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / SCOPE as f32).cos()), 0.0)).collect();
+            self.fft.process(&mut x);
+            let pts: PlotPoints = (1..SCOPE * 8000 / 48000).map(|k| [k as f64 * 48000.0 / SCOPE as f64, (20.0 * (x[k].norm() / (SCOPE as f32 / 4.0) + 1e-6).log10()) as f64]).collect();
+            Plot::new("spectrum").height(h).include_y(-90.0).include_y(0.0).allow_scroll(false).show(ui, |pu| pu.line(Line::new(pts)));
+        }); }
+
+        if chain_changed || top_chain_changed { *sh.new_chain.lock().unwrap() = Some(ChainParams { match_bare: true, ..self.chain.clone() }) }
+        if params_changed { *sh.new_params.lock().unwrap() = Some(self.params.clone()) }
+        if self.restore.is_none() { self.remember() }
+    }
+}
+
+/// How hard a Force Touch trackpad is pressed, 0..1 from the click to a full press, read from the event the application
+/// is handling (macOS reports it in pressure events, which the window toolkit drops). The pad reports two stages, the
+/// click and the deep click, each 0..1; they are joined into one travel. None: the event at hand is not a pressure event
+/// (the caller keeps its last value), or not a Mac. Ours, to confirm (2026-12-12): the two stages as halves of the travel.
+#[cfg(target_os = "macos")]
+fn pad_pressure() -> Option<f64> {
+    use objc2::{class, msg_send, runtime::AnyObject};
+    unsafe {
+        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        if app.is_null() { return None }
+        let ev: *mut AnyObject = msg_send![app, currentEvent];
+        if ev.is_null() { return None }
+        let kind: usize = msg_send![ev, type];
+        if kind != 34 { return None }                         // NSEventTypePressure
+        let (p, stage): (f32, isize) = (msg_send![ev, pressure], msg_send![ev, stage]);
+        Some(if stage <= 0 { 0.0 } else { ((stage - 1) as f64 + p as f64) / 2.0 }.clamp(0.0, 1.0))
+    }
+}
+#[cfg(not(target_os = "macos"))]
+fn pad_pressure() -> Option<f64> { None }
+
+impl App {
+    /// The keyboard at the bottom: under the waveform when that is shown, else across the window.
+    fn keys_panel(&mut self, ctx: &egui::Context) {
+        let sh = self.sh.clone();
         egui::TopBottomPanel::bottom("keys").show(ctx, |ui| {
             // A keyboard to try the instrument without a controller. It does what a controller does: sets the fingered key,
             // the breath and the lip. Keys (mouse): press a key; dragging up from where you pressed bites the reed, down relaxes
@@ -1406,14 +1509,17 @@ impl eframe::App for App {
             let wide = ui.available_width();                       // the window's width: a long row above must not push the keys past it
             ui.horizontal_wrapped(|ui| {
                 ui.label("Keyboard");
-                ui.spacing_mut().slider_width = 140.0;
+                ui.spacing_mut().slider_width = if wide < 900.0 { 90.0 } else { 140.0 };       // a narrow window: shorter sliders, so that the three stay in one row
                 ui.add(egui::Slider::new(&mut self.kb_breath, 10.0..=127.0).text("breath for the keys").fixed_decimals(0)).on_hover_text("How hard the keys blow, by mouse or computer keyboard. A MIDI keyboard's velocity blows softer or harder around this.");
+                if wide < 800.0 { ui.end_row() }                     // a narrow window: the other two sliders on a row of their own
                 ui.add(egui::Slider::new(&mut self.kb_vib, 0..=100).text("vibrato")).on_hover_text("The player's vibrato on a held key: it comes in after a moment and widens as the breath runs out. 0 is a straight tone.");
                 ui.add(egui::Slider::new(&mut self.kb_lung, 2.0..=20.0).text("one breath (s)").fixed_decimals(0)).on_hover_text("How long a held key lasts before the player runs out of air and the note dies away. Louder notes use the air faster. The lungs fill again when all keys are up.");
                 sh.kb_vib.store(self.kb_vib, Ordering::Relaxed);
                 sh.kb_lung.store((self.kb_lung * 10.0) as u32, Ordering::Relaxed);
                 sh.kb_base.store(self.kb_breath as u32, Ordering::Relaxed);
                 if let Some(l) = self.kb_press { ui.label(egui::RichText::new(format!("pressure {:.0} %", l * 100.0)).small().color(ACCENT)); }
+            });
+            ui.horizontal_wrapped(|ui| {
                 ui.label(egui::RichText::new(format!("hold a key and drag up to tighten the lip, down to relax; on a trackpad press harder to blow harder   computer keys: A W S E D F T G Y H U J K, Z/X octave ({:+})", self.kb_octave)).small().color(egui::Color32::from_gray(140)));
             });
             let (rect, resp) = ui.allocate_exact_size(egui::vec2(wide, 86.0), egui::Sense::click_and_drag());
@@ -1467,50 +1573,29 @@ impl eframe::App for App {
                 p.rect_filled(black_rect(k), 2.0, if held == Some(k) { ACCENT } else { egui::Color32::from_gray(20) });
             }
         });
-
-        if scope { egui::CentralPanel::default().show(ctx, |ui| {
-            let (buf, pos) = { let g = sh.scope.lock().unwrap(); (g.0.clone(), g.1) };
-            let ordered: Vec<f32> = (0..SCOPE).map(|i| buf[(pos + i) % SCOPE]).collect();
-            let h = ui.available_height() / 2.0 - 10.0;
-            ui.label("Waveform (last 20 ms)");
-            let pts: PlotPoints = ordered[SCOPE - 960..].iter().enumerate().map(|(i, v)| [i as f64 / 48.0, *v as f64]).collect();
-            Plot::new("scope").height(h).include_y(-1.0).include_y(1.0).allow_scroll(false).show(ui, |pu| pu.line(Line::new(pts)));
-            ui.label("Spectrum (dB, 0–8 kHz)");
-            let mut x: Vec<rustfft::num_complex::Complex<f32>> = ordered.iter().enumerate()
-                .map(|(i, v)| rustfft::num_complex::Complex::new(*v * (0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / SCOPE as f32).cos()), 0.0)).collect();
-            self.fft.process(&mut x);
-            let pts: PlotPoints = (1..SCOPE * 8000 / 48000).map(|k| [k as f64 * 48000.0 / SCOPE as f64, (20.0 * (x[k].norm() / (SCOPE as f32 / 4.0) + 1e-6).log10()) as f64]).collect();
-            Plot::new("spectrum").height(h).include_y(-90.0).include_y(0.0).allow_scroll(false).show(ui, |pu| pu.line(Line::new(pts)));
-        }); }
-
-        if chain_changed || top_chain_changed { *sh.new_chain.lock().unwrap() = Some(ChainParams { match_bare: true, ..self.chain.clone() }) }
-        if params_changed { *sh.new_params.lock().unwrap() = Some(self.params.clone()) }
-        if self.restore.is_none() { self.remember() }
     }
-}
 
-/// How hard a Force Touch trackpad is pressed, 0..1 from the click to a full press, read from the event the application
-/// is handling (macOS reports it in pressure events, which the window toolkit drops). The pad reports two stages, the
-/// click and the deep click, each 0..1; they are joined into one travel. None: the event at hand is not a pressure event
-/// (the caller keeps its last value), or not a Mac. Ours, to confirm (2026-12-12): the two stages as halves of the travel.
-#[cfg(target_os = "macos")]
-fn pad_pressure() -> Option<f64> {
-    use objc2::{class, msg_send, runtime::AnyObject};
-    unsafe {
-        let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
-        if app.is_null() { return None }
-        let ev: *mut AnyObject = msg_send![app, currentEvent];
-        if ev.is_null() { return None }
-        let kind: usize = msg_send![ev, type];
-        if kind != 34 { return None }                         // NSEventTypePressure
-        let (p, stage): (f32, isize) = (msg_send![ev, pressure], msg_send![ev, stage]);
-        Some(if stage <= 0 { 0.0 } else { ((stage - 1) as f64 + p as f64) / 2.0 }.clamp(0.0, 1.0))
+    /// The volume slider with its "limiting" mark: at the right of the top row (`rtl`), or on a row of its own.
+    fn volume_ui(&mut self, ui: &mut egui::Ui, rtl: bool) {
+        let sh = self.sh.clone();
+        let level = (self.volume / VOLUME_0DB).min(1.0);
+        let limiting = self.peak_hold / level > 0.76;       // the output is tanh(drive x sound): above 1 before it, 0.76 after
+        let mark = |ui: &mut egui::Ui| {
+            ui.add_sized([64.0, 18.0], egui::Label::new(egui::RichText::new(if limiting { "limiting" } else { "" }).small().color(egui::Color32::from_rgb(240, 160, 90))))
+                .on_hover_text("The loudest moments are being held back by the output limiter: playing harder adds less loudness. That is part of each voice's sound at 0 dB; above 0 dB it grows.");
+        };
+        if rtl { ui.add_space(12.0); mark(ui) } else { ui.label("Volume"); }
+        // in decibels, so that equal steps of the slider are equal steps of loudness
+        let mut db = 20.0 * (self.volume / VOLUME_0DB).log10();
+        if ui.add(egui::Slider::new(&mut db, -40.0..=10.0).fixed_decimals(0).suffix(" dB"))
+            .on_hover_text("How loud the instrument is. Up to 0 dB it only turns the sound down and changes nothing else. Above 0 dB it is louder at the cost of the loud end, which the limiter squeezes. For more loudness without that, raise the computer's own volume.").changed() {
+            self.volume = (VOLUME_0DB * 10f64.powf(db / 20.0)).clamp(0.03, 10.0);
+            sh.volume.store(self.volume.to_bits(), Ordering::Relaxed);
+            self.remember();
+        }
+        if rtl { ui.label("Volume"); } else { mark(ui) }
     }
-}
-#[cfg(not(target_os = "macos"))]
-fn pad_pressure() -> Option<f64> { None }
 
-impl App {
     /// Semitones the horn in use is asked to sound against its family's reference (the voice's `size`): its own pitch
     /// and the resizing asked for.
     fn size(&self) -> i32 {
