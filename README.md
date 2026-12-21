@@ -9,6 +9,10 @@ the lips or the jet of air that drives it, solved sample by sample. Notes are pl
 them, by opening holes and blowing, so slurs, attacks, register breaks and breath noise come out of the physics
 instead of being added afterwards. No samples, no oscillators.
 
+If you know Audio Modeling's SWAM instruments or SampleModeling's: Openhorn is an open-source take on the same idea,
+a wind instrument that is played, not triggered. It simulates the air column itself, and it is a research preview,
+not a finished product.
+
 **Try it in your browser: https://openhorn.pixtorium.com** (no installation; play the on-screen keyboard, or connect a
 MIDI wind controller in Chrome or Edge).
 
