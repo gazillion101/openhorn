@@ -26,7 +26,7 @@ from it. Each instrument brings its own pages of controls (player, horn, tuning)
 
 How it was built: [A physical model of saxophone](https://www.igorplotnikov.com/p/a-physical-model-of-saxophone). More writing by the author: https://igorplotnikov.com
 
-Status: research prototype, version 0.5.0 a preview (what changed and what is still wrong: "Changes in 0.5.0" below).
+Status: research prototype, version 0.6.0 a preview (what changed and what is still wrong: "Changes in 0.6.0" below).
 The saxophones stand on measured bores (alto, the most worked on; soprano, tenor and baritone with the alto's reed
 scaled to them), with two registers and palm keys, fingered as a real saxophone. The clarinet, flute, kaval, ney and
 recorders are built from published measurements or makers' tables; the brass on measured tubes with lips after Adachi
@@ -100,6 +100,29 @@ resonance, wall loss, the player's embouchure at three dynamics and the bore's e
 are then fitted so that the radiated spectrum, noise level and attack time match anechoic recordings of a real
 alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
 Instrument Samples.
+
+## Changes in 0.6.0 (2026-12-21, a preview)
+
+The app
+- Basic and Advanced views. Basic shows the horn, tuning, EQ and room; Advanced adds the player, the effects and the
+  horn's own settings. The settings wheel at the top right switches between them and opens Audio, MIDI controller
+  and About as dialogs.
+- Fine tuning (settings wheel): each voice carries a table of how far each note sounds off at each breath, and the
+  horn is resized by that much while playing (`spec/HornFile.agda`). Held notes come within a few cents; attacks
+  and slurs are not covered. `synth/tone_match/intune.py` measures the tables.
+- The tuner is a meter, and breath, lip and output level are drawn as meters.
+
+Presets and instruments
+- Notes that left their register on real playing have their own embouchure: found on logged playing across all
+  voices at three breath strengths (`synth/tone_match/qa.py`, `qa_fix.py`). Among them tenor sounding 55, the low
+  notes of the Rock tenor, sounding 60 of the Coleman Hawkins tenor and 76 of Breathy.
+- Rock tenor 6 dB louder; Coleman Hawkins tenor with less bass boost.
+- One KG soprano preset, the refit.
+
+Still wrong
+- Coleman Hawkins tenor sounding 55; tenor sounding 76 at soft breath on some voices; duduk "Warm" at soft breath
+  (sounding 64 to 71); the oboe's top notes; single notes of flute, ney, cornet and flugelhorn.
+- The web demo plays each horn as built, without presets or fine tuning.
 
 ## Changes in 0.5.0 (2026-12-19, a preview)
 
