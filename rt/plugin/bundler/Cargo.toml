@@ -1,0 +1,12 @@
+[package]
+name = "openhorn-bundler"
+version = "0.1.0"
+edition = "2021"
+description = "Lays the built plug-in library out as CLAP, VST3 and Audio Unit bundles (clap-wrapper's bundler)"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+clap-wrapper-bundler = { git = "https://github.com/blepfx/clap-wrapper-rs.git", rev = "1fc456c20c837402b2f8148255c0f6b6b3559307" }
+
+[workspace]

@@ -1,0 +1,25 @@
+[package]
+name = "openhorn-plugin"
+version = "0.6.0"
+edition = "2021"
+description = "OpenHorn as an instrument plug-in: CLAP, and through clap-wrapper VST3 and Audio Unit"
+license = "Apache-2.0"
+
+[lib]
+name = "openhorn"
+crate-type = ["cdylib"]
+
+[dependencies]
+# the engine in single precision, as the app is built; without the app's window, sound card and MIDI ports
+openhorn-rt = { path = "..", default-features = false, features = ["single"] }
+# CLAP only: the framework's own VST3 export stays off (its bindings are GPL); VST3 and AU come from clap-wrapper
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", default-features = false }
+# VST3 and Audio Unit (version 2) entry points onto the CLAP one; it carries the VST3 SDK (MIT since 3.8)
+clap-wrapper = "0.3.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[workspace]

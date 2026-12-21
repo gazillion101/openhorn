@@ -77,6 +77,7 @@ their code or voice data.
 | `synth/cone/` | Python reference of the same model (`alto.py`), and the fit of its reed, loss and bore parameters to recordings of a real alto (`fit.py`). The Rust engine is checked against it sample by sample. `measured/` holds the measured bore and the tools that turn it into a horn. |
 | `synth/takes/` | Playability tests: a generated etude and replays of recorded performances, judged for wrong notes. |
 | `synth/tone_match/` | Fitting a preset to a recording of a player (the recordings themselves are not in the repository), and the checks of slurs, starts and loudness across voices. |
+| `rt/plugin/` | The instrument plug-in: the same voice as CLAP, and through clap-wrapper as VST3 and Audio Unit. No window yet: the host shows the controls (voice, volume, transposition, breath, lip, embouchure). A preview, built by `.github/workflows/plugin.yml`. |
 | `docs/` | The web demo: the same engine compiled to WebAssembly (`rt/src/web.rs`), running in an audio worklet. `docs/deploy.sh` builds and uploads it. |
 | `spec/` | Rules the code must follow, written in Agda and compiled to an oracle that the tests ask (MIDI decoding, note to fingering, register and size rules). |
 | `hardware/mouthpiece/` | CAD sketch of an instrumented test mouthpiece (visualisation only). |

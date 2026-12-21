@@ -1,0 +1,53 @@
+# Builds the instrument plug-in (rt/plugin: CLAP, VST3 and, on macOS, Audio Unit) for Linux, Windows and macOS, checks
+# the Audio Unit with Apple's validator, and keeps the bundles as artifacts of the run. Started by hand or by a version tag.
+name: plugin
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            lib: libopenhorn.so
+            name: linux-x64
+          - os: windows-latest
+            lib: openhorn.dll
+            name: windows-x64
+          - os: macos-15
+            lib: libopenhorn.dylib
+            name: macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        working-directory: rt/plugin
+        run: cargo test --release
+      - name: Build
+        working-directory: rt/plugin
+        run: cargo build --release
+      - name: Bundle
+        working-directory: rt/plugin
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then id="--auv2-id aumu:OHrn:Pixt"; else id=""; fi
+          cargo run --release --manifest-path bundler/Cargo.toml -- $id target/release/${{ matrix.lib }}
+          mkdir out
+          cp -R target/release/OpenHorn.clap target/release/OpenHorn.vst3 out/
+          if [ -d target/release/OpenHorn.component ]; then cp -R target/release/OpenHorn.component out/; fi
+          ls -R out | head -40
+      - name: Apple's Audio Unit validation
+        if: runner.os == 'macOS'
+        working-directory: rt/plugin
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R out/OpenHorn.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -v aumu OHrn Pixt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenHorn-plugin-${{ matrix.name }}
+          path: rt/plugin/out

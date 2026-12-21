@@ -11,3 +11,5 @@ __pycache__/
 .DS_Store
 rt/target-single/
 rt/target-*/
+rt/plugin/target/
+rt/plugin/bundler/target/
