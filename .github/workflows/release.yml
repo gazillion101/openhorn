@@ -1,5 +1,6 @@
 # Builds the native app for Windows (x64) and macOS (Apple silicon) when a version tag is pushed, and attaches both
-# to the GitHub release of that tag. The maintainer then signs both and replaces them on the release.
+# to the GitHub release of that tag. The maintainer then signs both and replaces them on the release; the macOS zip
+# is replaced by a signed, notarized disk image, OpenHorn-macos-arm64.dmg.
 name: release
 on:
   push:

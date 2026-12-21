@@ -14,7 +14,7 @@ MIDI wind controller in Chrome or Edge).
 
 **Download the native application** (more controls and lower latency than the browser):
 [Windows, 64-bit](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64.exe) ·
-[macOS, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.zip) ·
+[macOS, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.dmg) ·
 Linux: build from source, below.
 Both are signed; the macOS one is notarized by Apple. Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays. Which MIDI input, how the controller sends its breath
