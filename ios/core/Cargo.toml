@@ -1,0 +1,22 @@
+[package]
+name = "openhorn-mobile"
+version = "0.6.0"
+edition = "2021"
+description = "OpenHorn for a phone or tablet app: the engine and the player behind a C interface"
+license = "Apache-2.0"
+
+[lib]
+name = "openhorn_core"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+# the engine in single precision, as the app is built; without the desktop app's window, sound card and MIDI ports
+openhorn-rt = { path = "../../rt", default-features = false, features = ["single"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[workspace]

@@ -1,0 +1,5 @@
+# made by build.sh
+OpenHorn.xcodeproj/
+OpenHorn/Info.plist
+build/
+core/target/
