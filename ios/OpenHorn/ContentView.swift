@@ -136,6 +136,7 @@ struct SettingsView: View {
                     if midi.sources.isEmpty { Text("No MIDI controller found").foregroundColor(.secondary) }
                     ForEach(midi.sources, id: \.self) { Text($0) }
                     Button("Bluetooth MIDI devices…") { bluetooth = true }
+                    LoadLine(meters: engine.meters)
                     Text("The system lists: " + (midi.listed.isEmpty ? "nothing" : midi.listed.joined(separator: ", ")) + ". MIDI messages received: \(midi.received).").font(.footnote).foregroundColor(.secondary)
                     Picker("Breath from", selection: whole(.breathFrom)) {
                         Text("Breath controller (CC 2)").tag(0)
@@ -177,6 +178,16 @@ struct SettingsView: View {
             }
             Slider(value: value, in: range)
         }
+    }
+}
+
+/// How hard the phone works to make the sound: for telling whether a phone is fast enough.
+struct LoadLine: View {
+    @ObservedObject var meters: Meters
+
+    var body: some View {
+        Text(String(format: "Engine load: %.0f %% of the time there is, at most %.0f %% in the last ten seconds. Near 100 %% the sound breaks up.", meters.load * 100, meters.loadMost * 100))
+            .font(.footnote).foregroundColor(.secondary)
     }
 }
 

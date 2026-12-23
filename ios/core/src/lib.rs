@@ -91,6 +91,8 @@ pub struct App {
     lip: AtomicU32,
     peak: AtomicU32,
     voice: AtomicI32,
+    /// The most of its time a block took to make since last asked: 1 is all the time there is before the sound breaks.
+    load: AtomicU32,
 }
 
 // `core` is touched by the audio thread alone (oh_app_render); everything else is atomic or behind a lock
@@ -100,7 +102,7 @@ impl App {
     pub fn new(rate: f64) -> App {
         let d = defaults();
         App { core: UnsafeCell::new(Core::new()), slot: Mutex::new(Slot::default()), queue: Queue::new(), set: std::array::from_fn(|i| AtomicU64::new(d[i].to_bits())),
-              rate: AtomicU64::new(rate.max(8000.0).to_bits()), key: AtomicI32::new(-1), breath: AtomicU32::new(0), lip: AtomicU32::new(0), peak: AtomicU32::new(0), voice: AtomicI32::new(-1) }
+              rate: AtomicU64::new(rate.max(8000.0).to_bits()), key: AtomicI32::new(-1), breath: AtomicU32::new(0), lip: AtomicU32::new(0), peak: AtomicU32::new(0), voice: AtomicI32::new(-1), load: AtomicU32::new(0) }
     }
 
     fn settings(&self) -> Settings {
@@ -131,6 +133,7 @@ impl App {
 
     /// The audio thread: `left` and `right` filled with the next frames.
     pub fn render(&self, left: &mut [f32], right: &mut [f32]) {
+        let began = std::time::Instant::now();
         // safety: the one audio thread is the only caller
         let core = unsafe { &mut *self.core.get() };
         if let Ok(mut slot) = self.slot.try_lock() {
@@ -156,17 +159,22 @@ impl App {
         self.breath.store((breath as f32).to_bits(), Relaxed);
         self.lip.store((lip as f32).to_bits(), Relaxed);
         if peak > f32::from_bits(self.peak.load(Relaxed)) { self.peak.store(peak.to_bits(), Relaxed) }
+        if !left.is_empty() {
+            let load = (began.elapsed().as_secs_f64() * f64::from_bits(self.rate.load(Relaxed)) / left.len() as f64) as f32;
+            if load > f32::from_bits(self.load.load(Relaxed)) { self.load.store(load.to_bits(), Relaxed) }
+        }
     }
 
     /// For a display: the voice playing (-1: none yet), the key (-1: none), breath 0..1, lip -1..1, and the output's
-    /// peak since the last call. Also lets go of a voice that was replaced.
-    pub fn meter(&self) -> (i32, i32, f32, f32, f32) {
+    /// peak since the last call, and the most of its time a block took since the last call (1: all of it). Also lets
+    /// go of a voice that was replaced.
+    pub fn meter(&self) -> (i32, i32, f32, f32, f32, f32) {
         if let Ok(mut slot) = self.slot.try_lock() {
             let old = slot.old.take();
             drop(slot);
             drop(old);
         }
-        (self.voice.load(Relaxed), self.key.load(Relaxed), f32::from_bits(self.breath.load(Relaxed)), f32::from_bits(self.lip.load(Relaxed)), f32::from_bits(self.peak.swap(0, Relaxed)))
+        (self.voice.load(Relaxed), self.key.load(Relaxed), f32::from_bits(self.breath.load(Relaxed)), f32::from_bits(self.lip.load(Relaxed)), f32::from_bits(self.peak.swap(0, Relaxed)), f32::from_bits(self.load.swap(0, Relaxed)))
     }
 }
 
@@ -179,6 +187,7 @@ pub struct OHMeter {
     pub breath: f32,
     pub lip: f32,
     pub peak: f32,
+    pub load: f32,
 }
 
 /// The catalog as JSON text (see `catalog`); lives as long as the program.
@@ -231,8 +240,8 @@ pub unsafe extern "C" fn oh_app_render(app: *const App, left: *mut f32, right: *
 #[no_mangle]
 pub unsafe extern "C" fn oh_app_meter(app: *const App, out: *mut OHMeter) {
     if let (Some(a), Some(o)) = (app.as_ref(), out.as_mut()) {
-        let (voice, key, breath, lip, peak) = a.meter();
-        *o = OHMeter { voice, key, breath, lip, peak };
+        let (voice, key, breath, lip, peak, load) = a.meter();
+        *o = OHMeter { voice, key, breath, lip, peak, load };
     }
 }
 
@@ -277,6 +286,8 @@ mod tests {
         let m = a.meter();
         assert_eq!((m.0, m.1), (the_bank().start() as i32, 60));
         assert!((m.2 - 90.0 / 127.0).abs() < 1e-6 && m.4 > 0.0);
+        assert!(m.5 > 0.0 && m.5 < 1.0, "a block is made in less than its own time: {}", m.5);
+        assert_eq!(a.meter().5, 0.0, "the load is the most since last asked");
         let cello = the_bank().find("Cello · Plain").or_else(|| (0..the_bank().voices.len()).find(|v| the_bank().name(*v).starts_with("Cello"))).expect("a cello");
         a.select(cello);
         let y = play(&a, 1.0, 48000.0);

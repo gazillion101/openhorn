@@ -45,3 +45,15 @@ targets:
         "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": "$(PROJECT_DIR)/core/target/aarch64-apple-ios-sim/release"
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
         ENABLE_BITCODE: "NO"
+# The scheme is written here, not left for Xcode to make: a scheme changed in Xcode is lost when the project is made
+# again, and then there is none. Run without the debugger: attaching it has left the app hanging at launch.
+schemes:
+  OpenHorn:
+    build:
+      targets:
+        OpenHorn: all
+    run:
+      config: Debug
+      debugEnabled: false
+    archive:
+      config: Release

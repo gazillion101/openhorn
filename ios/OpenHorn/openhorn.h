@@ -16,6 +16,7 @@ typedef struct {
     float breath;    // 0..1, as the controller sends it
     float lip;       // -1..1
     float peak;      // the output's peak since the last call
+    float load;      // the most of its time a block of sound took to make since the last call (1: all of it)
 } OHMeter;
 
 // The controls of oh_app_set, by number:

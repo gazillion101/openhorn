@@ -24,6 +24,10 @@ final class Meters: ObservableObject {
     @Published fileprivate(set) var breath: Float = 0
     @Published fileprivate(set) var lip: Float = 0
     @Published fileprivate(set) var peak: Float = 0
+    /// How much of its time the engine takes to make the sound, 0..1 and above: the usual, and the most in the last
+    /// ten seconds. Brought up to date twice a second.
+    @Published fileprivate(set) var load: Float = 0
+    @Published fileprivate(set) var loadMost: Float = 0
 }
 
 /// The sound: the engine behind the device's audio output, the voice playing, the controls.
@@ -43,6 +47,7 @@ final class Engine: ObservableObject {
     private let making = DispatchQueue(label: "openhorn.voice", qos: .userInitiated)
     private var timer: Timer?
     private var watching: [NSObjectProtocol] = []
+    private var loads: [Float] = []          // the last ten seconds, one value a tick
 
     init() {
         let c = Catalog.shared
@@ -107,6 +112,13 @@ final class Engine: ObservableObject {
         if abs(m.lip - meters.lip) > 0.004 { meters.lip = m.lip }
         let p = max(m.peak, meters.peak * 0.85)
         if abs(p - meters.peak) > 0.002 { meters.peak = p < 0.001 ? 0 : p }
+        loads.append(m.load)
+        if loads.count > 300 { loads.removeFirst(loads.count - 300) }
+        if loads.count % 15 == 0 {
+            let recent = loads.suffix(15)
+            meters.load = recent.reduce(0, +) / Float(recent.count)
+            meters.loadMost = loads.max() ?? 0
+        }
     }
 
     private func restart() {
