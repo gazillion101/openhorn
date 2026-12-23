@@ -34,6 +34,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pixtorium.openhorn
+        # the signing team, from the environment (OPENHORN_TEAM=XXXXXXXXXX ios/build.sh xcode); empty: choose it in Xcode
+        DEVELOPMENT_TEAM: ${OPENHORN_TEAM}
+        CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_OBJC_BRIDGING_HEADER: OpenHorn/OpenHorn-Bridging-Header.h
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
