@@ -991,7 +991,7 @@ pub struct Engine {
 /// The air column's two loops over its cells, each a function of its own: as parameters the slices are known to the
 /// compiler not to overlap, and it turns the loops into SIMD without checks (inside `step` it did not). Each cell's
 /// arithmetic and its order are as they were, so the numbers are the same; `_avx2` is the same code compiled for
-/// vectors twice as wide (no fused multiply-add).
+/// vectors twice as wide (no fused multiply-add). In single precision on ARM the products are fused (see below).
 #[inline(always)]
 #[allow(clippy::too_many_arguments)]
 fn flow_cells(u: &mut [Fl], acc: &mut [Fl], z: [&mut [Fl]; 5], s1: &[Fl], s2: &[Fl], ir: &[Fl], pl: &[Fl], pr: &[Fl], ck: [Fl; 5], wkdt: [Fl; 5], ka: Fl) {
@@ -1002,13 +1002,31 @@ fn flow_cells(u: &mut [Fl], acc: &mut [Fl], z: [&mut [Fl]; 5], s1: &[Fl], s2: &[
         // the five loss sections on the old flow, then the flow (u_new = s1 u - s2 (p[i+1] - p[i]) - DT a_phys acc / r)
         let ui = u[i];
         let mut a: Fl = 0.0;
-        let dq = ui - z0[i]; a += ck[0] * dq; z0[i] += wkdt[0] * dq;
-        let dq = ui - z1[i]; a += ck[1] * dq; z1[i] += wkdt[1] * dq;
-        let dq = ui - z2[i]; a += ck[2] * dq; z2[i] += wkdt[2] * dq;
-        let dq = ui - z3[i]; a += ck[3] * dq; z3[i] += wkdt[3] * dq;
-        let dq = ui - z4[i]; a += ck[4] * dq; z4[i] += wkdt[4] * dq;
-        acc[i] = a;
-        u[i] = ui * s1[i] - s2[i] * (pr[i] - pl[i]) - ka * a * ir[i];
+        #[cfg(not(all(feature = "single", target_arch = "aarch64")))]
+        {
+            let dq = ui - z0[i]; a += ck[0] * dq; z0[i] += wkdt[0] * dq;
+            let dq = ui - z1[i]; a += ck[1] * dq; z1[i] += wkdt[1] * dq;
+            let dq = ui - z2[i]; a += ck[2] * dq; z2[i] += wkdt[2] * dq;
+            let dq = ui - z3[i]; a += ck[3] * dq; z3[i] += wkdt[3] * dq;
+            let dq = ui - z4[i]; a += ck[4] * dq; z4[i] += wkdt[4] * dq;
+            acc[i] = a;
+            u[i] = ui * s1[i] - s2[i] * (pr[i] - pl[i]) - ka * a * ir[i];
+        }
+        // Single precision on ARM: each product and its sum in one fused step (one rounding, not two). A tenth to a
+        // fifth less time in this loop's horn, and a difference inside what single precision itself makes (held alto
+        // notes: pitch within 0.001 cents, each harmonic within 0.02 dB). Not in double precision, which is the
+        // reference build and must match synth/cone/alto.py to rounding; not on x86 until it is tied to the
+        // processor's own instruction (without it a fused multiply-add is a slow library call).
+        #[cfg(all(feature = "single", target_arch = "aarch64"))]
+        {
+            let dq = ui - z0[i]; a = ck[0].mul_add(dq, a); z0[i] = wkdt[0].mul_add(dq, z0[i]);
+            let dq = ui - z1[i]; a = ck[1].mul_add(dq, a); z1[i] = wkdt[1].mul_add(dq, z1[i]);
+            let dq = ui - z2[i]; a = ck[2].mul_add(dq, a); z2[i] = wkdt[2].mul_add(dq, z2[i]);
+            let dq = ui - z3[i]; a = ck[3].mul_add(dq, a); z3[i] = wkdt[3].mul_add(dq, z3[i]);
+            let dq = ui - z4[i]; a = ck[4].mul_add(dq, a); z4[i] = wkdt[4].mul_add(dq, z4[i]);
+            acc[i] = a;
+            u[i] = (-(ka * a)).mul_add(ir[i], (-s2[i]).mul_add(pr[i] - pl[i], ui * s1[i]));
+        }
     }
 }
 #[inline(never)]
@@ -1027,7 +1045,10 @@ unsafe fn flow_cells_avx2(u: &mut [Fl], acc: &mut [Fl], z: [&mut [Fl]; 5], s1: &
 fn pressure_cells(p: &mut [Fl], k: &[Fl], ua: &[Fl], ub: &[Fl]) {
     let n = p.len();
     let (k, ua, ub) = (&k[..n], &ua[..n], &ub[..n]);
+    #[cfg(not(all(feature = "single", target_arch = "aarch64")))]
     for i in 0..n { p[i] -= k[i] * (ub[i] - ua[i]) }
+    #[cfg(all(feature = "single", target_arch = "aarch64"))]
+    for i in 0..n { p[i] = (-k[i]).mul_add(ub[i] - ua[i], p[i]) }
 }
 #[inline(never)]
 fn pressure_cells_base(p: &mut [Fl], k: &[Fl], ua: &[Fl], ub: &[Fl]) { pressure_cells(p, k, ua, ub) }
