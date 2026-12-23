@@ -206,6 +206,12 @@ pub struct Chain {
     breath_slow: f64,
     swell_on: f64,
     swell_lp: f64,
+    /// Values that cost a call to the maths library, kept with what they were worked out from: while the breath
+    /// and the settings stay the same they are not worked out again (the same numbers, so the same sound).
+    memo_g: ([f64; 4], f64),
+    memo_lvl: (f64, f64),
+    memo_swell: (f64, f64),
+    memo_tilt: (f64, f64),
     env: f64,
     rng: u32,
     noise_bp: Biquad,
@@ -242,6 +248,10 @@ impl Chain {
             breath_slow: 0.0,
             swell_on: 0.0,
             swell_lp: 0.0,
+            memo_g: ([f64::NAN; 4], 0.0),
+            memo_lvl: (f64::NAN, 0.0),
+            memo_swell: (f64::NAN, 0.0),
+            memo_tilt: (f64::NAN, 0.0),
             env: 0.0,
             rng: 0x1234_5678,
             noise_bp: Biquad::peaking(3000.0, 12.0, 0.7),
@@ -289,8 +299,12 @@ impl Chain {
         let shaped = ((drive * hi + 0.3).tanh() - 0.3f64.tanh()) / (1.0 + 0.15 * drive);
         let mut y = x + p.enh_wet * shaped;
         // dynamic low-pass (state-variable, trapezoidal), cutoff opened by breath
-        let fc = (p.filt_lo_hz * (p.filt_hi_hz / p.filt_lo_hz).powf(b.powf(p.filt_curve))).clamp(100.0, 20000.0);
-        let g = (PI * fc / SR).tan();
+        let key = [b, p.filt_lo_hz, p.filt_hi_hz, p.filt_curve];
+        if self.memo_g.0 != key {
+            let fc = (p.filt_lo_hz * (p.filt_hi_hz / p.filt_lo_hz).powf(b.powf(p.filt_curve))).clamp(100.0, 20000.0);
+            self.memo_g = (key, (PI * fc / SR).tan());
+        }
+        let g = self.memo_g.1;
         let k = 1.0 / p.filt_q.max(0.3);
         let a1 = 1.0 / (1.0 + g * (g + k));
         let v1 = a1 * (self.svf.0 + g * (y - self.svf.1));
@@ -320,10 +334,12 @@ impl Chain {
             self.breath_slow += (b - self.breath_slow) / ((if self.swell_on < 0.15 { 0.03 } else { 3.0 }) * SR);
         }
         if p.swell_db != 0.0 {
-            self.swell_lp += (1.0 - (-2.0 * PI * p.swell_hz.clamp(100.0, 10000.0) / SR).exp()) * (y - self.swell_lp);
+            if self.memo_swell.0 != p.swell_hz { self.memo_swell = (p.swell_hz, 1.0 - (-2.0 * PI * p.swell_hz.clamp(100.0, 10000.0) / SR).exp()) }
+            self.swell_lp += self.memo_swell.1 * (y - self.swell_lp);
             let db = (p.swell_db * (b - self.breath_slow) / self.breath_slow.max(0.1)).clamp(-12.0, 12.0);
             // a tilt: what is above the corner up by half, what is below down by half, so the level stays about where it was
-            let g = 10f64.powf(db / 40.0);
+            if self.memo_tilt.0 != db { self.memo_tilt = (db, 10f64.powf(db / 40.0)) }
+            let g = self.memo_tilt.1;
             y = self.swell_lp / g + (y - self.swell_lp) * g;
         }
         // body resonator: three short damped combs
@@ -338,7 +354,9 @@ impl Chain {
         }
         let (i, f) = ((b * 10.0).floor().min(9.0) as usize, b * 10.0 - (b * 10.0).floor().min(9.0));
         let lvl = p.lvl_db[i] + (p.lvl_db[i + 1] - p.lvl_db[i]) * f;
-        (y + p.res_wet * wet / 3.0) * p.gain * 10f64.powf((lvl - p.dyn_db * (1.0 - b)) / 20.0)
+        let e = (lvl - p.dyn_db * (1.0 - b)) / 20.0;
+        if self.memo_lvl.0 != e { self.memo_lvl = (e, 10f64.powf(e)) }
+        (y + p.res_wet * wet / 3.0) * p.gain * self.memo_lvl.1
     }
 }
 

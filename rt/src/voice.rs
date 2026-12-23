@@ -32,6 +32,8 @@ pub struct Voice {
     tune: Vec<f64>,
     tune_oct: f64,
     tune_s: f64,
+    /// 2 to the power last asked for, with its exponent: not worked out again while the pitch stays where it is
+    ratio_memo: (f64, f64),
     /// Fine tuning on (Model::fine_cents): off by default, the horn then plays as it is.
     pub fine: bool,
     fine_breaths: Vec<f64>,
@@ -84,7 +86,7 @@ impl Voice {
         let eng = Engine::new_at(model, pad_ms / 1000.0, coarse);
         let player = Player::new_at(&model.params, eng.dt());
         Voice { eng, player, chain: Chain::new(chain),
-                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), free_blow: model.free_blow, emb: model.note_voicing.clone(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), extra: 0.0, lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, xh: [0.0; 16], xi: 0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0,  fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind, bow: model.bowed.as_ref().map(|b| Box::new(crate::string::BowedVoice::new(b))) }
+                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), free_blow: model.free_blow, emb: model.note_voicing.clone(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), extra: 0.0, lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, xh: [0.0; 16], xi: 0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0, ratio_memo: (f64::NAN, 1.0),  fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind, bow: model.bowed.as_ref().map(|b| Box::new(crate::string::BowedVoice::new(b))) }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -248,7 +250,9 @@ impl Voice {
         }
         let target = if self.fine { self.tune_oct - self.fine_at(breath) / 1200.0 } else { self.tune_oct };
         self.tune_s += 0.01 * (target - self.tune_s);          // glide the correction over ~2 ms
-        let ratio = 2f64.powf(self.oct + self.tune_s + ((self.size - self.pitch) as f64 + lip * self.bend_range + self.extra) / 12.0);
+        let oct = self.oct + self.tune_s + ((self.size - self.pitch) as f64 + lip * self.bend_range + self.extra) / 12.0;
+        if self.ratio_memo.0 != oct { self.ratio_memo = (oct, 2f64.powf(oct)) }
+        let ratio = self.ratio_memo.1;
         let steps = self.eng.fs() / 48000.0 * ratio * self.rate;  // engine steps per output sample (2 at 96 kHz and the horn's own size)
         self.phase += steps;
         let k = self.phase.floor() as usize;
