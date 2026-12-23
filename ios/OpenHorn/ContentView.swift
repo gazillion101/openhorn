@@ -136,6 +136,7 @@ struct SettingsView: View {
                     if midi.sources.isEmpty { Text("No MIDI controller found").foregroundColor(.secondary) }
                     ForEach(midi.sources, id: \.self) { Text($0) }
                     Button("Bluetooth MIDI devices…") { bluetooth = true }
+                    Text("The system lists: " + (midi.listed.isEmpty ? "nothing" : midi.listed.joined(separator: ", ")) + ". MIDI messages received: \(midi.received).").font(.footnote).foregroundColor(.secondary)
                     Picker("Breath from", selection: whole(.breathFrom)) {
                         Text("Breath controller (CC 2)").tag(0)
                         Text("Expression (CC 11)").tag(1)
@@ -162,7 +163,8 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .sheet(isPresented: $bluetooth) { BluetoothMidi() }
+            .sheet(isPresented: $bluetooth, onDismiss: { midi.refresh() }) { BluetoothMidi() }
+            .onAppear { midi.refresh() }
         }
     }
 
