@@ -18,6 +18,14 @@ enum Control: Int, CaseIterable {
     }
 }
 
+/// What moves all the time while playing: breath, lip and the output's peak. Kept apart from `Engine`, so that only
+/// the three bars are drawn again thirty times a second, not the whole screen with its menus and keyboard.
+final class Meters: ObservableObject {
+    @Published fileprivate(set) var breath: Float = 0
+    @Published fileprivate(set) var lip: Float = 0
+    @Published fileprivate(set) var peak: Float = 0
+}
+
 /// The sound: the engine behind the device's audio output, the voice playing, the controls.
 final class Engine: ObservableObject {
     @Published private(set) var running = false
@@ -26,9 +34,7 @@ final class Engine: ObservableObject {
     @Published private(set) var voice: Int
     @Published private(set) var playing = -1
     @Published private(set) var key = -1
-    @Published private(set) var breath: Float = 0
-    @Published private(set) var lip: Float = 0
-    @Published private(set) var peak: Float = 0
+    let meters = Meters()
 
     private let app: OpaquePointer
     private let audio = AVAudioEngine()
@@ -97,10 +103,10 @@ final class Engine: ObservableObject {
         oh_app_meter(app, &m)
         if Int(m.voice) != playing { playing = Int(m.voice) }
         if Int(m.key) != key { key = Int(m.key) }
-        if abs(m.breath - breath) > 0.004 { breath = m.breath }
-        if abs(m.lip - lip) > 0.004 { lip = m.lip }
-        let p = max(m.peak, peak * 0.85)
-        if abs(p - peak) > 0.002 { peak = p < 0.001 ? 0 : p }
+        if abs(m.breath - meters.breath) > 0.004 { meters.breath = m.breath }
+        if abs(m.lip - meters.lip) > 0.004 { meters.lip = m.lip }
+        let p = max(m.peak, meters.peak * 0.85)
+        if abs(p - meters.peak) > 0.002 { meters.peak = p < 0.001 ? 0 : p }
     }
 
     private func restart() {

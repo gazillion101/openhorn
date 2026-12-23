@@ -8,11 +8,18 @@ final class Midi: ObservableObject {
     private var port = MIDIPortRef()
     private var connected: [MIDIEndpointRef] = []
     private let play: (UInt8, UInt8, UInt8) -> Void
+    /// Every call to CoreMIDI is made here, off the thread that draws: opening MIDI can take seconds (the simulator,
+    /// a Bluetooth device waking), and the screen must not wait for it.
+    private let work = DispatchQueue(label: "openhorn.midi", qos: .userInitiated)
 
     init(play: @escaping (UInt8, UInt8, UInt8) -> Void) {
         self.play = play
+        work.async { [weak self] in self?.open() }
+    }
+
+    private func open() {
         MIDIClientCreateWithBlock("OpenHorn" as CFString, &client) { [weak self] _ in
-            DispatchQueue.main.async { self?.connect() }
+            self?.work.async { self?.connect() }
         }
         let play = self.play
         MIDIInputPortCreateWithProtocol(client, "in" as CFString, ._1_0, &port) { list, _ in
@@ -45,6 +52,7 @@ final class Midi: ObservableObject {
         for e in connected { MIDIPortDisconnectSource(port, e) }
         connected = (0..<MIDIGetNumberOfSources()).map { MIDIGetSource($0) }
         for e in connected { MIDIPortConnectSource(port, e, nil) }
-        sources = connected.map { name($0) }
+        let names = connected.map { name($0) }
+        DispatchQueue.main.async { [weak self] in self?.sources = names }
     }
 }

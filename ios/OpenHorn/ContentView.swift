@@ -82,9 +82,20 @@ struct ContentView: View {
                     .font(.system(.title, design: .monospaced)).frame(width: 80, alignment: .leading)
                 Spacer()
             }
-            bar("breath", Double(engine.breath), .green)
-            bar("lip", Double(engine.lip) * 0.5 + 0.5, .blue)
-            bar("out", Double(min(engine.peak, 1)), engine.peak > 0.98 ? .red : .orange)
+            MeterBars(meters: engine.meters)
+        }
+    }
+}
+
+/// The three bars, drawn again as the meters move; nothing else on the screen is.
+struct MeterBars: View {
+    @ObservedObject var meters: Meters
+
+    var body: some View {
+        VStack(spacing: 6) {
+            bar("breath", Double(meters.breath), .green)
+            bar("lip", Double(meters.lip) * 0.5 + 0.5, .blue)
+            bar("out", Double(min(meters.peak, 1)), meters.peak > 0.98 ? .red : .orange)
         }
     }
 
