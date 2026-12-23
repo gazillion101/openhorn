@@ -598,3 +598,70 @@ fn pads_pop_only_when_the_horn_asks() {
     assert!(soft > 0.0 && soft.is_finite());
     assert!((loud / soft - 2.0).abs() < 0.2, "twice the air, about twice the pop: {soft} {loud}");
 }
+
+// ---- bowed strings (rt/src/string.rs)
+
+fn cello() -> openhorn_rt::string::BowedModel {
+    let m = openhorn_rt::engine::Model::load("cello_v1.json").expect("cello file");
+    m.bowed.expect("a bowed instrument")
+}
+
+/// The fundamental of a steady stretch, by the strongest spectral line near the note expected.
+fn pitch_near(x: &[f64], fs: f64, expect: f64) -> f64 {
+    let n = x.len() as f64;
+    let power = |f: f64| -> f64 {
+        let (mut re, mut im) = (0.0, 0.0);
+        for (i, v) in x.iter().enumerate() {
+            let w = 0.5 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / n).cos();
+            let ph = 2.0 * std::f64::consts::PI * f * i as f64 / fs;
+            re += v * w * ph.cos();
+            im += v * w * ph.sin();
+        }
+        re * re + im * im
+    };
+    let mut best = (0.0, expect);
+    for k in -60..=60 {
+        let f = expect * 2f64.powf(k as f64 / 1200.0);
+        let p = power(f);
+        if p > best.0 { best = (p, f) }
+    }
+    best.1
+}
+
+#[test]
+fn open_strings_sound_their_notes() {
+  for file in ["violin_v1.json", "viola_v1.json", "cello_v1.json", "bass_v1.json"] {
+    let m = Model::load(file).unwrap().bowed.unwrap();
+    assert!(m.valid(), "{file}");
+    for (i, s) in m.strings.iter().enumerate() {
+        let mut v = openhorn_rt::string::BowedVoice::new(&m);
+        v.finger(s.open);
+        let x: Vec<f64> = (0..96000).map(|_| v.sample(0.4, 0.0, 1.0)).collect();
+        let want = 440.0 * 2f64.powf((s.open as f64 - 69.0) / 12.0);
+        let got = pitch_near(&x[57600..96000], 48000.0, want);
+        let cents = 1200.0 * (got / want).log2();
+        assert!(cents.abs() < 25.0, "{file} string {i}: {got:.2} Hz for {want:.2} Hz ({cents:+.0} cents)");
+        let rms = (x[57600..].iter().map(|v| v * v).sum::<f64>() / 38400.0).sqrt();
+        assert!(rms > 1e-3 && rms.is_finite(), "{file} string {i} is silent or broken: rms {rms}");
+    }
+  }
+}
+
+#[test]
+fn cello_bow_stopped_on_the_string_quiets_it() {
+    let m = cello();
+    let mut v = openhorn_rt::string::BowedVoice::new(&m);
+    v.finger(60);
+    let loud: f64 = (0..48000).map(|_| v.sample(0.5, 0.0, 1.0)).skip(24000).map(|x| x * x).sum::<f64>() / 24000.0;
+    let quiet: f64 = (0..24000).map(|_| v.sample(0.0, 0.0, 1.0)).skip(14400).map(|x| x * x).sum::<f64>() / 9600.0;
+    assert!(quiet < 0.01 * loud, "0.3 s after the breath stops the note is {:.1} dB down", 10.0 * (quiet / loud).log10());
+}
+
+#[test]
+fn string_file_with_another_tuning_is_refused() {
+    let text = std::fs::read_to_string("cello_v1.json").unwrap().replace("\"open\": 36", "\"open\": 35");
+    assert!(openhorn_rt::engine::Model::parse(&text, "test").is_err());
+    let mut m = cello();
+    m.strings.pop();
+    assert!(!m.valid());
+}

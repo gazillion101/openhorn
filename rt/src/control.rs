@@ -1,7 +1,7 @@
 //! Control rules. The rules are spec/WxControl.agda and spec/HornFile.agda; tests/spec.rs checks this file against the oracle.
 
 /// Operations of the spec this module implements (vocabulary handshake).
-pub const OPS: [&str; 18] = ["wx.overtone", "wx.kinds", "wx.place", "wx.holes", "wx.half", "wx.lip", "wx.slide", "wx.chart", "wx.vent", "wx.ventof", "wx.midi", "wx.fingered", "wx.horn", "wx.air", "wx.end", "wx.listen", "wx.pitch", "wx.reed"];
+pub const OPS: [&str; 20] = ["wx.string", "wx.bowed", "wx.overtone", "wx.kinds", "wx.place", "wx.holes", "wx.half", "wx.lip", "wx.slide", "wx.chart", "wx.vent", "wx.ventof", "wx.midi", "wx.fingered", "wx.horn", "wx.air", "wx.end", "wx.listen", "wx.pitch", "wx.reed"];
 
 /// The kinds of instrument (spec/WxControl.agda `Kind`). A horn file names its kind; one that names none is a saxophone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
@@ -478,3 +478,45 @@ pub fn chart(kind: Kind, on_horn: u8) -> Option<(u8, u8)> {
     };
     Some(t.get(on_horn.saturating_sub(kind.low_note()) as usize).copied().unwrap_or((0, 0)))
 }
+
+/// The bowed string instruments (spec/Strings.agda `Bowed`), in the order the oracle numbers them ("wx.bowed").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Bowed { Violin, Viola, Cello, Bass }
+
+pub const BOWED: [(Bowed, &str); 4] = [(Bowed::Violin, "violin"), (Bowed::Viola, "viola"), (Bowed::Cello, "cello"), (Bowed::Bass, "bass")];
+
+impl Bowed {
+    /// The open strings as sounding MIDI notes, lowest first (spec `tuning`).
+    pub fn tuning(self) -> [u8; 4] {
+        match self {
+            Bowed::Violin => [55, 62, 69, 76],
+            Bowed::Viola => [48, 55, 62, 69],
+            Bowed::Cello => [36, 43, 50, 57],
+            Bowed::Bass => [28, 33, 38, 43],
+        }
+    }
+    pub fn code(self) -> usize { BOWED.iter().position(|b| b.0 == self).unwrap() }
+}
+
+/// Where a key is played on a bowed instrument (spec `sounding`, `stringFor`, `stop`, `below`, `above`): the note
+/// sounding (the key), the string (0: the lowest), the stop in semitones above the open string, and by how many
+/// semitones the string is scaled for a key outside the range (negative: longer, the lowest string; positive: shorter,
+/// the highest).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StringPlace {
+    pub note: u8,
+    pub string: usize,
+    pub stop: u8,
+    pub scale: i32,
+}
+
+pub fn string_place(b: Bowed, key: u8) -> StringPlace {
+    let t = b.tuning();
+    let (low, top, n) = (t[0] as i32, t[3] as i32 + 24, key as i32);
+    let string = t.iter().filter(|o| **o as i32 <= n).count().max(1) - 1;
+    StringPlace { note: key, string, stop: (n.min(top) - t[string] as i32).max(0) as u8, scale: if n < low { n - low } else { (n - top).max(0) } }
+}
+
+/// Is a string file naming these open notes, lowest string first, accepted (spec `stringsOk`)?
+pub fn strings_valid(b: Bowed, opens: &[u8]) -> bool { opens == b.tuning() }

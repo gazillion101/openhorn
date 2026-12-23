@@ -6,7 +6,7 @@ use crate::engine::{Model, NoteEmb, Params};
 
 /// The built-in horns: name in the menu, the word a preset uses for it ("instrument"), the horn file, and the
 /// semitones from the key a controller sends to the note that sounds.
-pub const HORNS: [(&str, &str, &str, i32); 19] = [
+pub const HORNS: [(&str, &str, &str, i32); 23] = [
     ("Alto saxophone", "alto", include_str!("../alto_v29.json"), 3),
     ("Soprano saxophone", "soprano", include_str!("../soprano_v7.json"), 10),
     ("Tenor saxophone", "tenor", include_str!("../tenor_v13.json"), -2),
@@ -26,8 +26,23 @@ pub const HORNS: [(&str, &str, &str, i32); 19] = [
     ("Trombone", "trombone", include_str!("../trombone_v3.json"), 0),
     ("French horn", "horn", include_str!("../horn_v3.json"), 0),
     ("Tuba", "tuba", include_str!("../tuba_v3.json"), -12),
+    ("Violin", "violin", include_str!("../violin_v1.json"), -12),
+    ("Viola", "viola", include_str!("../viola_v1.json"), -12),
+    ("Cello", "cello", include_str!("../cello_v1.json"), -12),
+    ("Double bass", "bass", include_str!("../bass_v1.json"), -24),
 ];
 /// The horn the app starts on (the alto).
+/// The instrument menu: families in the order of an orchestral score, each family's members from high to low.
+pub const FAMILIES: [(&str, &[&str]); 7] = [
+    ("Saxophones", &["soprano", "alto", "tenor", "baritone"]),
+    ("Other reeds", &["clarinet", "oboe", "duduk"]),
+    ("Flutes", &["flute", "fujara", "fistula", "chindinkalu"]),
+    ("End-blown flutes", &["kaval", "ney", "quena", "siku", "kalyuka"]),
+    ("Recorders", &["recorder", "ganassi"]),
+    ("Brass", &["trumpet", "horn", "trombone", "tuba"]),
+    ("Strings", &["violin", "viola", "cello", "bass"]),
+];
+
 pub const START: usize = 1;
 /// The effects the app starts with, and how many dB each horn as built is turned to be as loud as the other voices.
 pub const CHAIN: &str = include_str!("../chain.json");
@@ -192,6 +207,17 @@ pub fn plain_chain(base: &ChainParams, id: &str, kind: Kind, room: Option<&Chain
         for band in c.eq.iter_mut() { band[1] = 0.0 }
         (c.echo_mix, c.echo_ms, c.echo_fb) = (0.15, 420.0, 0.35);
         (c.rev_mix, c.rev_size, c.rev_damp) = (0.4, 0.9, 0.3);
+    }
+    // a bowed string instrument: its loudness is the bow's speed, its tone the bow and the body; none of the saxophone's
+    // effects, and a small room (the body was fitted to recordings made in a dead room)
+    if matches!(id, "violin" | "viola" | "cello" | "bass") {
+        c.dyn_db = 0.0;
+        (c.enh_drive, c.enh_drive_breath, c.enh_wet, c.noise) = (0.0, 0.0, 0.0, 0.0);
+        (c.filt_lo_hz, c.filt_hi_hz) = (16000.0, 18000.0);
+        for band in c.eq.iter_mut() { band[1] = 0.0 }
+        c.echo_mix = 0.0;
+        (c.rev_mix, c.rev_size, c.rev_damp) = (0.15, 0.6, 0.4);
+        return c;
     }
     // the other instruments that have a Room preset: Plain is that preset's clean chain without the room, not the saxophone's
     // effects the app starts with (their exciter made loud brass harsh: owner, 2026-12-09, "loud breath causes noise, possible overflow")

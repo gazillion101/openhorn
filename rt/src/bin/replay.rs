@@ -1,5 +1,5 @@
 //! Offline replay of a recorded take's MIDI through the voice (model + chain) -> 16-bit mono WAV at 48 kHz.
-//! usage: replay MODEL.json TAKE_midi.json OUT.wav [--chain chain.json] [--volume V] [--bend SEMITONES] [--transpose N]
+//! usage: replay MODEL.json TAKE_midi.json OUT.wav [--chain chain.json | --plain ID] [--volume V] [--bend SEMITONES] [--transpose N]
 //! The take's MIDI file is a JSON list of [seconds, status, data1, data2] (see synth/takes/).
 use std::io::Write;
 use openhorn_rt::chain::{self, ChainParams};
@@ -16,7 +16,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if a.len() < 3 { eprintln!("usage: replay MODEL.json TAKE_midi.json OUT.wav [--chain F] [--volume V] [--bend S] [--transpose N]"); std::process::exit(2) }
     let model = Model::load(&a[0])?;
     let ev: Vec<Vec<f64>> = serde_json::from_str(&std::fs::read_to_string(&a[1])?)?;
-    let chain = match arg(&a, "--chain") { Some(p) => chain::load(&p)?, None => ChainParams::default() };
+    // --plain ID: the effects of the app's "Plain" preset for the instrument with that id (bank.rs), as the app plays it
+    let chain = match (arg(&a, "--chain"), arg(&a, "--plain")) {
+        (Some(p), _) => chain::load(&p)?,
+        (None, Some(id)) => openhorn_rt::bank::plain_chain(&serde_json::from_str(openhorn_rt::bank::CHAIN)?, &id, model.kind, None),
+        (None, None) => ChainParams::default(),
+    };
+    // --dry: no room (reverb, echo), to judge the instrument's own sound
+    let chain = if a.iter().any(|x| x == "--dry") { ChainParams { rev_mix: 0.0, echo_mix: 0.0, ..chain } } else { chain };
     let volume: f64 = arg(&a, "--volume").map(|v| v.parse().unwrap()).unwrap_or(3.0);
     let bend: f64 = arg(&a, "--bend").map(|v| v.parse().unwrap()).unwrap_or(2.0);
     let transpose: i32 = arg(&a, "--transpose").map(|v| v.parse().unwrap()).unwrap_or(0);

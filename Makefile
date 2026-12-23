@@ -5,7 +5,7 @@
 
 AGDA ?= agda
 ORACLE := $(CURDIR)/build/Main
-SAFE_MODULES := VlSysex WxControl HornFile Oracle
+SAFE_MODULES := VlSysex WxControl HornFile Strings Oracle
 PY := $(CURDIR)/synth/.venv/bin/python
 
 # Every rule module under --safe; Main.agda (the FFI IO boundary) cannot be.

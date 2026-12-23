@@ -620,6 +620,11 @@ pub struct Model {
     #[serde(default = "bore0")]
     pub bore: Bore,
     pub params: Params,
+    /// A bowed string instrument (rt/src/string.rs, spec/Strings.agda). Its file gives only this part (and `note`,
+    /// `out_gain`): there is no air column, and the fields above are then those of a placeholder horn that is never
+    /// blown (`Model::parse`).
+    #[serde(default)]
+    pub bowed: Option<crate::string::BowedModel>,
 }
 
 /// Shape of the air column (alto.py `bore_arrays`, `mouthpiece`).
@@ -728,7 +733,17 @@ impl Model {
 
     /// A horn from the text of a horn file; `path` only names it in error messages.
     pub fn parse(s: &str, path: &str) -> Result<Model, String> {
-        let m: Model = serde_json::from_str(s).map_err(|e| format!("{path}: {e}"))?;
+        let mut val: serde_json::Value = serde_json::from_str(s).map_err(|e| format!("{path}: {e}"))?;
+        if val.get("bowed").is_some() && val.get("n_cells").is_none() {
+            // a string file: the rest of a Model is a placeholder horn, never blown
+            let mut stub: serde_json::Value = serde_json::from_str(include_str!("../alto_v9.json")).expect("placeholder horn");
+            if let (Some(o), Some(st)) = (val.as_object(), stub.as_object_mut()) { for (k, v) in o { st.insert(k.clone(), v.clone()); } }
+            val = stub;
+        }
+        let m: Model = serde_json::from_value(val).map_err(|e| format!("{path}: {e}"))?;
+        if let Some(b) = &m.bowed {
+            if !b.valid() { return Err(format!("{path}: not a valid string instrument (spec/Strings.agda: the instrument's four strings, lowest first, each naming its open note; lengths, masses and bowing within reason)")) }
+        }
         if !m.valid() {
             return Err(format!("{path}: not a valid horn (spec/HornFile.agda: a saxophone's 15 to 20 or a clarinet's 18 tone holes from the bell upward, holes and vents inside the bore, radius tables of n_cells + 1 and n_cells entries, air between 0 and 45 degrees, bell end correction between 0.05 and 1)"));
         }

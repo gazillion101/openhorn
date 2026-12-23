@@ -227,4 +227,32 @@ proptest! {
             prop_assert_eq!(v["v"].as_u64().map(|x| x as u8), ours);
         }
     }
+
+    #[test]
+    fn string_place_matches(b in 0usize..4, n in 0u8..128) {
+        if let Some(v) = ask(&format!("wx.string {b} {n}")) {
+            let p = string_place(BOWED[b].0, n);
+            prop_assert_eq!((v["note"].as_u64().unwrap(), v["string"].as_u64().unwrap(), v["stop"].as_u64().unwrap(), v["above"].as_i64().unwrap() - v["below"].as_i64().unwrap()), (p.note as u64, p.string as u64, p.stop as u64, p.scale as i64));
+        }
+    }
+
+    #[test]
+    fn strings_file_matches(b in 0usize..4, own in proptest::bool::ANY, opens in proptest::collection::vec(20u8..90, 0..6)) {
+        let opens = if own { BOWED[b].0.tuning().to_vec() } else { opens };
+        let line = format!("wx.bowed {b} {}", opens.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "));
+        if let Some(v) = ask(&line) { prop_assert_eq!(v["v"].as_bool().unwrap(), strings_valid(BOWED[b].0, &opens)); }
+    }
+}
+
+/// The bowed instruments by name, in the oracle's order.
+#[test]
+fn bowed_match() {
+    if let Some(v) = ask("wx.bowed") {
+        let spec: Vec<String> = v["bowed"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+        assert_eq!(spec, BOWED.iter().map(|k| k.1.to_string()).collect::<Vec<_>>());
+    }
+    for (i, (k, name)) in BOWED.iter().enumerate() {
+        assert_eq!(k.code(), i);
+        assert_eq!(serde_json::to_value(k).unwrap(), serde_json::json!(name));
+    }
 }

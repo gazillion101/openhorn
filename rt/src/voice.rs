@@ -65,6 +65,8 @@ pub struct Voice {
     top: u8,
     /// Kind of instrument (Model::kind): its fingering rules.
     kind: Kind,
+    /// A bowed string instrument (Model::bowed): it plays instead of the horn.
+    bow: Option<Box<crate::string::BowedVoice>>,
 }
 
 impl Voice {
@@ -82,7 +84,7 @@ impl Voice {
         let eng = Engine::new_at(model, pad_ms / 1000.0, coarse);
         let player = Player::new_at(&model.params, eng.dt());
         Voice { eng, player, chain: Chain::new(chain),
-                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), free_blow: model.free_blow, emb: model.note_voicing.clone(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), extra: 0.0, lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, xh: [0.0; 16], xi: 0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0,  fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind }
+                level: model.level_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), free_blow: model.free_blow, emb: model.note_voicing.clone(), harm_lv: model.harm_db.iter().map(|d| 10f64.powf(d / 20.0)).collect(), extra: 0.0, lvl: 1.0, lvl_s: 1.0, harm: 0, harm_now: 0, harm_breath: 64, since: 0, pair_left: 0, on_edge: false, cur_note: None, vented: false, low: false, oct: 0.0, phase: 0.0, prev: 0.0, xh: [0.0; 16], xi: 0, cur: 0.0, lp: 0.0, bend_range, out_gain: model.out_gain, fundamental: model.fundamental_hz, bal: 1.0, out_lp: if model.out_lp_hz > 0.0 { 1.0 - (-2.0 * std::f64::consts::PI * model.out_lp_hz / 48000.0).exp() } else { 1.0 }, lp2: 0.0, tune: model.tune.clone(), tune_oct: 0.0, tune_s: 0.0,  fine: false, fine_breaths: model.fine_breaths.clone(), fine_cents: model.fine_cents.clone(), fine_note: 0, size: model.pitch, last_size: model.pitch, rate: 1.0, pitch: model.pitch - model.oversize, top: model.top(), kind: model.kind, bow: model.bowed.as_ref().map(|b| Box::new(crate::string::BowedVoice::new(b))) }
     }
 
     pub fn resets(&self) -> u32 { self.eng.resets }
@@ -112,6 +114,10 @@ impl Voice {
 
     /// `note`: the fingered MIDI note (after transpose), if any yet.
     pub fn set_note(&mut self, note: Option<u8>) {
+        if let (Some(n), Some(b)) = (note, &mut self.bow) {
+            if self.cur_note != Some(n) { b.finger(n); self.cur_note = Some(n) }
+            return;
+        }
         if let Some(n) = note {
             if self.cur_note != Some(n) || self.size != self.last_size {
                 self.last_size = self.size;
@@ -189,6 +195,16 @@ impl Voice {
     /// One 48 kHz stereo sample (echo and reverb are stereo).
     #[inline]
     pub fn sample_stereo(&mut self, breath: f64, lip: f64) -> (f64, f64) {
+        if let Some(b) = &mut self.bow {
+            // bowed: the breath is the bow's speed and force, the lip its place on the string (not the pitch)
+            let x = b.sample(breath, lip, 2f64.powf(self.extra / 12.0) * self.rate);
+            let (l, r) = self.chain.process_stereo(x * OUT_SCALE * self.out_gain, breath);
+            if !(l.abs() < 1e3 && r.abs() < 1e3) {
+                self.chain = self.chain.cleared();
+                return (0.0, 0.0);
+            }
+            return (l, r);
+        }
         if self.harm > 0 {
             // overblowing: the breath chooses among the pipe's harmonics (spec `blown`). Two sound together only in passing:
             // for a quarter of a second after a settled harmonic gives way to its neighbour, and while the breath rests

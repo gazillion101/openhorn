@@ -24,13 +24,14 @@ import Data.Nat.Show as NS
 open import VlSysex
 open import WxControl
 import HornFile
+import Strings
 
 ------------------------------------------------------------------------
 -- Vocabulary
 
 data Op : Set where
   checksumOp requestOp paramOp bulkOp dumpOp s7decOp s7encOp clampOp : Op
-  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp wxListenOp wxPitchOp wxVentOfOp wxReedOp wxKindsOp wxHalfOp wxLipOp wxSlideOp wxChartOp wxOvertoneOp : Op
+  wxPlaceOp wxHolesOp wxVentOp wxMidiOp wxFingeredOp wxHornOp wxAirOp wxEndOp wxListenOp wxPitchOp wxVentOfOp wxReedOp wxKindsOp wxHalfOp wxLipOp wxSlideOp wxChartOp wxOvertoneOp wxStringOp wxBowedOp : Op
 
 opText : Op → String
 opText checksumOp = "checksum"
@@ -48,6 +49,8 @@ opText wxLipOp      = "wx.lip"
 opText wxSlideOp    = "wx.slide"
 opText wxChartOp    = "wx.chart"
 opText wxOvertoneOp = "wx.overtone"
+opText wxStringOp   = "wx.string"
+opText wxBowedOp    = "wx.bowed"
 opText wxVentOp     = "wx.vent"
 opText wxMidiOp     = "wx.midi"
 opText wxFingeredOp = "wx.fingered"
@@ -76,6 +79,8 @@ opP "wx.lip"      = just wxLipOp
 opP "wx.slide"    = just wxSlideOp
 opP "wx.chart"    = just wxChartOp
 opP "wx.overtone" = just wxOvertoneOp
+opP "wx.string"   = just wxStringOp
+opP "wx.bowed"    = just wxBowedOp
 opP "wx.vent"     = just wxVentOp
 opP "wx.midi"     = just wxMidiOp
 opP "wx.fingered" = just wxFingeredOp
@@ -91,7 +96,7 @@ opP _          = nothing
 
 allOps : List Op
 allOps = checksumOp ∷ requestOp ∷ paramOp ∷ bulkOp ∷ dumpOp ∷ s7decOp ∷ s7encOp ∷ clampOp
-       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ wxListenOp ∷ wxPitchOp ∷ wxVentOfOp ∷ wxReedOp ∷ wxKindsOp ∷ wxHalfOp ∷ wxLipOp ∷ wxSlideOp ∷ wxChartOp ∷ wxOvertoneOp ∷ []
+       ∷ wxPlaceOp ∷ wxHolesOp ∷ wxMidiOp ∷ wxFingeredOp ∷ wxVentOp ∷ wxHornOp ∷ wxAirOp ∷ wxEndOp ∷ wxListenOp ∷ wxPitchOp ∷ wxVentOfOp ∷ wxReedOp ∷ wxKindsOp ∷ wxHalfOp ∷ wxLipOp ∷ wxSlideOp ∷ wxChartOp ∷ wxOvertoneOp ∷ wxStringOp ∷ wxBowedOp ∷ []
 
 allOps-complete : ∀ o → o ∈ allOps
 allOps-complete checksumOp = here refl
@@ -120,6 +125,8 @@ allOps-complete wxLipOp      = there (there (there (there (there (there (there (
 allOps-complete wxSlideOp    = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))))))))
 allOps-complete wxChartOp    = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))))))))))))
 allOps-complete wxOvertoneOp = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))))))))))
+allOps-complete wxStringOp   = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))))))))))))))))
+allOps-complete wxBowedOp    = there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))))))))))))))))))
 
 opP-opText : ∀ o → opP (opText o) ≡ just o
 opP-opText checksumOp = refl
@@ -148,6 +155,8 @@ opP-opText wxLipOp      = refl
 opP-opText wxSlideOp    = refl
 opP-opText wxChartOp    = refl
 opP-opText wxOvertoneOp = refl
+opP-opText wxStringOp   = refl
+opP-opText wxBowedOp    = refl
 
 ------------------------------------------------------------------------
 -- Reading numbers
@@ -222,6 +231,19 @@ kindText oboe        = "oboe"
 kindText quena       = "quena"
 kindText siku        = "siku"
 kindText kalyuka     = "kalyuka"
+
+bowedText : Strings.Bowed → String
+bowedText Strings.violin = "violin"
+bowedText Strings.viola  = "viola"
+bowedText Strings.cello  = "cello"
+bowedText Strings.bass   = "bass"
+
+bowedP : ℕ → Maybe Strings.Bowed
+bowedP 0 = just Strings.violin
+bowedP 1 = just Strings.viola
+bowedP 2 = just Strings.cello
+bowedP 3 = just Strings.bass
+bowedP _ = nothing
 
 kindP : ℕ → Maybe Kind
 kindP 0 = just saxophone
@@ -424,6 +446,21 @@ run wxReedOp ws with natsP ws
 -- wx.kinds → the instrument kinds by name, in the order a request numbers them
 run wxKindsOp [] = "{\"kinds\":[" ++ intersperse "," (map (λ k → quoted (kindText k)) allKinds) ++ "]}"
 run wxKindsOp _  = bad
+
+-- wx.bowed                 → the bowed string instruments by name, in the order a request numbers them
+-- wx.bowed BOWED o1 o2 …   → is a string file naming these open notes (lowest string first) accepted?
+-- wx.string BOWED NOTE     → {"note":the note sounding,"string":which string (0 the lowest),"stop":semitones above the open string,"below","above":semitones the string is scaled longer, shorter}
+run wxBowedOp [] = "{\"bowed\":[" ++ intersperse "," (map (λ b → quoted (bowedText b)) Strings.allBowed) ++ "]}"
+run wxBowedOp ws with natsP ws
+... | just (b ∷ opens) with bowedP b
+...   | just bw = if Strings.stringsOk bw opens then "{\"v\":true}" else "{\"v\":false}"
+...   | nothing = bad
+run wxBowedOp ws | _ = bad
+run wxStringOp ws with natsP ws
+... | just (b ∷ n ∷ []) with bowedP b
+...   | just bw = "{\"note\":" ++ showNat (Strings.sounding bw n) ++ ",\"string\":" ++ showNat (Strings.stringFor bw n) ++ ",\"stop\":" ++ showNat (Strings.stop bw n) ++ ",\"below\":" ++ showNat (Strings.below bw n) ++ ",\"above\":" ++ showNat (Strings.above bw n) ++ "}"
+...   | nothing = bad
+run wxStringOp ws | _ = bad
 
 evaluate : String → String
 evaluate line with words line

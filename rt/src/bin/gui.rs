@@ -523,12 +523,176 @@ fn eq_graph(ui: &mut egui::Ui, eq: &mut [[f64; 3]; 5]) -> bool {
 /// fingered note), the octave vents, the mouthpiece as its volume, and the reed at the opening the breath sets now.
 /// Instruments that exist only in books: they get a menu of their own.
 /// The menu's families: recorders; the flutes blown across the open end of the tube.
-fn family(kind: Kind) -> Option<&'static str> {
-    match kind {
-        Kind::Recorder | Kind::Ganassi => Some("Recorders"),
-        Kind::Kaval | Kind::Ney | Kind::Quena | Kind::Siku | Kind::Kalyuka => Some("End-blown flutes"),
-        _ => None,
+/// The panels an instrument brings: a bowed string instrument has its strings and the tuning (no reed, no air column).
+fn panels(m: &Model) -> &'static [(Panel, &'static str)] {
+    use openhorn_rt::control::Bowed;
+    match m.bowed.as_ref().map(|b| b.instrument) {
+        Some(Bowed::Violin) => &[(Panel::Horn, "Violin"), (Panel::Tuning, "Tuning")],
+        Some(Bowed::Viola) => &[(Panel::Horn, "Viola"), (Panel::Tuning, "Tuning")],
+        Some(Bowed::Cello) => &[(Panel::Horn, "Cello"), (Panel::Tuning, "Tuning")],
+        Some(Bowed::Bass) => &[(Panel::Horn, "Double bass"), (Panel::Tuning, "Tuning")],
+        None => Panel::of(m.kind),
     }
+}
+
+/// A bowed instrument's strings, nut to bridge, with the finger and the bow as they are now.
+/// Typical sizes of the instruments (m), for the picture only; not measured on one instrument: the body's length, its
+/// widths at the upper bout, the waist and the lower bout, the nut's distance from the body's upper edge, and the spread
+/// of the strings at the nut and at the bridge.
+fn body_sizes(b: openhorn_rt::control::Bowed) -> [f64; 7] {
+    use openhorn_rt::control::Bowed::*;
+    match b {
+        Violin => [0.356, 0.168, 0.112, 0.208, 0.130, 0.0165, 0.034],
+        Viola => [0.410, 0.195, 0.130, 0.240, 0.150, 0.0175, 0.037],
+        Cello => [0.755, 0.340, 0.230, 0.440, 0.280, 0.022, 0.047],
+        Bass => [1.110, 0.510, 0.365, 0.670, 0.465, 0.030, 0.078],
+    }
+}
+
+/// Half the body's outline: (distance from the upper edge, half width), both as parts of the body's length, for a
+/// violin; the zone says which of the three widths scales the point (0 upper bout, 1 waist, 2 lower bout).
+const OUTLINE: [(f64, f64, u8); 20] = [
+    (0.0, 0.0, 0), (0.0, 0.035, 0), (0.02, 0.12, 0), (0.08, 0.20, 0), (0.16, 0.236, 0), (0.26, 0.226, 0), (0.33, 0.195, 0), (0.375, 0.19, 0),
+    (0.40, 0.165, 1), (0.45, 0.157, 1), (0.52, 0.158, 1), (0.58, 0.172, 1),
+    (0.615, 0.218, 2), (0.66, 0.243, 2), (0.75, 0.285, 2), (0.83, 0.292, 2), (0.92, 0.27, 2), (0.975, 0.2, 2), (1.0, 0.08, 2), (1.0, 0.0, 2),
+];
+
+fn string_view(ui: &mut egui::Ui, b: &openhorn_rt::string::BowedModel, note: u32, breath: f64, lip: f64) {
+    ui.label("The instrument from above, the scroll to the left. The key picks the string and where the finger stops it; the breath is the bow's speed and force; the lip moves the bow toward the bridge or away from it.");
+    let w = ui.available_width().min(900.0);
+    let [body, upper, waist, lower, neck, nut_w, bridge_w] = body_sizes(b.instrument);
+    let len = b.strings.iter().map(|s| s.length).fold(0.0, f64::max);
+    let head = 0.17 * len;                                            // pegbox and scroll
+    let sc = (w as f64 - 24.0) / (head + neck + body);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(w, (lower * sc) as f32 + 52.0), egui::Sense::hover());
+    let p = ui.painter_at(rect);
+    p.rect_filled(rect, 4.0, egui::Color32::from_gray(14));
+    let yc = rect.top() + 12.0 + (lower * sc * 0.5) as f32;
+    let x_nut = rect.left() as f64 + 12.0 + head * sc;
+    let xr = x_nut + len * sc;                                        // the bridge
+    let at = |from_bridge: f64| (xr - from_bridge * sc) as f32;
+    let x_body = x_nut + neck * sc;
+    let n = b.strings.len();
+    // a string's height in the picture at a distance from the bridge: the strings fan out from the nut to the bridge,
+    // the lowest at the bottom
+    let ys = |i: usize, from_bridge: f64| {
+        let spread = bridge_w + (nut_w - bridge_w) * (from_bridge / len).clamp(-0.3, 1.0);
+        yc + ((n - 1) as f64 * 0.5 - i as f64) as f32 / (n.max(2) - 1) as f32 * (spread * sc) as f32
+    };
+    let on = if note == 255 { None } else { Some(openhorn_rt::control::string_place(b.instrument, note as u8)) };
+    // the body: the outline through its points, widths as this instrument's
+    let zone = [upper / body / 0.472, waist / body / 0.315, lower / body / 0.584];
+    let cr = |k: usize, t: f64, f: &dyn Fn(usize) -> f64| {
+        let g = |j: isize| f(j.clamp(0, OUTLINE.len() as isize - 1) as usize);
+        let (p0, p1, p2, p3) = (g(k as isize - 1), g(k as isize), g(k as isize + 1), g(k as isize + 2));
+        0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t * t * t)
+    };
+    let mut half: Vec<(f32, f32)> = Vec::new();
+    for k in 0..OUTLINE.len() - 1 {
+        for j in 0..8 {
+            let t = j as f64 / 8.0;
+            let u = cr(k, t, &|i| OUTLINE[i].0).clamp(0.0, 1.0);
+            let h = cr(k, t, &|i| OUTLINE[i].1 * zone[OUTLINE[i].2 as usize]).max(0.0);
+            half.push(((x_body + u * body * sc) as f32, (h * body * sc) as f32));
+        }
+    }
+    half.push(((x_body + body * sc) as f32, 0.0));
+    let wood = egui::Color32::from_rgb(78, 46, 24);
+    for q in half.windows(2) {
+        if q[1].0 - q[0].0 < 0.01 { continue }
+        p.add(egui::Shape::convex_polygon(vec![egui::pos2(q[0].0, yc - q[0].1), egui::pos2(q[1].0, yc - q[1].1), egui::pos2(q[1].0, yc + q[1].1), egui::pos2(q[0].0, yc + q[0].1)], wood, egui::Stroke::NONE));
+    }
+    let edge: Vec<egui::Pos2> = half.iter().map(|q| egui::pos2(q.0, yc - q.1)).chain(half.iter().rev().map(|q| egui::pos2(q.0, yc + q.1))).collect();
+    p.add(egui::Shape::closed_line(edge, egui::Stroke::new(1.5, egui::Color32::from_rgb(150, 100, 58))));
+    // the sound holes beside the bridge
+    let dark = egui::Color32::from_rgb(16, 11, 8);
+    for side in [-1.0f32, 1.0] {
+        let (a, c) = (egui::pos2(xr as f32 - (0.105 * body * sc) as f32, yc + side * (0.062 * body * sc) as f32), egui::pos2(xr as f32 + (0.105 * body * sc) as f32, yc + side * (0.165 * body * sc) as f32));
+        p.line_segment([a, c], egui::Stroke::new((0.012 * body * sc).max(1.5) as f32, dark));
+        p.circle_filled(a, (0.011 * body * sc).max(1.5) as f32, dark);
+        p.circle_filled(c, (0.015 * body * sc).max(2.0) as f32, dark);
+    }
+    // pegbox and scroll, fingerboard, tailpiece
+    let black = egui::Color32::from_rgb(34, 28, 26);
+    let hw = |m: f64| (m * sc * 0.5) as f32;
+    let x0 = rect.left() + 12.0;
+    p.add(egui::Shape::convex_polygon(vec![egui::pos2(x0 + hw(nut_w), yc - hw(nut_w * 0.9)), egui::pos2(x_nut as f32, yc - hw(nut_w * 1.4)), egui::pos2(x_nut as f32, yc + hw(nut_w * 1.4)), egui::pos2(x0 + hw(nut_w), yc + hw(nut_w * 0.9))], wood, egui::Stroke::NONE));
+    p.circle_filled(egui::pos2(x0 + hw(nut_w * 1.3), yc), hw(nut_w * 1.3), wood);
+    let fb = 0.18 * len;                                              // the fingerboard ends this far from the bridge
+    p.add(egui::Shape::convex_polygon(vec![egui::pos2(x_nut as f32, yc - hw(nut_w * 1.45)), egui::pos2(at(fb), yc - hw(bridge_w * 1.2)), egui::pos2(at(fb), yc + hw(bridge_w * 1.2)), egui::pos2(x_nut as f32, yc + hw(nut_w * 1.45))], black, egui::Stroke::NONE));
+    let (after, x_end) = (len / 6.0, (x_body + body * sc) as f32);
+    p.add(egui::Shape::convex_polygon(vec![egui::pos2(at(-after), yc - hw(bridge_w * 1.15)), egui::pos2(x_end - 2.0, yc - hw(bridge_w * 0.5)), egui::pos2(x_end - 2.0, yc + hw(bridge_w * 0.5)), egui::pos2(at(-after), yc + hw(bridge_w * 1.15))], black, egui::Stroke::NONE));
+    // nut and bridge
+    p.line_segment([egui::pos2(at(len), yc - hw(nut_w * 1.45)), egui::pos2(at(len), yc + hw(nut_w * 1.45))], egui::Stroke::new(2.5, egui::Color32::from_gray(170)));
+    p.line_segment([egui::pos2(at(0.0), yc - hw(bridge_w * 1.3)), egui::pos2(at(0.0), yc + hw(bridge_w * 1.3))], egui::Stroke::new(3.5, egui::Color32::from_rgb(215, 180, 125)));
+    for (i, s) in b.strings.iter().enumerate() {
+        let playing = on.map_or(false, |o| o.string == i);
+        let thick = ((0.7 + 1.6 * (s.mass / 0.016).sqrt().min(1.6)) * (sc / 1200.0).clamp(0.6, 1.3)) as f32;
+        let col = if playing && breath > 0.01 { egui::Color32::from_rgb(255, 215, 120) } else { egui::Color32::from_gray(if playing { 225 } else { 150 }) };
+        p.line_segment([egui::pos2(at(-after), ys(i, -after)), egui::pos2(at(0.0), ys(i, 0.0))], egui::Stroke::new(thick, egui::Color32::from_gray(95)));
+        p.line_segment([egui::pos2(at(s.length), ys(i, s.length)), egui::pos2(at(0.0), ys(i, 0.0))], egui::Stroke::new(thick, col));
+        let ly = yc + ((n - 1) as f32 * 0.5 - i as f32) * 13.0f32.max(ys(0, len) - ys(1.min(n - 1), len));
+        p.text(egui::pos2(rect.left() + 8.0, ly + if i % 2 == 0 { 0.0 } else { 0.0 }), egui::Align2::LEFT_CENTER, note_name(s.open), egui::FontId::proportional(11.0), if playing { egui::Color32::from_gray(230) } else { egui::Color32::from_gray(140) });
+    }
+    let mut caption = String::from("no key");
+    if let Some(o) = on {
+        let s = &b.strings[o.string.min(n - 1)];
+        let sounding = s.length * 2f64.powf(-(o.stop as f64) / 12.0);
+        if o.stop > 0 { p.circle_filled(egui::pos2(at(sounding), ys(o.string, sounding)), (0.006 * sc).clamp(3.5, 7.0) as f32, egui::Color32::from_rgb(235, 120, 90)); }
+        let bow = (b.bow_from_bridge * b.bow_reach.powf(-lip.clamp(-1.0, 1.0)) * 2f64.powf(-(o.stop as f64) / 12.0 * b.bow_follow)).min(0.5 * sounding);
+        let x = at(bow);
+        let lean = 8.0 * breath as f32;                               // the bow across the strings, leaning as it moves
+        let reach = hw(lower * 0.94);
+        p.line_segment([egui::pos2(x - lean, yc - reach), egui::pos2(x + lean, yc + reach)], egui::Stroke::new(3.0, egui::Color32::from_rgb(238, 236, 222)));
+        caption = format!("{} on the {} string{}; sounding length {:.0} mm; bow {:.0} mm from the bridge", note_name(o.note), note_name(s.open),
+                          if o.stop == 0 { ", open".to_string() } else { format!(", stopped {} semitone{} up", o.stop, if o.stop == 1 { "" } else { "s" }) }, sounding * 1000.0, bow * 1000.0);
+        if o.scale != 0 { caption += &format!("; out of range: the string scaled {} semitone{} {}", o.scale.abs(), if o.scale.abs() == 1 { "" } else { "s" }, if o.scale < 0 { "longer" } else { "shorter" }) }
+    }
+    p.text(egui::pos2(rect.center().x, rect.bottom() - 8.0), egui::Align2::CENTER_BOTTOM, caption, egui::FontId::proportional(13.0), egui::Color32::from_gray(190));
+    ui.label(egui::RichText::new(format!("{} strings, {:.0} mm from nut to bridge. Each string: its measured mass, stiffness and decay; the bow: the measured friction of rosin. The outline is a typical instrument's, drawn to scale; it is not what the model computes.", n, len * 1000.0)).small().weak());
+    body_curve(ui, b, on.map(|o| 440.0 * 2f64.powf((o.note as f64 - 69.0) / 12.0)), w);
+}
+
+/// What the body does to the string's sound: its gain over frequency (the fitted resonances together), and where the
+/// harmonics of the note being played fall on it.
+fn body_curve(ui: &mut egui::Ui, b: &openhorn_rt::string::BowedModel, note_hz: Option<f64>, w: f32) {
+    if b.body.is_empty() { return }
+    ui.add_space(6.0);
+    ui.label("The body: how strongly it radiates each frequency the bridge feeds it. The marks are the harmonics of the note played.");
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(w, 150.0), egui::Sense::hover());
+    let p = ui.painter_at(rect);
+    p.rect_filled(rect, 4.0, egui::Color32::from_gray(14));
+    let open0 = b.strings.first().map_or(55.0, |s| 440.0 * 2f64.powf((s.open as f64 - 69.0) / 12.0));
+    let (f0, f1) = (if open0 < 50.0 { 30.0f64 } else if open0 < 120.0 { 50.0 } else { 100.0 }, 10000.0f64);
+    let (l, r, t, bot) = (rect.left() + 34.0, rect.right() - 10.0, rect.top() + 8.0, rect.bottom() - 20.0);
+    let x_of = |hz: f64| l + ((hz / f0).ln() / (f1 / f0).ln()) as f32 * (r - l);
+    let npt = (r - l) as usize / 2;
+    let db: Vec<f64> = (0..=npt).map(|k| 20.0 * (openhorn_rt::string::body_gain(&b.body, b.direct, 48000.0, f0 * (f1 / f0).powf(k as f64 / npt as f64)) + 1e-12).log10()).collect();
+    let top = db.iter().cloned().fold(f64::MIN, f64::max);
+    let span = 50.0;
+    let y_of = |d: f64| t + (((top - d) / span).clamp(0.0, 1.0) as f32) * (bot - t);
+    let grid = egui::Stroke::new(1.0, egui::Color32::from_gray(40));
+    for d in [0.0, 10.0, 20.0, 30.0, 40.0] {
+        p.line_segment([egui::pos2(l, y_of(top - d)), egui::pos2(r, y_of(top - d))], grid);
+        p.text(egui::pos2(l - 4.0, y_of(top - d)), egui::Align2::RIGHT_CENTER, format!("{}", -(d as i32)), egui::FontId::proportional(10.0), egui::Color32::from_gray(120));
+    }
+    for hz in [50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0] {
+        if hz < f0 { continue }
+        p.line_segment([egui::pos2(x_of(hz), t), egui::pos2(x_of(hz), bot)], grid);
+        p.text(egui::pos2(x_of(hz), bot + 3.0), if hz >= f1 { egui::Align2::RIGHT_TOP } else { egui::Align2::CENTER_TOP }, if hz >= 1000.0 { format!("{} kHz", hz as i32 / 1000) } else { format!("{} Hz", hz as i32) }, egui::FontId::proportional(10.0), egui::Color32::from_gray(120));
+    }
+    if let Some(hz) = note_hz {
+        for h in 1..=40 {
+            let f = hz * h as f64;
+            if f > f1 { break }
+            if f < f0 { continue }
+            let d = 20.0 * (openhorn_rt::string::body_gain(&b.body, b.direct, 48000.0, f) + 1e-12).log10();
+            p.line_segment([egui::pos2(x_of(f), bot), egui::pos2(x_of(f), y_of(d))], egui::Stroke::new(if h == 1 { 2.0 } else { 1.0 }, egui::Color32::from_rgba_unmultiplied(255, 215, 120, if h == 1 { 200 } else { 90 })));
+        }
+    }
+    let line: Vec<egui::Pos2> = db.iter().enumerate().map(|(k, d)| egui::pos2(l + k as f32 * (r - l) / npt as f32, y_of(*d))).collect();
+    p.add(egui::Shape::line(line, egui::Stroke::new(1.5, egui::Color32::from_rgb(120, 190, 255))));
+    ui.label(egui::RichText::new(format!("{} resonances fitted to recordings of the instrument (University of Iowa); dB below the strongest.", b.body.len())).small().weak());
 }
 
 fn horn_view(ui: &mut egui::Ui, m: &Model, par: &Params, note: u32, breath: f64, lip: f64) {
@@ -927,19 +1091,19 @@ impl eframe::App for App {
                             }
                         });
                     };
-                    // families with a menu of their own (owner, 2026-12-06), each where its first member stands
-                    let mut done: Vec<&str> = Vec::new();
+                    // by family, each a menu of its own, its members from high to low (owner, 2026-12-22: "we need to
+                    // reorganize the menu logically"; the recorders and the end-blown flutes had theirs since 2026-12-06)
+                    for (g, ids) in bank::FAMILIES {
+                        let members: Vec<usize> = ids.iter().filter_map(|id| self.instruments.iter().position(|x| x.id == *id)).collect();
+                        if members.is_empty() { continue }
+                        let on = members.contains(&inst);
+                        ui.menu_button(if on { egui::RichText::new(format!("✔ {g}")).strong() } else { egui::RichText::new(g) }, |ui| {
+                            for &i in &members { entry(ui, i, self.instruments[i].name) }
+                        });
+                    }
+                    // an instrument of no family listed (a horn file named on the command line)
                     for (i, ins) in self.instruments.iter().enumerate() {
-                        if let Some(g) = family(ins.model.kind) {
-                            if done.contains(&g) { continue }
-                            done.push(g);
-                            let on = family(self.instruments[inst].model.kind) == Some(g);
-                            ui.menu_button(if on { egui::RichText::new(format!("✔ {g}")).strong() } else { egui::RichText::new(g) }, |ui| {
-                                for (i, ins) in self.instruments.iter().enumerate() {
-                                    if family(ins.model.kind) == Some(g) { entry(ui, i, ins.name) }
-                                }
-                            });
-                        } else { entry(ui, i, ins.name) }
+                        if !bank::FAMILIES.iter().any(|f| f.1.contains(&ins.id)) { entry(ui, i, ins.name) }
                     }
                 }).response.on_hover_text("Choose an instrument, then one of its presets. A preset is a starting position for the same knobs: every knob keeps working from it.");
                 // step to the previous or the next voice of this instrument (owner, 2026-12-19), round and round; to the right of the selector
@@ -1212,12 +1376,12 @@ impl eframe::App for App {
                 // Basic: the keys and tuning, EQ, room, and the sound card; Advanced: the physical model and the effects as well
                 let adv = self.advanced;
                 let shown = move |p: Panel| p != Panel::Audio && (adv || matches!(p, Panel::Horn | Panel::Tuning | Panel::Eq | Panel::Room));     // the horn's picture too (owner: "cute, keep it in Basic")
-                if !Panel::of(kind).iter().chain(Panel::COMMON.iter()).any(|(p, _)| *p == self.tab && shown(*p)) { self.tab = if adv { Panel::of(kind)[0].0 } else { Panel::Horn } }
+                if !panels(&self.model).iter().chain(Panel::COMMON.iter()).any(|(p, _)| *p == self.tab && shown(*p)) { self.tab = if adv { panels(&self.model)[0].0 } else { Panel::Horn } }
                 // one row, never two (owner, 2026-12-18): a size at which the tabs fit the panel's least width, and About
                 // is not a tab among them but a small link at the row's end
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 16.0;
-                    for (p, name) in Panel::of(kind) { if shown(*p) && tab_label(ui, self.tab == *p, name, 17.0) { self.tab = *p } }
+                    for (p, name) in panels(&self.model) { if shown(*p) && tab_label(ui, self.tab == *p, name, 17.0) { self.tab = *p } }
                     ui.separator();
                     for (p, name) in Panel::COMMON.iter() { if shown(*p) && tab_label(ui, self.tab == *p, name, 17.0) { self.tab = *p } }
                 });
@@ -1229,13 +1393,15 @@ impl eframe::App for App {
                     row(ui, "breath sensitivity (%)", &mut self.breath_pct, 50..=250, false);
                     group(ui, "Vibrato from the breath");
                     row(ui, "breath vibrato (cents)", &mut self.vib, -15..=15, false);
-                    if adv {
+                    if adv && self.model.bowed.is_none() {
                     group(ui, "Size");
                     row(ui, "horn size (semitones from as built)", &mut self.resize, -12..=12, false);
                     ui.label(egui::RichText::new("The same horn made larger or smaller: every length scaled, the fingerings unchanged.").small().color(egui::Color32::from_gray(140)));
                     }
                     sh.transpose.store(self.transpose, Ordering::Relaxed);
                     sh.size.store(self.size(), Ordering::Relaxed);
+                } else if self.tab == Panel::Horn && self.model.bowed.is_some() {
+                    if let Some(b) = &self.model.bowed { string_view(ui, b, note, breath as f64, lip as f64) }
                 } else                 if self.tab == Panel::Horn {
                     if adv { row(ui, "listening direction (0 = bell end)", &mut self.listen, 0..=180, false); }
                     sh.listen.store(self.listen, Ordering::Relaxed);

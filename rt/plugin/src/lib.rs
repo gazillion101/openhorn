@@ -8,17 +8,13 @@
 //! - The embouchure controls are factors on top of each note's own embouchure (Voice::set_auto), not in its place.
 //! - A host running at another rate than 48 kHz: the pitch is right, the effects' tuning shifts by the ratio (Voice::rate).
 use nih_plug::prelude::*;
-use openhorn_rt::bank::{Bank, KeyPlayer, Setup};
-use openhorn_rt::chain::ChainParams;
-use openhorn_rt::control::{decode_from, fingered, BreathFrom, Event};
-use openhorn_rt::voice::Voice;
+use openhorn_rt::bank::Bank;
+use openhorn_rt::control::BreathFrom;
+use openhorn_rt::player::{Core, Loaded, Settings};
 use std::num::NonZeroU32;
 use nih_plug::params::persist::PersistentField;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-
-/// The app's volume at 0 dB: up to it the finished sound is only turned down; above, it is pushed into the limiter.
-const VOLUME_0DB: f64 = 3.0;
 
 fn bank() -> &'static Bank {
     static B: OnceLock<Bank> = OnceLock::new();
@@ -165,20 +161,7 @@ impl Default for HornParams {
     }
 }
 
-/// A voice made ready away from the audio thread.
-struct Loaded {
-    which: usize,
-    voice: Voice,
-    setup: Setup,
-}
-
-fn make(which: usize, rate: f64) -> Loaded {
-    let setup = bank().setup(which);
-    let mut voice = Voice::new_at(&setup.model, 3.0, 2.0, ChainParams { match_bare: true, ..setup.chain.clone() }, setup.coarse);
-    voice.set_params(&setup.params);
-    voice.rate = 48000.0 / rate;
-    Loaded { which, voice, setup }
-}
+fn make(which: usize, rate: f64) -> Loaded { openhorn_rt::player::make(bank(), which, rate) }
 
 /// Voices on their way: one made and waiting to be taken, and the one it replaced, to be dropped off the audio thread.
 #[derive(Default)]
@@ -188,165 +171,13 @@ struct Slot {
 }
 
 /// The controls as the host holds them, read once a block.
-#[derive(Clone, Copy, PartialEq)]
-struct Settings {
-    volume_db: f64,
-    written: bool,
-    transpose: i32,
-    fine: bool,
-    effects: bool,
-    room: f64,
-    breath_from: BreathFrom,
-    breath_gain: f64,
-    lip: bool,
-    bend_range: f64,
-    emb: [f64; 4],
-    keys_breath: f64,
-    keys_vibrato: f64,
-    keys_lung: f64,
-}
-
-impl Settings {
-    fn of(p: &HornParams) -> Settings {
-        Settings {
-            volume_db: p.volume.value() as f64, written: p.written.value(), transpose: p.transpose.value(), fine: p.fine.value(), effects: p.effects.value(), room: p.room.value() as f64,
-            breath_from: match p.breath_from.value() { Breath::Cc2 => BreathFrom::Cc2, Breath::Cc11 => BreathFrom::Cc11, Breath::Cc7 => BreathFrom::Cc7, Breath::Pressure => BreathFrom::Pressure },
-            breath_gain: p.breath_gain.value() as f64, lip: p.lip.value(), bend_range: p.bend_range.value() as f64,
-            emb: [p.emb_pressure.value() as f64, p.emb_opening.value() as f64, p.emb_damping.value() as f64, p.emb_lip.value() as f64],
-            keys_breath: p.keys_breath.value() as f64, keys_vibrato: p.keys_vibrato.value() as f64, keys_lung: p.keys_lung.value() as f64,
-        }
-    }
-}
-
-/// The instrument itself, without the host: MIDI in, the voice, one frame of sound out. What the app's audio and MIDI
-/// threads do (rt/src/bin/gui.rs `build_stream`, `midi_open`), for a host's rate and its events.
-struct Core {
-    now: Option<Loaded>,
-    rate: f64,
-    // the controller
-    state: Option<u8>,
-    key: Option<u8>,
-    breath: f64,
-    bend: f64,
-    /// A wind controller is playing (breath has arrived); until then keys are played with a breath of their own.
-    wind: bool,
-    down: Vec<u8>,
-    keys: bool,
-    kp: KeyPlayer,
-    // breath vibrato to pitch
-    vb_fast: f64,
-    vb_slow: f64,
-    vb_on: f64,
-    /// What the voice was last set to (none: to be set).
-    set: Option<Settings>,
-    drive: f64,
-    level: f64,
-}
-
-impl Core {
-    fn new() -> Core {
-        Core { now: None, rate: 48000.0, state: None, key: None, breath: 0.0, bend: 0.0, wind: false, down: Vec::with_capacity(32), keys: false, kp: KeyPlayer::default(), vb_fast: 0.0, vb_slow: 0.0, vb_on: 0.0, set: None, drive: VOLUME_0DB, level: 1.0 }
-    }
-
-    /// A voice takes the place of the one playing, which is given back.
-    fn take(&mut self, l: Loaded) -> Option<Loaded> {
-        self.set = None;
-        self.now.replace(l)
-    }
-
-    /// The controller forgotten: no key, no breath, and it is not yet known whether a wind controller plays.
-    fn reset(&mut self) {
-        self.state = None;
-        self.key = None;
-        self.breath = 0.0;
-        self.bend = 0.0;
-        self.wind = false;
-        self.keys = false;
-        self.down.clear();
-        self.kp = KeyPlayer::default();
-        (self.vb_fast, self.vb_slow, self.vb_on) = (0.0, 0.0, 0.0);
-    }
-
-    /// The controls, once a block.
-    fn settings(&mut self, s: &Settings) {
-        if self.set.as_ref() == Some(s) { return }
-        let Some(l) = self.now.as_mut() else { return };
-        if self.set.map_or(true, |o| (o.effects, o.room) != (s.effects, s.room)) {
-            let c = &l.setup.chain;
-            l.voice.chain.set_params(ChainParams { match_bare: true, enabled: s.effects, rev_mix: (c.rev_mix * s.room).min(1.0), echo_mix: (c.echo_mix * s.room).min(1.0), ..c.clone() });
-        }
-        l.voice.bend_range = s.bend_range;
-        l.voice.size = l.setup.size;
-        l.voice.fine = s.fine;
-        l.voice.set_auto(s.emb[0], s.emb[1], s.emb[2]);
-        l.voice.set_auto_lip(s.emb[3]);
-        // up to 0 dB the finished sound is only turned down, after the limiter; above, it is pushed harder into it
-        let volume = VOLUME_0DB * 10f64.powf(s.volume_db / 20.0);
-        (self.drive, self.level) = if volume >= VOLUME_0DB { (volume, 1.0) } else { (VOLUME_0DB, volume / VOLUME_0DB) };
-        self.set = Some(*s);
-    }
-
-    fn midi(&mut self, s: &Settings, status: u8, d1: u8, d2: u8) {
-        let ev = decode_from(s.breath_from, status, d1, d2);
-        self.state = fingered(self.state, ev);
-        if !self.wind {
-            match ev {
-                Event::Breath(_) => { self.wind = true; self.keys = false }
-                Event::NoteOn { .. } | Event::NoteOff { .. } => {
-                    // keys without breath: the last key held sounds; velocity blows softer or harder around the keys' breath,
-                    // and a slur (a key under a held one) keeps the breath
-                    self.down.retain(|k| *k != d1);
-                    let on = matches!(ev, Event::NoteOn { .. });
-                    if on && self.down.len() < self.down.capacity() { self.down.push(d1) }
-                    match self.down.last() {
-                        Some(k) => {
-                            if on { self.breath = (s.keys_breath * (0.45 + 0.75 * d2 as f64 / 127.0)).clamp(10.0, 127.0).floor() / 127.0 }
-                            self.keys = true;
-                            self.key = Some(*k);
-                        }
-                        None => self.breath = 0.0,
-                    }
-                    return;
-                }
-                _ => {}
-            }
-        }
-        match ev {
-            Event::Breath(v) => { self.keys = false; self.breath = v as f64 / 127.0 }
-            Event::Bend(v) => self.bend = v as f64 / 8192.0,
-            Event::NoteOn { .. } => { if let Some(k) = self.state { self.key = Some(k) } }
-            Event::NoteOff { .. } | Event::Ignored => {}
-        }
-    }
-
-    /// One frame of sound at the host's rate.
-    fn frame(&mut self, s: &Settings) -> (f64, f64) {
-        let Some(l) = self.now.as_mut() else { return (0.0, 0.0) };
-        let dt = 1.0 / self.rate;
-        let shift = if s.written { l.setup.transpose } else { 0 } + s.transpose;
-        l.voice.set_note(self.key.map(|k| (k as i32 + shift).clamp(0, 127) as u8));
-        let pct = l.setup.breath_pct as f64 / 100.0 * s.breath_gain;
-        let raw = self.breath;
-        let b = (raw * pct).min(1.0);
-        let lip0 = if s.lip && l.setup.lip_on { self.bend } else { 0.0 };
-        // breath vibrato to pitch: the quick part of the breath (about 3 to 8 Hz) bends the pitch, as a jaw does; held off while a note starts
-        self.vb_fast += (b - self.vb_fast) * (dt / 0.015).min(1.0);
-        self.vb_slow += (self.vb_fast - self.vb_slow) * (dt / 0.16).min(1.0);
-        self.vb_on = if b < 0.02 { 0.0 } else { self.vb_on + dt };
-        let gate = ((self.vb_on - 0.15) / 0.15).clamp(0.0, 1.0);
-        let vib = l.setup.vib as f64;
-        l.voice.extra = if vib == 0.0 { 0.0 } else { (gate * vib / 100.0 * (self.vb_fast - self.vb_slow) / self.vb_slow.max(0.1) / 0.1).clamp(-1.0, 1.0) };
-        let (b, lip, g) = if self.keys {
-            let reed = l.voice.has_tongue();
-            let (kb, cents, g, t) = self.kp.step(raw, self.key.unwrap_or(60) as u32, dt, s.keys_vibrato, s.keys_lung, reed);
-            l.voice.set_tongue(t);
-            ((kb * pct).min(1.0), lip0 + cents / 200.0, g)
-        } else {
-            l.voice.set_tongue(false);
-            (b, lip0, 1.0)
-        };
-        let (x, y) = l.voice.sample_stereo(b, lip);
-        ((x * self.drive * g).tanh() * self.level, (y * self.drive * g).tanh() * self.level)
+fn settings_of(p: &HornParams) -> Settings {
+    Settings {
+        volume_db: p.volume.value() as f64, written: p.written.value(), transpose: p.transpose.value(), fine: p.fine.value(), effects: p.effects.value(), room: p.room.value() as f64,
+        breath_from: match p.breath_from.value() { Breath::Cc2 => BreathFrom::Cc2, Breath::Cc11 => BreathFrom::Cc11, Breath::Cc7 => BreathFrom::Cc7, Breath::Pressure => BreathFrom::Pressure },
+        breath_gain: p.breath_gain.value() as f64, lip: p.lip.value(), bend_range: p.bend_range.value() as f64,
+        emb: [p.emb_pressure.value() as f64, p.emb_opening.value() as f64, p.emb_damping.value() as f64, p.emb_lip.value() as f64],
+        keys_breath: p.keys_breath.value() as f64, keys_vibrato: p.keys_vibrato.value() as f64, keys_lung: p.keys_lung.value() as f64,
     }
 }
 
@@ -441,7 +272,7 @@ impl Plugin for OpenHorn {
                 }
             }
         }
-        let s = Settings::of(&self.params);
+        let s = settings_of(&self.params);
         self.core.settings(&s);
         let mut next = context.next_event();
         let out = buffer.as_slice();
