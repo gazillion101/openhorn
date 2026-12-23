@@ -39,6 +39,9 @@ struct Keyboard: View {
                     }
                 }
             }
+            // the keys are placed by offset, which leaves the stack one key wide: give it the whole width, or only
+            // the first key takes a touch
+            .frame(width: geo.size.width, height: h, alignment: .topLeading)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { g in press(key(at: g.location, w: w, h: h, whites: whites)) }
