@@ -831,6 +831,9 @@ pub struct Engine {
     target: Vec<bool>,
     /// A tone hole held half open (a kaval's or a ney's note between two holes), and how far open that is.
     half: Option<usize>,
+    /// Every pad is where its fingering wants it and none is moving air: the pads need no look this step. Any change
+    /// of fingering clears it; a step that finds no pad to move sets it.
+    pads_rest: bool,
     goals: Option<(u8, u8)>,
     real_keys: bool,
     half_open: f64,
@@ -1130,6 +1133,7 @@ impl Engine {
             c_r,
             target: vec![false; nh],
             half: None,
+            pads_rest: false,
             goals: None,
             real_keys: m.keys.as_deref() == Some("real") && m.kind == crate::control::Kind::Saxophone,
             half_open: m.half_open,
@@ -1271,6 +1275,7 @@ impl Engine {
     /// half open; the others are open. Holes need not open in order (fork fingerings).
     pub fn set_chart(&mut self, closed: u8, half: u8, instant: bool) {
         self.goals = Some((closed, half));
+        self.pads_rest = false;
         for j in 0..self.target.len() {
             self.target[j] = j < self.n_tone && j < 8 && closed >> j & 1 == 0;
             if instant {
@@ -1290,6 +1295,7 @@ impl Engine {
     /// Hold this tone hole (counted from the bell) half open from the next `set_fingering` on; None: no half hole.
     pub fn set_half(&mut self, hole: Option<usize>) {
         self.half = hole.filter(|&j| j < self.n_tone);
+        self.pads_rest = false;
     }
 
     #[inline]
@@ -1300,6 +1306,7 @@ impl Engine {
 
     pub fn set_fingering(&mut self, n_open: usize, vent_for: Option<u8>, instant: bool) {
         let open_vent = vent_for.and_then(|n| crate::control::vent_of(self.kind, &self.vent_notes, n));
+        self.pads_rest = false;
         for j in 0..self.target.len() {
             self.target[j] = if j < self.n_tone { j < n_open } else { open_vent == Some(j - self.n_tone) };
             if instant {
@@ -1316,6 +1323,7 @@ impl Engine {
     /// the register vent as in `set_fingering`.
     pub fn set_keys(&mut self, closed: u32, vent_for: Option<u8>, instant: bool) {
         let open_vent = vent_for.and_then(|n| crate::control::vent_of(self.kind, &self.vent_notes, n));
+        self.pads_rest = false;
         for j in 0..self.target.len() {
             self.target[j] = if j < self.n_tone { j < 32 && closed >> j & 1 == 0 } else { open_vent == Some(j - self.n_tone) };
             if instant {
@@ -1398,19 +1406,22 @@ impl Engine {
         let nh = self.hnode.len();
         // pads
         let mut moved = false;
-        for j in 0..nh {
-            let t = self.goal(j);
-            if self.open[j] != t {
-                let o = self.open[j] + (t - self.open[j]).clamp(-self.pad_step, self.pad_step);
-                self.pad_u[j] = (self.open[j] - o) * self.pad_pop * self.pad_vol[j] / self.dt;      // a closing pad pushes air in, an opening one draws it out
-                self.open[j] = o;
-                if o == 0.0 {
-                    self.uh[j] = 0.0;
+        if !self.pads_rest {
+            for j in 0..nh {
+                let t = self.goal(j);
+                if self.open[j] != t {
+                    let o = self.open[j] + (t - self.open[j]).clamp(-self.pad_step, self.pad_step);
+                    self.pad_u[j] = (self.open[j] - o) * self.pad_pop * self.pad_vol[j] / self.dt;      // a closing pad pushes air in, an opening one draws it out
+                    self.open[j] = o;
+                    if o == 0.0 {
+                        self.uh[j] = 0.0;
+                    }
+                    moved = true;
+                } else {
+                    self.pad_u[j] = 0.0;
                 }
-                moved = true;
-            } else {
-                self.pad_u[j] = 0.0;
             }
+            self.pads_rest = !moved;
         }
         if moved {
             self.refresh_caps();
@@ -1584,33 +1595,52 @@ impl Engine {
         }
         // tone holes
         let mut rad = 0.0;
-        for j in 0..nh {
-            let o = self.open[j];
-            if o > 0.0 {
-                let closing = if self.half == Some(j) || self.goals.map_or(false, |(_, h)| j < 8 && h >> j & 1 == 1) { 0.0 } else { (1.0 - o) * 3000.0 };      // a pad on its way; a finger half over a hole stays
-                // a hole held part open by a finger (a recorder's pinched thumb hole): the same flow goes through `o` of
-                // the area, so it is faster there. The loss of its jet (in v^2) is 1 / o^2 as large across the hole,
-                // which is 1 / o in this equation. The gap is a narrow crescent, as long as the hole is wide: its
-                // friction is that of a slit of its half-width a, rate sqrt(2 nu omega) / a at the note played.
-                let (nlo, gap) = if closing == 0.0 && o < 1.0 && self.part_loss {
-                    (1.0 / o, Some((2.0 * 1.5e-5 * 2.0 * PI * self.jet_f).sqrt() / (o * PI * self.hb[j] / 4.0)))
-                } else { (1.0, None) };
-                let fric = gap.unwrap_or(self.h_fric[j]);
-                if self.h_le[j] > 0.0 {
-                    // the end: its inertance carries h_ul, the rest of the hole's flow goes out as radiation; the end's
-                    // pressure is what moves h_ul this step (exact for a held hole flow, so stable at any hole size)
-                    let ul = self.uh[j] + (self.h_ul[j] - self.uh[j]) * self.h_dec[j];
-                    let pe = self.h_le[j] * (ul - self.h_ul[j]) * self.fs;
-                    self.h_ul[j] = ul;
-                    let ili = self.h_ili[j];
-                    self.uh[j] += self.dt * ((o * self.p[self.hnode[j]] as f64 - pe) * ili - (fric + closing) * self.uh[j] - nlo * self.nl[j] * self.uh[j] * self.uh[j].abs() * self.lh[j] * ili);
-                } else {
-                    self.uh[j] += self.dt * (o * self.p[self.hnode[j]] as f64 * self.h_ilh[j] - (fric + closing) * self.uh[j] - nlo * self.nl[j] * self.uh[j] * self.uh[j].abs());
-                }
-                if self.ring.is_empty() {
-                    rad += self.uh[j];
-                } else {
-                    self.send(j, self.uh[j]);
+        {
+            // the fields as slices of the holes' number: no bounds checks in the loop (each hole's arithmetic and its order
+            // are as they were, so the numbers are the same)
+            let (half, part_loss, jet_f, dt, fs) = (self.half, self.part_loss, self.jet_f, self.dt, self.fs);
+            let gh = self.goals.map(|(_, h)| h);
+            let rpos = self.rpos;
+            let Engine { open, hb, h_fric, h_le, uh, h_ul, h_dec, h_ili, h_ilh, p, hnode, nl, lh, ring, ldel, .. } = self;
+            let (open, hb, h_fric, h_le, uh, h_ul, h_dec, h_ili, h_ilh, hnode, nl, lh) = (&open[..nh], &hb[..nh], &h_fric[..nh], &h_le[..nh], &mut uh[..nh], &mut h_ul[..nh], &h_dec[..nh], &h_ili[..nh], &h_ilh[..nh], &hnode[..nh], &nl[..nh], &lh[..nh]);
+            let heard = !ring.is_empty();
+            let rl = ring.len();
+            for j in 0..nh {
+                let o = open[j];
+                if o > 0.0 {
+                    let closing = if half == Some(j) || gh.map_or(false, |h| j < 8 && h >> j & 1 == 1) { 0.0 } else { (1.0 - o) * 3000.0 };      // a pad on its way; a finger half over a hole stays
+                    // a hole held part open by a finger (a recorder's pinched thumb hole): the same flow goes through `o` of
+                    // the area, so it is faster there. The loss of its jet (in v^2) is 1 / o^2 as large across the hole,
+                    // which is 1 / o in this equation. The gap is a narrow crescent, as long as the hole is wide: its
+                    // friction is that of a slit of its half-width a, rate sqrt(2 nu omega) / a at the note played.
+                    let (nlo, gap) = if closing == 0.0 && o < 1.0 && part_loss {
+                        (1.0 / o, Some((2.0 * 1.5e-5 * 2.0 * PI * jet_f).sqrt() / (o * PI * hb[j] / 4.0)))
+                    } else { (1.0, None) };
+                    let fric = gap.unwrap_or(h_fric[j]);
+                    let pn = p[hnode[j]] as f64;
+                    if h_le[j] > 0.0 {
+                        // the end: its inertance carries h_ul, the rest of the hole's flow goes out as radiation; the end's
+                        // pressure is what moves h_ul this step (exact for a held hole flow, so stable at any hole size)
+                        let ul = uh[j] + (h_ul[j] - uh[j]) * h_dec[j];
+                        let pe = h_le[j] * (ul - h_ul[j]) * fs;
+                        h_ul[j] = ul;
+                        let ili = h_ili[j];
+                        uh[j] += dt * ((o * pn - pe) * ili - (fric + closing) * uh[j] - nlo * nl[j] * uh[j] * uh[j].abs() * lh[j] * ili);
+                    } else {
+                        uh[j] += dt * (o * pn * h_ilh[j] - (fric + closing) * uh[j] - nlo * nl[j] * uh[j] * uh[j].abs());
+                    }
+                    if !heard {
+                        rad += uh[j];
+                    } else {
+                        // `send`, written out here (the fields are borrowed apart)
+                        let (d, f) = ldel[j];
+                        let q = uh[j];
+                        let mut a = rpos + d;
+                        if a >= rl { a -= rl; if a >= rl { a %= rl } }
+                        let b = if a + 1 == rl { 0 } else { a + 1 };
+                        ring[a] += (1.0 - f) * q;
+                        ring[b] += f * q;
+                    }
                 }
             }
         }
@@ -1797,33 +1827,38 @@ impl Engine {
         if sfrac > 0.0 {
             self.p[span] += self.kcap[span] * ((sfrac * ur0) as Fl);
         }
-        for j in 0..nh {
-            if self.open[j] > 0.0 {
-                let nd = self.hnode[j];
-                self.p[nd] -= self.kcap[nd] * self.uh[j] as Fl;
-            }
-            if self.pad_u[j] != 0.0 {
-                let nd = self.hnode[j];
-                self.p[nd] += self.kcap[nd] * self.pad_u[j] as Fl;
-            }
-            if self.c_r[j] > 0.0 {
-                // the closed part of the chimney, reached through its throat's resistance: its pressure relaxes toward
-                // the bore's (exactly, for the bore's pressure held over the step), and the air that moved is the flow
-                let nd = self.hnode[j];
-                if self.c_open[j] != self.open[j] {
-                    self.c_open[j] = self.open[j];
-                    let cc = (1.0 - self.open[j]) * self.hvol[j] / (self.rho * self.c * self.c);
-                    self.c_cc[j] = cc;
-                    self.c_ccdt[j] = cc * self.fs;
-                    self.c_e[j] = if cc > 0.0 { (-self.dt / (self.c_r[j] * cc)).exp() } else { 0.0 };
+        {
+            // as for the holes' flows: slices of the holes' number, the arithmetic and its order unchanged
+            let (dt, fs, rcc) = (self.dt, self.fs, self.rho * self.c * self.c);
+            let moving = !self.pads_rest;          // at rest no pad moves air (every pad_u is 0)
+            let Engine { open, hnode, uh, pad_u, c_r, c_open, c_cc, c_ccdt, c_e, c_p, hvol, p, kcap, .. } = self;
+            let (open, hnode, uh, pad_u, c_r, c_open, c_cc, c_ccdt, c_e, c_p, hvol) = (&open[..nh], &hnode[..nh], &uh[..nh], &pad_u[..nh], &c_r[..nh], &mut c_open[..nh], &mut c_cc[..nh], &mut c_ccdt[..nh], &mut c_e[..nh], &mut c_p[..nh], &hvol[..nh]);
+            for j in 0..nh {
+                let nd = hnode[j];
+                if open[j] > 0.0 {
+                    p[nd] -= kcap[nd] * uh[j] as Fl;
                 }
-                if self.c_cc[j] > 0.0 {
-                    let pc = self.p[nd] as f64 + (self.c_p[j] - self.p[nd] as f64) * self.c_e[j];
-                    let q = self.c_ccdt[j] * (pc - self.c_p[j]);
-                    self.c_p[j] = pc;
-                    self.p[nd] -= self.kcap[nd] * q as Fl;
-                } else {
-                    self.c_p[j] = self.p[nd] as f64;
+                if moving && pad_u[j] != 0.0 {
+                    p[nd] += kcap[nd] * pad_u[j] as Fl;
+                }
+                if c_r[j] > 0.0 {
+                    // the closed part of the chimney, reached through its throat's resistance: its pressure relaxes toward
+                    // the bore's (exactly, for the bore's pressure held over the step), and the air that moved is the flow
+                    if c_open[j] != open[j] {
+                        c_open[j] = open[j];
+                        let cc = (1.0 - open[j]) * hvol[j] / rcc;
+                        c_cc[j] = cc;
+                        c_ccdt[j] = cc * fs;
+                        c_e[j] = if cc > 0.0 { (-dt / (c_r[j] * cc)).exp() } else { 0.0 };
+                    }
+                    if c_cc[j] > 0.0 {
+                        let pc = p[nd] as f64 + (c_p[j] - p[nd] as f64) * c_e[j];
+                        let q = c_ccdt[j] * (pc - c_p[j]);
+                        c_p[j] = pc;
+                        p[nd] -= kcap[nd] * q as Fl;
+                    } else {
+                        c_p[j] = p[nd] as f64;
+                    }
                 }
             }
         }
