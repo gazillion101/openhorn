@@ -93,6 +93,9 @@ pub struct App {
     voice: AtomicI32,
     /// The most of its time a block took to make since last asked: 1 is all the time there is before the sound breaks.
     load: AtomicU32,
+    /// The time spent making sound (ns) and the frames made since the meter was last asked: their ratio is the usual load.
+    busy: AtomicU64,
+    made: AtomicU64,
 }
 
 // `core` is touched by the audio thread alone (oh_app_render); everything else is atomic or behind a lock
@@ -102,7 +105,7 @@ impl App {
     pub fn new(rate: f64) -> App {
         let d = defaults();
         App { core: UnsafeCell::new(Core::new()), slot: Mutex::new(Slot::default()), queue: Queue::new(), set: std::array::from_fn(|i| AtomicU64::new(d[i].to_bits())),
-              rate: AtomicU64::new(rate.max(8000.0).to_bits()), key: AtomicI32::new(-1), breath: AtomicU32::new(0), lip: AtomicU32::new(0), peak: AtomicU32::new(0), voice: AtomicI32::new(-1), load: AtomicU32::new(0) }
+              rate: AtomicU64::new(rate.max(8000.0).to_bits()), key: AtomicI32::new(-1), breath: AtomicU32::new(0), lip: AtomicU32::new(0), peak: AtomicU32::new(0), voice: AtomicI32::new(-1), load: AtomicU32::new(0), busy: AtomicU64::new(0), made: AtomicU64::new(0) }
     }
 
     fn settings(&self) -> Settings {
@@ -160,21 +163,27 @@ impl App {
         self.lip.store((lip as f32).to_bits(), Relaxed);
         if peak > f32::from_bits(self.peak.load(Relaxed)) { self.peak.store(peak.to_bits(), Relaxed) }
         if !left.is_empty() {
-            let load = (began.elapsed().as_secs_f64() * f64::from_bits(self.rate.load(Relaxed)) / left.len() as f64) as f32;
+            let took = began.elapsed();
+            self.busy.fetch_add(took.as_nanos() as u64, Relaxed);
+            self.made.fetch_add(left.len() as u64, Relaxed);
+            let load = (took.as_secs_f64() * f64::from_bits(self.rate.load(Relaxed)) / left.len() as f64) as f32;
             if load > f32::from_bits(self.load.load(Relaxed)) { self.load.store(load.to_bits(), Relaxed) }
         }
     }
 
     /// For a display: the voice playing (-1: none yet), the key (-1: none), breath 0..1, lip -1..1, and the output's
-    /// peak since the last call, and the most of its time a block took since the last call (1: all of it). Also lets
+    /// peak since the last call, the most of its time a block took since the last call (1: all of it), and the share of
+    /// its time the engine took over all the sound made since then (0: none was made). Also lets
     /// go of a voice that was replaced.
-    pub fn meter(&self) -> (i32, i32, f32, f32, f32, f32) {
+    pub fn meter(&self) -> (i32, i32, f32, f32, f32, f32, f32) {
         if let Ok(mut slot) = self.slot.try_lock() {
             let old = slot.old.take();
             drop(slot);
             drop(old);
         }
-        (self.voice.load(Relaxed), self.key.load(Relaxed), f32::from_bits(self.breath.load(Relaxed)), f32::from_bits(self.lip.load(Relaxed)), f32::from_bits(self.peak.swap(0, Relaxed)), f32::from_bits(self.load.swap(0, Relaxed)))
+        let (busy, made) = (self.busy.swap(0, Relaxed), self.made.swap(0, Relaxed));
+        let usual = if made == 0 { 0.0 } else { (busy as f64 * 1e-9 * f64::from_bits(self.rate.load(Relaxed)) / made as f64) as f32 };
+        (self.voice.load(Relaxed), self.key.load(Relaxed), f32::from_bits(self.breath.load(Relaxed)), f32::from_bits(self.lip.load(Relaxed)), f32::from_bits(self.peak.swap(0, Relaxed)), f32::from_bits(self.load.swap(0, Relaxed)), usual)
     }
 }
 
@@ -188,6 +197,7 @@ pub struct OHMeter {
     pub lip: f32,
     pub peak: f32,
     pub load: f32,
+    pub usual: f32,
 }
 
 /// The catalog as JSON text (see `catalog`); lives as long as the program.
@@ -240,8 +250,8 @@ pub unsafe extern "C" fn oh_app_render(app: *const App, left: *mut f32, right: *
 #[no_mangle]
 pub unsafe extern "C" fn oh_app_meter(app: *const App, out: *mut OHMeter) {
     if let (Some(a), Some(o)) = (app.as_ref(), out.as_mut()) {
-        let (voice, key, breath, lip, peak, load) = a.meter();
-        *o = OHMeter { voice, key, breath, lip, peak, load };
+        let (voice, key, breath, lip, peak, load, usual) = a.meter();
+        *o = OHMeter { voice, key, breath, lip, peak, load, usual };
     }
 }
 
@@ -287,7 +297,9 @@ mod tests {
         assert_eq!((m.0, m.1), (the_bank().start() as i32, 60));
         assert!((m.2 - 90.0 / 127.0).abs() < 1e-6 && m.4 > 0.0);
         assert!(m.5 > 0.0 && m.5 < 1.0, "a block is made in less than its own time: {}", m.5);
-        assert_eq!(a.meter().5, 0.0, "the load is the most since last asked");
+        assert!(m.6 > 0.0 && m.6 <= m.5, "the usual load is no more than the slowest block's: {} {}", m.6, m.5);
+        let again = a.meter();
+        assert_eq!((again.5, again.6), (0.0, 0.0), "both loads are since last asked");
         let cello = the_bank().find("Cello · Plain").or_else(|| (0..the_bank().voices.len()).find(|v| the_bank().name(*v).starts_with("Cello"))).expect("a cello");
         a.select(cello);
         let y = play(&a, 1.0, 48000.0);

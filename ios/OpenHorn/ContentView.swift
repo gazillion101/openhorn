@@ -186,7 +186,7 @@ struct LoadLine: View {
     @ObservedObject var meters: Meters
 
     var body: some View {
-        Text(String(format: "Engine load: %.0f %% of the time there is, at most %.0f %% in the last ten seconds. Near 100 %% the sound breaks up.", meters.load * 100, meters.loadMost * 100))
+        Text(String(format: "Engine load: %.0f %% of the time there is; the slowest moment in the last ten seconds took %.0f %%. Near 100 %% the sound breaks up.", meters.load * 100, meters.loadMost * 100))
             .font(.footnote).foregroundColor(.secondary)
     }
 }

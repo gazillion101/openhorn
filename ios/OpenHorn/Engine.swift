@@ -24,8 +24,8 @@ final class Meters: ObservableObject {
     @Published fileprivate(set) var breath: Float = 0
     @Published fileprivate(set) var lip: Float = 0
     @Published fileprivate(set) var peak: Float = 0
-    /// How much of its time the engine takes to make the sound, 0..1 and above: the usual, and the most in the last
-    /// ten seconds. Brought up to date twice a second.
+    /// How much of its time the engine takes to make the sound, 0..1 and above: over all the sound of the last half
+    /// second, and the slowest single block of the last ten seconds. Brought up to date twice a second.
     @Published fileprivate(set) var load: Float = 0
     @Published fileprivate(set) var loadMost: Float = 0
 }
@@ -47,7 +47,8 @@ final class Engine: ObservableObject {
     private let making = DispatchQueue(label: "openhorn.voice", qos: .userInitiated)
     private var timer: Timer?
     private var watching: [NSObjectProtocol] = []
-    private var loads: [Float] = []          // the last ten seconds, one value a tick
+    private var loads: [Float] = []          // the slowest block of each tick, for the last ten seconds
+    private var usual: [Float] = []          // the load over each tick's sound, for the last half second
 
     init() {
         let c = Catalog.shared
@@ -114,9 +115,10 @@ final class Engine: ObservableObject {
         if abs(p - meters.peak) > 0.002 { meters.peak = p < 0.001 ? 0 : p }
         loads.append(m.load)
         if loads.count > 300 { loads.removeFirst(loads.count - 300) }
+        if m.usual > 0 { usual.append(m.usual) }
         if loads.count % 15 == 0 {
-            let recent = loads.suffix(15)
-            meters.load = recent.reduce(0, +) / Float(recent.count)
+            if !usual.isEmpty { meters.load = usual.reduce(0, +) / Float(usual.count) }
+            usual.removeAll(keepingCapacity: true)
             meters.loadMost = loads.max() ?? 0
         }
     }
