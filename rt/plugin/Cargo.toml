@@ -1,6 +1,6 @@
 [package]
 name = "openhorn-plugin"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 description = "OpenHorn as an instrument plug-in: CLAP, and through clap-wrapper VST3 and Audio Unit"
 license = "Apache-2.0"

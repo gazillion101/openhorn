@@ -2,7 +2,8 @@
 
 Physical models of wind instruments that you play from a wind controller, in real time: four saxophones, clarinet,
 oboe, duduk, flute, kaval, ney, quena, pan flute, two recorders, a fujara, trumpet, trombone, French horn and tuba.
-It began with the saxophone, which is still the most worked on.
+It began with the saxophone, which is still the most worked on. Since 0.7.0 there are also four bowed strings
+(violin, viola, cello, double bass), a first try, played from the same controller: the breath is the bow.
 
 Each instrument is simulated as an air column: its bore with the tone holes, the bell, the mouthpiece, and the reed,
 the lips or the jet of air that drives it, solved sample by sample. Notes are played the way the instrument plays
@@ -19,11 +20,21 @@ MIDI wind controller in Chrome or Edge).
 **Hear it:** [a minute of the tenor saxophone](https://github.com/gazillion101/openhorn/releases/download/v0.6.0/OpenHorn-jam.mp4)
 (the "Breathy" preset, played from a wind controller over a backing track; a video of the two waveforms).
 
+**iPhone and iPad (beta):** install Apple's free [TestFlight](https://apps.apple.com/app/testflight/id899247664)
+app, then open [the OpenHorn beta](https://testflight.apple.com/join/yTg7D93T) on the same device and tap Install.
+
 **Download the native application** (more controls and lower latency than the browser):
 [Windows, 64-bit](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64.exe) ·
 [macOS, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.dmg) ·
 Linux: build from source, below.
-Both are signed; the macOS one is notarized by Apple. Any MIDI wind controller or keyboard that is
+**The instrument plug-in** for a DAW (CLAP, VST3, and on macOS an Audio Unit; checked in Ardour and Logic Pro):
+[Windows](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-windows-x64.zip) ·
+[macOS, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-macos-arm64.zip) ·
+[Linux](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-linux-x64.zip).
+Unzip and copy what your host uses: `OpenHorn.clap` to the CLAP folder, `OpenHorn.vst3` to the VST3 folder, on macOS
+`OpenHorn.component` to `~/Library/Audio/Plug-Ins/Components` (in Logic it is listed as OpenHorn: OpenHorn).
+
+The Windows and macOS downloads are signed; the macOS ones are notarized by Apple. Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays. Which MIDI input, how the controller sends its breath
 (breath controller, expression, volume or channel pressure: the first start asks), the sound card and the engine's
 rate are chosen on the Audio tab.
@@ -33,7 +44,7 @@ from it. Each instrument brings its own pages of controls (player, horn, tuning)
 
 How it was built: [A physical model of saxophone](https://www.igorplotnikov.com/p/a-physical-model-of-saxophone). More writing by the author: https://igorplotnikov.com
 
-Status: research prototype, version 0.6.0 a preview (what changed and what is still wrong: "Changes in 0.6.0" below).
+Status: research prototype, version 0.7.0 a preview (what changed and what is still wrong: "Changes in 0.7.0" below).
 The saxophones stand on measured bores (alto, the most worked on; soprano, tenor and baritone with the alto's reed
 scaled to them), with two registers and palm keys, fingered as a real saxophone. The clarinet, flute, kaval, ney and
 recorders are built from published measurements or makers' tables; the brass on measured tubes with lips after Adachi
@@ -77,7 +88,9 @@ their code or voice data.
 | `synth/cone/` | Python reference of the same model (`alto.py`), and the fit of its reed, loss and bore parameters to recordings of a real alto (`fit.py`). The Rust engine is checked against it sample by sample. `measured/` holds the measured bore and the tools that turn it into a horn. |
 | `synth/takes/` | Playability tests: a generated etude and replays of recorded performances, judged for wrong notes. |
 | `synth/tone_match/` | Fitting a preset to a recording of a player (the recordings themselves are not in the repository), and the checks of slurs, starts and loudness across voices. |
-| `rt/plugin/` | The instrument plug-in: the same voice as CLAP, and through clap-wrapper as VST3 and Audio Unit. No window yet: the host shows the controls (voice, volume, transposition, breath, lip, embouchure). A preview, built by `.github/workflows/plugin.yml`. |
+| `rt/plugin/` | The instrument plug-in: the same voice as CLAP, and through clap-wrapper as VST3 and Audio Unit. Its window chooses the instrument and preset and shows meters and the controls (volume, transposition, breath, lip, embouchure). A preview, built by `.github/workflows/plugin.yml`. |
+| `ios/` | The iPhone and iPad app (a beta on TestFlight): the same engine behind a C interface (`core/`), the screen in SwiftUI (`OpenHorn/`). |
+| `synth/strings/` | The bowed strings: the tools that write the string files and fit each body to recordings. The model is `rt/src/string.rs`; its sources are in `research/strings/measurements.md`. |
 | `docs/` | The web demo: the same engine compiled to WebAssembly (`rt/src/web.rs`), running in an audio worklet. `docs/deploy.sh` builds and uploads it. |
 | `spec/` | Rules the code must follow, written in Agda and compiled to an oracle that the tests ask (MIDI decoding, note to fingering, register and size rules). |
 | `hardware/mouthpiece/` | CAD sketch of an instrumented test mouthpiece (visualisation only). |
@@ -108,6 +121,39 @@ resonance, wall loss, the player's embouchure at three dynamics and the bore's e
 are then fitted so that the radiated spectrum, noise level and attack time match anechoic recordings of a real
 alto. The targets in `synth/cone/targets*.json` are spectra measured from the University of Iowa Musical
 Instrument Samples.
+
+## Changes in 0.7.0 (2026-12-24, a preview)
+
+Bowed strings, a first try
+- Violin, viola, cello and double bass (`rt/src/string.rs`): the string as its measured modes with stiffness and
+  torsion, the bow's measured friction, a bow arm that cannot start or stop at once, and a body of resonances fitted
+  to recordings (University of Iowa). The breath is the bow's speed and force.
+- The key picks the string and the place on it (`spec/Strings.agda`): the highest string whose open note is not above
+  the key. A key outside the instrument's range still sounds its own note, the string scaled longer or shorter.
+- The app draws the instrument from above with the string, finger and bow, and its body's response with the harmonics
+  of the note played.
+- Violin, viola and cello sound an octave below the key a wind controller sends, the double bass two.
+
+The plug-in
+- CLAP, VST3 and, on macOS, an Audio Unit, for Windows, macOS and Linux: the app's voices in a host, played from the
+  host's MIDI (notes, breath, pitch bend as the lip). Checked in Ardour (VST3, Linux) and Logic Pro (Audio Unit).
+- Its own window: the instrument by family, its presets, meters for note, breath, lip and level, and the controls.
+  The pictures of the app are not in it yet.
+
+iPhone and iPad
+- A first version of the app is in beta on TestFlight (link above): instruments and presets, an on-screen keyboard,
+  USB and Bluetooth MIDI.
+
+The app
+- The instrument menu is ordered by family: saxophones, other reeds, flutes, end-blown flutes, recorders, brass,
+  strings.
+- The engine is faster (a saxophone 10 to 25 %), the sound unchanged.
+
+Still wrong
+- Strings: the double bass's two low strings are slow to speak; the tone balance has not been compared closely with
+  recordings; the lip only bends the pitch; there are no bowing controls and no presets.
+- The web demo has no strings, and plays each horn plain, without presets or fine tuning.
+- The Linux plug-in is not signed. The faults listed under 0.6.0 remain.
 
 ## Changes in 0.6.0 (2026-12-21, a preview)
 
