@@ -37,18 +37,16 @@ pub unsafe extern "C" fn oh_free(p: *mut u8, n: usize) {
 }
 
 /// A new instrument from model JSON and chain JSON (an empty chain text means the built-in default). Null if either
-/// does not parse or the horn is not valid (spec/HornFile.agda).
+/// does not parse or the instrument is not valid (spec/HornFile.agda, spec/Strings.agda).
 /// # Safety
 /// The pointers must hold `ml` and `cl` bytes of UTF-8.
 #[no_mangle]
 pub unsafe extern "C" fn oh_new(m: *const u8, ml: usize, c: *const u8, cl: usize) -> *mut Demo {
-    let model: Model = match std::str::from_utf8(std::slice::from_raw_parts(m, ml)).ok().and_then(|t| serde_json::from_str(t).ok()) {
+    // Model::parse: a horn file, or a string instrument's (which gives only its strings and body), checked as the app checks it
+    let model: Model = match std::str::from_utf8(std::slice::from_raw_parts(m, ml)).ok().and_then(|t| Model::parse(t, "instrument").ok()) {
         Some(x) => x,
         None => return std::ptr::null_mut(),
     };
-    if !model.valid() {
-        return std::ptr::null_mut();
-    }
     let chain: ChainParams = if cl == 0 {
         ChainParams::default()
     } else {

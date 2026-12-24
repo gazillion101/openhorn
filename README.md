@@ -155,8 +155,9 @@ The app
 
 Still wrong
 - Strings: the double bass's two low strings are slow to speak; the tone balance has not been compared closely with
-  recordings; the lip only bends the pitch; there are no bowing controls and no presets.
-- The web demo has no strings, and plays each horn plain, without presets or fine tuning.
+  recordings; the lip moves the bow along the string and does not bend the pitch; there are no bowing controls and no
+  presets.
+- The web demo plays each instrument without presets or fine tuning.
 - The Linux plug-in is not signed. The faults listed under 0.6.0 remain.
 
 ## Changes in 0.6.0 (2026-12-21, a preview)

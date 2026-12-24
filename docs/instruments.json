@@ -1,15 +1,5 @@
 [
  {
-  "name": "Alto saxophone",
-  "id": "alto",
-  "family": "Saxophones",
-  "transpose": 3,
-  "size": 0,
-  "breath_gain": 1.0,
-  "chain": null,
-  "model": "i/alto.json"
- },
- {
   "name": "Soprano saxophone",
   "id": "soprano",
   "family": "Saxophones",
@@ -18,6 +8,16 @@
   "breath_gain": 1.0,
   "chain": null,
   "model": "i/soprano.json"
+ },
+ {
+  "name": "Alto saxophone",
+  "id": "alto",
+  "family": "Saxophones",
+  "transpose": 3,
+  "size": 0,
+  "breath_gain": 1.0,
+  "chain": null,
+  "model": "i/alto.json"
  },
  {
   "name": "Tenor saxophone",
@@ -42,7 +42,7 @@
  {
   "name": "Clarinet in B flat",
   "id": "clarinet",
-  "family": "Reeds",
+  "family": "Other reeds",
   "transpose": 10,
   "size": 0,
   "breath_gain": 1.0,
@@ -52,7 +52,7 @@
  {
   "name": "Oboe",
   "id": "oboe",
-  "family": "Reeds",
+  "family": "Other reeds",
   "transpose": 12,
   "size": 0,
   "breath_gain": 1.0,
@@ -62,7 +62,7 @@
  {
   "name": "Duduk in A",
   "id": "duduk",
-  "family": "Reeds",
+  "family": "Other reeds",
   "transpose": 9,
   "size": 0,
   "breath_gain": 1.0,
@@ -80,66 +80,6 @@
   "model": "i/flute.json"
  },
  {
-  "name": "Kaval",
-  "id": "kaval",
-  "family": "Flutes",
-  "transpose": 12,
-  "size": 0,
-  "breath_gain": 1.45,
-  "chain": "i/kaval.chain.json",
-  "model": "i/kaval.json"
- },
- {
-  "name": "Ney",
-  "id": "ney",
-  "family": "Flutes",
-  "transpose": 12,
-  "size": 0,
-  "breath_gain": 1.45,
-  "chain": "i/ney.chain.json",
-  "model": "i/ney.json"
- },
- {
-  "name": "Quena",
-  "id": "quena",
-  "family": "Flutes",
-  "transpose": 12,
-  "size": 0,
-  "breath_gain": 1.45,
-  "chain": "i/quena.chain.json",
-  "model": "i/quena.json"
- },
- {
-  "name": "Pan flute",
-  "id": "siku",
-  "family": "Flutes",
-  "transpose": 12,
-  "size": 0,
-  "breath_gain": 1.45,
-  "chain": "i/siku.chain.json",
-  "model": "i/siku.json"
- },
- {
-  "name": "Baroque recorder",
-  "id": "recorder",
-  "family": "Flutes",
-  "transpose": 12,
-  "size": 0,
-  "breath_gain": 1.0,
-  "chain": "i/recorder.chain.json",
-  "model": "i/recorder.json"
- },
- {
-  "name": "Renaissance recorder",
-  "id": "ganassi",
-  "family": "Flutes",
-  "transpose": 12,
-  "size": 0,
-  "breath_gain": 1.0,
-  "chain": "i/ganassi.chain.json",
-  "model": "i/ganassi.json"
- },
- {
   "name": "Fujara",
   "id": "fujara",
   "family": "Flutes",
@@ -150,24 +90,64 @@
   "model": "i/fujara.json"
  },
  {
-  "name": "Fl\u00fbtiau bourru",
-  "id": "fistula",
-  "family": "Flutes",
-  "transpose": 19,
-  "size": 7,
-  "breath_gain": 1.0,
-  "chain": null,
-  "model": "i/fistula.json"
+  "name": "Kaval",
+  "id": "kaval",
+  "family": "End-blown flutes",
+  "transpose": 12,
+  "size": 0,
+  "breath_gain": 1.45,
+  "chain": "i/kaval.chain.json",
+  "model": "i/kaval.json"
  },
  {
-  "name": "Chindinkalu flute",
-  "id": "chindinkalu",
-  "family": "Flutes",
+  "name": "Ney",
+  "id": "ney",
+  "family": "End-blown flutes",
+  "transpose": 12,
+  "size": 0,
+  "breath_gain": 1.45,
+  "chain": "i/ney.chain.json",
+  "model": "i/ney.json"
+ },
+ {
+  "name": "Quena",
+  "id": "quena",
+  "family": "End-blown flutes",
+  "transpose": 12,
+  "size": 0,
+  "breath_gain": 1.45,
+  "chain": "i/quena.chain.json",
+  "model": "i/quena.json"
+ },
+ {
+  "name": "Pan flute",
+  "id": "siku",
+  "family": "End-blown flutes",
+  "transpose": 12,
+  "size": 0,
+  "breath_gain": 1.45,
+  "chain": "i/siku.chain.json",
+  "model": "i/siku.json"
+ },
+ {
+  "name": "Baroque recorder",
+  "id": "recorder",
+  "family": "Recorders",
   "transpose": 12,
   "size": 0,
   "breath_gain": 1.0,
-  "chain": null,
-  "model": "i/chindinkalu.json"
+  "chain": "i/recorder.chain.json",
+  "model": "i/recorder.json"
+ },
+ {
+  "name": "Renaissance recorder",
+  "id": "ganassi",
+  "family": "Recorders",
+  "transpose": 12,
+  "size": 0,
+  "breath_gain": 1.0,
+  "chain": "i/ganassi.chain.json",
+  "model": "i/ganassi.json"
  },
  {
   "name": "Trumpet",
@@ -180,16 +160,6 @@
   "model": "i/trumpet.json"
  },
  {
-  "name": "Trombone",
-  "id": "trombone",
-  "family": "Brass",
-  "transpose": 0,
-  "size": 0,
-  "breath_gain": 1.0,
-  "chain": "i/trombone.chain.json",
-  "model": "i/trombone.json"
- },
- {
   "name": "French horn",
   "id": "horn",
   "family": "Brass",
@@ -200,6 +170,16 @@
   "model": "i/horn.json"
  },
  {
+  "name": "Trombone",
+  "id": "trombone",
+  "family": "Brass",
+  "transpose": 0,
+  "size": 0,
+  "breath_gain": 1.0,
+  "chain": "i/trombone.chain.json",
+  "model": "i/trombone.json"
+ },
+ {
   "name": "Tuba",
   "id": "tuba",
   "family": "Brass",
@@ -208,5 +188,45 @@
   "breath_gain": 1.0,
   "chain": "i/tuba.chain.json",
   "model": "i/tuba.json"
+ },
+ {
+  "name": "Violin",
+  "id": "violin",
+  "family": "Strings",
+  "transpose": -12,
+  "size": 0,
+  "breath_gain": 1.0,
+  "chain": "i/violin.chain.json",
+  "model": "i/violin.json"
+ },
+ {
+  "name": "Viola",
+  "id": "viola",
+  "family": "Strings",
+  "transpose": -12,
+  "size": 0,
+  "breath_gain": 1.0,
+  "chain": "i/viola.chain.json",
+  "model": "i/viola.json"
+ },
+ {
+  "name": "Cello",
+  "id": "cello",
+  "family": "Strings",
+  "transpose": -12,
+  "size": 0,
+  "breath_gain": 1.0,
+  "chain": "i/cello.chain.json",
+  "model": "i/cello.json"
+ },
+ {
+  "name": "Double bass",
+  "id": "bass",
+  "family": "Strings",
+  "transpose": -24,
+  "size": 0,
+  "breath_gain": 1.0,
+  "chain": "i/bass.chain.json",
+  "model": "i/bass.json"
  }
 ]

@@ -45,7 +45,7 @@
     <img src="icon.png" alt="">
     <div>
       <h1>OpenHorn</h1>
-      <div class="dim">Wind instruments as physics: the air column, the tone holes and the reed, lips or air jet, solved in your browser.</div>
+      <div class="dim">Wind instruments as physics: the air column, the tone holes and the reed, lips or air jet, solved in your browser. And four bowed strings, a first try.</div>
     </div>
   </header>
 
@@ -185,10 +185,13 @@ const STYLE = {
   folk:     { tongue: 45, accent: 0.10, scoop: 25, scoopMs: 100, leap: 40, pv: 8, bv: 0.06, rate: 5.6, delay: 0.4, ramp: 0.6, fall: 15, taper: 130, fade: 0.52 },
   recorder: { tongue: 25, accent: 0.08, scoop: 0, scoopMs: 1, leap: 0, pv: 4, bv: 0.04, rate: 5.2, delay: 0.45, ramp: 0.6, fall: 0, taper: 60, fade: 0.45 },
   brass:    { tongue: 20, accent: 0.16, scoop: 12, scoopMs: 45, leap: 20, pv: 6, bv: 0.015, rate: 5.6, delay: 0.8, ramp: 0.8, fall: 25, taper: 55, fade: 0.45 },
+  // bowed: the bow comes on and off more slowly than a tongue; no scoops or pitch vibrato, since the lip control moves the bow along the string, not the pitch
+  strings:  { tongue: 70, accent: 0.06, scoop: 0, scoopMs: 1, leap: 0, pv: 0, bv: 0.03, rate: 5.5, delay: 0.4, ramp: 0.6, fall: 0, taper: 140, fade: 0.25 },
   lowbrass: { tongue: 30, accent: 0.12, scoop: 8, scoopMs: 60, leap: 12, pv: 3, bv: 0.01, rate: 5.2, delay: 1.0, ramp: 1.0, fall: 10, taper: 80, fade: 0.45 },
 };
 const STYLE_OF = { soprano: "sax", alto: "sax", tenor: "sax", baritone: "sax", clarinet: "clarinet", oboe: "oboe", duduk: "duduk",
-  flute: "flute", recorder: "recorder", ganassi: "recorder", trumpet: "brass", trombone: "brass", horn: "lowbrass", tuba: "lowbrass" };
+  flute: "flute", recorder: "recorder", ganassi: "recorder", trumpet: "brass", trombone: "brass", horn: "lowbrass", tuba: "lowbrass",
+  violin: "strings", viola: "strings", cello: "strings", bass: "strings" };
 const style = () => STYLE[(cur && STYLE_OF[cur.id]) || (cur && cur.family === "Brass" ? "brass" : "folk")];
 // The player itself runs in the audio thread (worklet.js), where its timing cannot be held up by the page.
 const post = (m) => node && node.port.postMessage(m);
