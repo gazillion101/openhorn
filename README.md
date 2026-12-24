@@ -27,14 +27,14 @@ app, then open [the OpenHorn beta](https://testflight.apple.com/join/yTg7D93T) o
 - **macOS, Apple silicon:** [one installer](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.pkg) for the application and the plug-in (Audio
   Unit, VST3, CLAP). Run it; either part can be left out under Customize. In Logic the plug-in is listed as
   OpenHorn: OpenHorn.
-- **Windows, 64-bit:** [the application](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64.exe) (one file, run it) and
-  [the plug-in's installer](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-windows-x64-setup.exe) (VST3 and CLAP).
+- **Windows, 64-bit:** [one installer](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64-setup.exe) for the application and the plug-in (VST3,
+  CLAP). Run it; each part can be left out. The application is then in the Start menu.
 - **Linux:** the application is built from source, below; [the plug-in](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-linux-x64.zip) is a zip:
   copy `OpenHorn.vst3` to `~/.vst3` and `OpenHorn.clap` to `~/.clap`.
 
 After installing the plug-in, start your DAW (or let it scan for new plug-ins) and add OpenHorn as an instrument.
-The Windows and macOS downloads are signed; the macOS one is notarized by Apple. The plug-in's bundles alone, to copy
-by hand: [Windows](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-windows-x64.zip), [macOS](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-macos-arm64.zip).
+The Windows and macOS downloads are signed; the macOS one is notarized by Apple. Without an installer: the Windows
+application as [one file](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64.exe), and the plug-in's bundles alone, to copy by hand: [Windows](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-windows-x64.zip), [macOS](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-macos-arm64.zip).
 
 Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays. Which MIDI input, how the controller sends its breath
