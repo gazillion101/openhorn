@@ -92,7 +92,7 @@ their code or voice data.
 | `synth/tone_match/` | Fitting a preset to a recording of a player (the recordings themselves are not in the repository), and the checks of slurs, starts and loudness across voices. |
 | `rt/plugin/` | The instrument plug-in: the same voice as CLAP, and through clap-wrapper as VST3 and Audio Unit. Its window chooses the instrument and preset and shows meters and the controls (volume, transposition, breath, lip, embouchure). A preview, built by `.github/workflows/plugin.yml`. |
 | `ios/` | The iPhone and iPad app (a beta on TestFlight): the same engine behind a C interface (`core/`), the screen in SwiftUI (`OpenHorn/`). |
-| `synth/strings/` | The bowed strings: the tools that write the string files and fit each body to recordings. The model is `rt/src/string.rs`; its sources are in `research/strings/measurements.md`. |
+| `synth/strings/` | The bowed strings: the tools that write the string files and fit each body to recordings. The model is `rt/src/string.rs`; its sources are listed under "Published work the model relies on". |
 | `docs/` | The web demo: the same engine compiled to WebAssembly (`rt/src/web.rs`), running in an audio worklet. `docs/deploy.sh` builds and uploads it. |
 | `spec/` | Rules the code must follow, written in Agda and compiled to an oracle that the tests ask (MIDI decoding, note to fingering, register and size rules). |
 | `hardware/mouthpiece/` | CAD sketch of an instrumented test mouthpiece (visualisation only). |
@@ -457,7 +457,7 @@ model is not a copy of any maker's instrument and is not named after one.
 The clarinet's bore is from V. Debut, J. Kergomard and F. Laloë (2005) and its tone-hole sizes from E. Moers and
 J. Kergomard (2011); see `synth/cone/measured/clarinet/README.md` for what is theirs and what is ours.
 The duduk's sources are in `synth/cone/measured/duduk/README.md`. The flute's tube and holes are from P. Dickens' thesis
-(UNSW 2007); see `synth/cone/measured/flute/README.md`. The kaval's hole places are W. Slama's and M. Papuga's makers' tables, the
+(UNSW 2007); see `synth/cone/measured/flute/README.md`. The kaval's hole places are M. Slama's and D. W. Papuga's makers' tables, the
 ney's dimensions K. van den Doel's table (persianney.com); see `synth/cone/measured/rim/README.md`. The trumpet's bore is from E. Poirson's thesis (Nantes 2005), the trombone's
 from A. Braden's (Edinburgh 2006); see `synth/cone/measured/brass/README.md`. The recorders are after a Poerschmann alto measured by T. Bergstroem (Danish
 Music Museum) and the Vienna alto SAM 135 measured by A. Brown; see `synth/cone/measured/recorder/README.md`.
@@ -499,6 +499,25 @@ The model and its checks follow these papers. Each entry says what we took from 
 - D. H. Keefe, "Acoustical wave propagation in cylindrical ducts: transmission line parameter approximations for
   isothermal and nonisothermal boundary conditions", *J. Acoust. Soc. Am.* 75(1), 58–62 (1984): the wall losses in
   the impedance used to place and size the tone holes (`alto.zin`).
+
+The bowed strings (`rt/src/string.rs`, `synth/strings/`):
+
+- K. Guettler, "Some typical properties of bowed strings" (2012), knutsacoustics.com: each string's length and mass
+  per length are the middle of the ranges he gives (his table carries figures from the string makers D'Addario and
+  Savarez).
+- G. Percival, "Physical modelling meets machine learning: performing music with a virtual string ensemble", PhD
+  thesis, University of Glasgow (2013): the strings' inharmonicity and the decay of their modes are the medians he
+  measured on violins, violas and cellos.
+- J. Woodhouse, *Euphonics* (https://euphonics.org), chapter 9: the friction of a rosined bow as a curve with a jump
+  between sticking and sliding, the twisting of a cello string under the bow, and Schelleng's limits of bow force,
+  between which the bow's force is set. With it J. H. Smith and J. Woodhouse (2000) on the friction of
+  rosin, read as quoted by others, and M. E. McIntyre, R. T. Schumacher and J. Woodhouse, "On the oscillations of
+  musical instruments", *J. Acoust. Soc. Am.* 74(5) (1983): that the string's twisting must be modelled beside its
+  sideways motion.
+- E. Bavu, J. Smith and J. Wolfe, "Torsional waves in a bowed string", *Acta Acustica united with Acustica* 91 (2005):
+  how fast the twisting of a double bass string dies away.
+- The University of Iowa Musical Instrument Samples: each instrument's body is a set of resonances fitted to its
+  bowed recordings.
 
 We thank these authors; none of them has reviewed this project, and any error in using their work is ours.
 

@@ -5,7 +5,7 @@ Two flutes blown across the rim. Built by `../mkrim.py`, tuned and voiced by `..
 each with its citation and address. None of the sources states a licence: we use the numbers, not their text or figures.
 
 ## Kaval in D
-- Hole places: W. Slama's table for a D kaval of plastic pipe, which agrees with M. Papuga's within 3 mm a hole
+- Hole places: M. Slama's table for a D kaval of plastic pipe, which agrees with D. W. Papuga's within 3 mm a hole
   (`kaval_body_slama.json`, `kaval_body_papuga.json`). 635 mm long, a 16 mm cylinder, every hole 8 mm. These are
   makers' tables, not a measured wooden kaval: none is published.
 - The four bottom holes that are never fingered are always open. The lowest two are at one place and are in the file

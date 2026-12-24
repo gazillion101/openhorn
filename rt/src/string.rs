@@ -1,5 +1,5 @@
 //! A bowed string: a stiff, damped string as its modes of vibration, driven at one point by a rosined bow.
-//! Measurements and their sources: research/strings/measurements.md.
+//! Measurements and their sources: the README's "Published work the model relies on" (our own notes of them, research/strings/measurements.md, are not in the repository).
 //!
 //! The string. Mode n of a string of length L, tension T and mass per length rho moves as sin(n pi x / L), at
 //! f_n = n f0 sqrt(1 + B n^2) (B: the measured inharmonicity) and dies away at the measured rate of a mode of that

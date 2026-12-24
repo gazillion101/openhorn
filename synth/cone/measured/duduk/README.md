@@ -1,6 +1,6 @@
 # Duduk in A (provisional)
 
-No complete measured duduk could be read. The paper that has one, J.-B. Maugeais and J.-P. Dalmont, "What makes the duduk
+No complete measured duduk could be read. The paper that has one, S. Maugeais and J.-P. Dalmont, "What makes the duduk
 special", Acta Acustica 8, 60 (2024), doi 10.1051/aacus/2024037, could not be downloaded by our tools (December 2026);
 the numbers below that are credited to it come from search-result excerpts and are to be checked against the paper.
 
