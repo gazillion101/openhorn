@@ -1,6 +1,6 @@
 //! OpenHorn as an instrument plug-in. The same voice the app plays (openhorn_rt::voice, the horns and presets of
-//! openhorn_rt::bank), driven by the host's MIDI: notes, breath, pitch bend as the lip. No window of its own yet: the
-//! host shows the controls.
+//! openhorn_rt::bank), driven by the host's MIDI: notes, breath, pitch bend as the lip. Its window (editor.rs) chooses
+//! the instrument and preset and shows the controls.
 //!
 //! Ours, to confirm (2026-12-21):
 //! - Notes sound at concert pitch (key 60 is middle C) unless "Wind controller transposition" is on, which gives the
@@ -13,16 +13,18 @@ use openhorn_rt::control::BreathFrom;
 use openhorn_rt::player::{Core, Loaded, Settings};
 use std::num::NonZeroU32;
 use nih_plug::params::persist::PersistentField;
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
+
+mod editor;
 use std::sync::{Arc, Mutex, OnceLock};
 
-fn bank() -> &'static Bank {
+pub(crate) fn bank() -> &'static Bank {
     static B: OnceLock<Bank> = OnceLock::new();
     B.get_or_init(|| Bank::load().expect("the built-in horns and presets"))
 }
 
 #[derive(Enum, PartialEq, Clone, Copy)]
-enum Breath {
+pub(crate) enum Breath {
     #[name = "Breath controller (CC 2)"]
     Cc2,
     #[name = "Expression (CC 11)"]
@@ -37,7 +39,7 @@ enum Breath {
 /// the numbers move. What is saved follows from the number alone (and from a name read that named another voice): `idx`
 /// mirrors the parameter; while the parameter still holds the number a project was saved with (`from`), the voice of
 /// the saved name (`to`) plays.
-struct VoiceField {
+pub(crate) struct VoiceField {
     idx: AtomicI32,
     /// A name read from a project and not yet looked up (done when the host starts the plug-in: `initialize`).
     loaded: Mutex<Option<String>>,
@@ -46,10 +48,12 @@ struct VoiceField {
 }
 
 impl VoiceField {
-    fn effective(&self, idx: i32) -> usize {
+    pub(crate) fn effective(&self, idx: i32) -> usize {
         let v = if self.from.load(Ordering::Relaxed) == idx { self.to.load(Ordering::Relaxed) } else { idx };
         (v.max(0) as usize).min(bank().voices.len() - 1)
     }
+    /// A voice chosen in the window: its number is meant as it is, even the one a project was saved with.
+    pub(crate) fn chosen(&self) { self.from.store(-1, Ordering::Relaxed) }
     /// The parameter moved: a number other than the saved one is meant as it is.
     fn moved(&self, idx: i32) {
         self.idx.store(idx, Ordering::Relaxed);
@@ -67,7 +71,7 @@ impl VoiceField {
     }
 }
 
-struct VoiceName(Arc<VoiceField>);
+pub(crate) struct VoiceName(pub(crate) Arc<VoiceField>);
 
 impl<'a> PersistentField<'a, String> for VoiceName {
     fn set(&self, name: String) { *self.0.loaded.lock().unwrap() = Some(name) }
@@ -78,9 +82,12 @@ impl<'a> PersistentField<'a, String> for VoiceName {
 }
 
 #[derive(Params)]
-struct HornParams {
+pub(crate) struct HornParams {
+    /// The window's size.
+    #[persist = "editor"]
+    editor: Arc<nih_plug_egui::EguiState>,
     #[persist = "voice-name"]
-    voice_name: VoiceName,
+    pub(crate) voice_name: VoiceName,
     #[id = "voice"]
     voice: IntParam,
     #[id = "volume"]
@@ -134,6 +141,7 @@ impl Default for HornParams {
         let field = Arc::new(VoiceField { idx: AtomicI32::new(bank().start() as i32), loaded: Mutex::new(None), from: AtomicI32::new(-1), to: AtomicI32::new(0) });
         let moved = field.clone();
         HornParams {
+            editor: nih_plug_egui::EguiState::from_size(editor::SIZE.0, editor::SIZE.1),
             voice_name: VoiceName(field),
             voice: IntParam::new("Voice", bank().start() as i32, IntRange::Linear { min: 0, max: n - 1 })
                 .with_value_to_string(Arc::new(|v| bank().name(v.max(0) as usize)))
@@ -181,8 +189,21 @@ fn settings_of(p: &HornParams) -> Settings {
     }
 }
 
-struct OpenHorn {
+/// For the window: what plays and what the controller does, written by the audio thread.
+pub(crate) struct Meter {
+    /// The voice playing (-1: none yet).
+    voice: AtomicI32,
+    /// The key (-1: none).
+    key: AtomicI32,
+    breath: AtomicU32,
+    lip: AtomicU32,
+    /// The output's peak since the window last asked.
+    peak: AtomicU32,
+}
+
+pub struct OpenHorn {
     params: Arc<HornParams>,
+    meter: Arc<Meter>,
     slot: Arc<Mutex<Slot>>,
     core: Core,
     /// The voice asked for and not yet playing.
@@ -191,7 +212,7 @@ struct OpenHorn {
 
 impl Default for OpenHorn {
     fn default() -> Self {
-        OpenHorn { params: Arc::new(HornParams::default()), slot: Arc::new(Mutex::new(Slot::default())), core: Core::new(), asked: None }
+        OpenHorn { params: Arc::new(HornParams::default()), meter: Arc::new(Meter { voice: AtomicI32::new(-1), key: AtomicI32::new(-1), breath: AtomicU32::new(0), lip: AtomicU32::new(0), peak: AtomicU32::new(0) }), slot: Arc::new(Mutex::new(Slot::default())), core: Core::new(), asked: None }
     }
 }
 
@@ -229,6 +250,8 @@ impl Plugin for OpenHorn {
     type BackgroundTask = (usize, u32);
 
     fn params(&self) -> Arc<dyn Params> { self.params.clone() }
+
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> { editor::create(self.params.clone(), self.meter.clone()) }
 
     fn task_executor(&mut self) -> TaskExecutor<Self> {
         let slot = self.slot.clone();
@@ -277,6 +300,7 @@ impl Plugin for OpenHorn {
         let mut next = context.next_event();
         let out = buffer.as_slice();
         let frames = out.first().map_or(0, |c| c.len());
+        let mut peak = 0.0f64;
         for i in 0..frames {
             while let Some(e) = next {
                 if e.timing() as usize > i { break }
@@ -284,12 +308,20 @@ impl Plugin for OpenHorn {
                 next = context.next_event();
             }
             let (x, y) = self.core.frame(&s);
+            peak = peak.max(x.abs()).max(y.abs());
             match out.len() {
                 0 => {}
                 1 => out[0][i] = (0.5 * (x + y)) as f32,
                 _ => { out[0][i] = x as f32; out[1][i] = y as f32; for c in out.iter_mut().skip(2) { c[i] = 0.0 } }
             }
         }
+        let (key, breath, lip) = self.core.heard();
+        let m = &self.meter;
+        m.voice.store(self.core.now.as_ref().map_or(-1, |l| l.which as i32), Ordering::Relaxed);
+        m.key.store(key.map_or(-1, |k| k as i32), Ordering::Relaxed);
+        m.breath.store((breath as f32).to_bits(), Ordering::Relaxed);
+        m.lip.store((lip as f32).to_bits(), Ordering::Relaxed);
+        if peak as f32 > f32::from_bits(m.peak.load(Ordering::Relaxed)) { m.peak.store((peak as f32).to_bits(), Ordering::Relaxed) }
         ProcessStatus::KeepAlive
     }
 }
@@ -371,7 +403,7 @@ mod tests {
     /// Keys without breath sound and stop with the key; breath arriving later takes over from the keys.
     #[test]
     fn keys_play_with_a_breath_of_their_own() {
-        let mut c = core("Alto saxophone: as built", 48000.0);
+        let mut c = core("Alto saxophone: Plain", 48000.0);
         let s = settings();
         c.midi(&s, 0x90, 65, 100);
         let (hz, rms) = pitch(&play(&mut c, &s, 1.0), 48000.0);
@@ -387,7 +419,7 @@ mod tests {
     #[test]
     fn the_pitch_does_not_follow_the_hosts_rate() {
         for rate in [44100.0, 96000.0] {
-            let mut c = core("Alto saxophone: as built", rate);
+            let mut c = core("Alto saxophone: Plain", rate);
             let s = settings();
             c.midi(&s, 0x90, 65, 100);
             c.midi(&s, 0xB0, 2, 90);

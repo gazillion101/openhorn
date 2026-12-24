@@ -43,7 +43,10 @@ pub const FAMILIES: [(&str, &[&str]); 7] = [
     ("Strings", &["violin", "viola", "cello", "bass"]),
 ];
 
-pub const START: usize = 1;
+pub const START: usize = 0;
+/// Horns offered through their presets only, without "Plain": the soprano (owner, 2026-12-07: "As built does not make
+/// sense anymore").
+pub const NO_PLAIN: [&str; 1] = ["soprano"];
 /// The effects the app starts with, and how many dB each horn as built is turned to be as loud as the other voices.
 pub const CHAIN: &str = include_str!("../chain.json");
 pub const PLAIN_LEVELS: &str = include_str!("../plain_levels.json");
@@ -346,7 +349,7 @@ pub struct Setup {
 pub struct Bank {
     pub horns: Vec<Horn>,
     pub presets: Vec<BankPreset>,
-    /// (horn, preset or none for the horn as built)
+    /// (horn, preset or none for the horn as built: "Plain", which the horns of NO_PLAIN do not have)
     pub voices: Vec<(usize, Option<usize>)>,
     chain0: ChainParams,
 }
@@ -370,21 +373,21 @@ impl Bank {
         }
         let mut voices = Vec::new();
         for i in 0..horns.len() {
-            voices.push((i, None));
+            if !NO_PLAIN.contains(&horns[i].id) { voices.push((i, None)) }
             for (j, p) in presets.iter().enumerate() { if p.inst == i { voices.push((i, Some(j))) } }
         }
         Ok(Bank { horns, presets, voices, chain0 })
     }
 
-    /// A voice's name: the horn, and the preset or "as built".
+    /// A voice's name: the horn, and the preset or "Plain" (the horn without a preset, as the app calls it).
     pub fn name(&self, v: usize) -> String {
         let (i, j) = self.voices[v.min(self.voices.len() - 1)];
-        format!("{}: {}", self.horns[i].name, j.map_or("as built", |j| self.presets[j].name.as_str()))
+        format!("{}: {}", self.horns[i].name, j.map_or("Plain", |j| self.presets[j].name.as_str()))
     }
 
     pub fn find(&self, name: &str) -> Option<usize> { (0..self.voices.len()).find(|&v| self.name(v) == name) }
 
-    /// The voice the app starts on: the alto as built.
+    /// The voice the app starts on: the alto, plain.
     pub fn start(&self) -> usize { self.voices.iter().position(|v| *v == (START, None)).unwrap_or(0) }
 
     pub fn setup(&self, v: usize) -> Setup {

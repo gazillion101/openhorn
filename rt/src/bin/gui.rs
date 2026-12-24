@@ -1080,7 +1080,7 @@ impl eframe::App for App {
                 ui.menu_button(egui::RichText::new(format!("{title}  ⏷")).size(20.0).strong(), |ui| {
                     let (inst, preset, presets) = (self.inst, self.preset, &self.presets);
                     // the soprano is offered through its presets only (owner, 2026-12-07: "As built does not make sense anymore")
-                    let no_built: Vec<bool> = self.instruments.iter().map(|x| x.id == "soprano").collect();
+                    let no_built: Vec<bool> = self.instruments.iter().map(|x| bank::NO_PLAIN.contains(&x.id)).collect();
                     let mut entry = |ui: &mut egui::Ui, i: usize, name: &str| {
                         let label = if i == inst { egui::RichText::new(format!("✔ {name}")).strong() } else { egui::RichText::new(name) };
                         ui.menu_button(label, |ui| {
