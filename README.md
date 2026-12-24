@@ -28,7 +28,9 @@ app, then open [the OpenHorn beta](https://testflight.apple.com/join/yTg7D93T) o
   Unit, VST3, CLAP). Run it; either part can be left out under Customize. In Logic the plug-in is listed as
   OpenHorn: OpenHorn.
 - **Windows, 64-bit:** [one installer](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64-setup.exe) for the application and the plug-in (VST3,
-  CLAP). Run it; each part can be left out. The application is then in the Start menu.
+  CLAP). Run it; each part can be left out. The application is then in the Start menu. Windows may stop it with
+  "Windows protected your PC": click **More info**, then **Run anyway**. The installer is signed (publisher: Igor
+  Plotnikov); Windows shows this for any publisher it has not yet seen many downloads from.
 - **Linux:** the application is built from source, below; [the plug-in](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-linux-x64.zip) is a zip:
   copy `OpenHorn.vst3` to `~/.vst3` and `OpenHorn.clap` to `~/.clap`.
 

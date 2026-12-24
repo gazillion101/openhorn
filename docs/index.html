@@ -106,7 +106,9 @@
     <li><b>macOS (Apple silicon):</b> <a href="https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.pkg">one installer</a> for the application and the plug-in
       (Audio Unit, VST3, CLAP). Run it; either part can be left out under Customize. In Logic the plug-in is listed as OpenHorn: OpenHorn.</li>
     <li><b>Windows (64-bit):</b> <a href="https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64-setup.exe">one installer</a> for the application and the plug-in
-      (VST3, CLAP). Run it; each part can be left out. The application is then in the Start menu.</li>
+      (VST3, CLAP). Run it; each part can be left out. The application is then in the Start menu.
+      <br><span class="dim">Windows may stop it with "Windows protected your PC": click <b>More info</b>, then <b>Run anyway</b>.
+      The installer is signed (publisher: Igor Plotnikov); Windows shows this for any publisher it has not yet seen many downloads from.</span></li>
     <li><b>Linux:</b> the application is built from the <a href="https://github.com/gazillion101/openhorn">source</a>;
       <a href="https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-linux-x64.zip">the plug-in</a> is a zip: copy <code>OpenHorn.vst3</code> to <code>~/.vst3</code> and <code>OpenHorn.clap</code> to <code>~/.clap</code>.</li>
   </ul>
@@ -145,9 +147,21 @@
     <li><a href="https://yovico.ai">Yovico</a>: an AI management team.</li>
     <li><a href="https://seamlessspeech.pixtorium.com">Seamless Speech</a>: an accent tutor.</li>
   </ul>
-  <p class="dim">Credits: bore measurements by M. Postma (sax.mpostma.nl), used with credit as his site allows. Bell
-  shape from A. Lefebvre's thesis (McGill, 2010). Reed and embouchure fitted to the University of Iowa Musical
-  Instrument Samples. The model is not a copy of any maker's instrument and is not named after one.</p>
+  <h2>Credits</h2>
+  <p>OpenHorn stands on other people's measurements and papers. The full list, with what was taken from each, is in the
+  project's README: <a href="https://github.com/gazillion101/openhorn#published-work-the-model-relies-on">Published work the model relies on</a>.
+  Among them:</p>
+  <ul>
+    <li>Saxophones: the bores measured by M. Postma (sax.mpostma.nl); the resonances measured at UNSW by J.-M. Chen, J. Smith and J. Wolfe;
+      the reed and regime studies of T. Colinot, C. Vergez, P. Guillemain and J.-B. Doc; the bell from A. Lefebvre's thesis.</li>
+    <li>Clarinet: V. Debut, J. Kergomard, F. Laloë and E. Moers. Flute: P. Dickens's thesis.</li>
+    <li>Recorders: instruments measured by T. Bergstrøm (Danish Music Museum) and A. Brown. Kaval and ney: the makers' tables of M. Slama, D. W. Papuga and K. van den Doel.</li>
+    <li>Brass: the lip model of S. Adachi and M. Sato; bores from the theses of E. Poirson, A. Braden and S. Wachter.</li>
+    <li>Bowed strings: K. Guettler, G. Percival, and J. Woodhouse's Euphonics.</li>
+    <li>Tone and loudness were fitted to the University of Iowa Musical Instrument Samples.</li>
+  </ul>
+  <p class="dim">None of these authors has reviewed this project; any error in using their work is ours. The models are not copies of
+  any maker's instrument and are not named after one.</p>
 </main>
 <script>
 "use strict";
