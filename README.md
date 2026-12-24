@@ -28,11 +28,15 @@ app, then open [the OpenHorn beta](https://testflight.apple.com/join/yTg7D93T) o
 [macOS, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.dmg) ·
 Linux: build from source, below.
 **The instrument plug-in** for a DAW (CLAP, VST3, and on macOS an Audio Unit; checked in Ardour and Logic Pro):
-[Windows](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-windows-x64.zip) ·
-[macOS, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-macos-arm64.zip) ·
-[Linux](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-linux-x64.zip).
-Unzip and copy what your host uses: `OpenHorn.clap` to the CLAP folder, `OpenHorn.vst3` to the VST3 folder, on macOS
-`OpenHorn.component` to `~/Library/Audio/Plug-Ins/Components` (in Logic it is listed as OpenHorn: OpenHorn).
+[Windows installer](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-windows-x64-setup.exe) ·
+[macOS installer, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-macos-arm64.pkg) ·
+[Linux, a zip](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-linux-x64.zip).
+Run the installer, then start your DAW (or let it scan for new plug-ins) and add OpenHorn as an instrument; in Logic it
+is listed as OpenHorn: OpenHorn. The installers put the plug-in where hosts look: on Windows `Common Files\VST3` and
+`Common Files\CLAP`, on macOS `/Library/Audio/Plug-Ins` (`Components`, `VST3`, `CLAP`). On Linux unzip and copy
+`OpenHorn.vst3` to `~/.vst3` and `OpenHorn.clap` to `~/.clap`. The bundles alone, to copy by hand:
+[Windows](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-windows-x64.zip),
+[macOS](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-macos-arm64.zip).
 
 The Windows and macOS downloads are signed; the macOS ones are notarized by Apple. Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays. Which MIDI input, how the controller sends its breath
