@@ -36,8 +36,7 @@ jobs:
         working-directory: rt/plugin
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = macOS ]; then id="--auv2-id aumu:OHrn:Pixt"; else id=""; fi
-          cargo run --release --manifest-path bundler/Cargo.toml -- $id target/release/${{ matrix.lib }}
+          ./bundle.sh target/release/${{ matrix.lib }}
           mkdir out
           cp -R target/release/OpenHorn.clap target/release/OpenHorn.vst3 out/
           if [ -d target/release/OpenHorn.component ]; then cp -R target/release/OpenHorn.component out/; fi
