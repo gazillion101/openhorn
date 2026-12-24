@@ -23,22 +23,20 @@ MIDI wind controller in Chrome or Edge).
 **iPhone and iPad (beta):** install Apple's free [TestFlight](https://apps.apple.com/app/testflight/id899247664)
 app, then open [the OpenHorn beta](https://testflight.apple.com/join/yTg7D93T) on the same device and tap Install.
 
-**Download the native application** (more controls and lower latency than the browser):
-[Windows, 64-bit](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64.exe) ·
-[macOS, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.dmg) ·
-Linux: build from source, below.
-**The instrument plug-in** for a DAW (CLAP, VST3, and on macOS an Audio Unit; checked in Ardour and Logic Pro):
-[Windows installer](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-windows-x64-setup.exe) ·
-[macOS installer, Apple silicon](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-macos-arm64.pkg) ·
-[Linux, a zip](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-linux-x64.zip).
-Run the installer, then start your DAW (or let it scan for new plug-ins) and add OpenHorn as an instrument; in Logic it
-is listed as OpenHorn: OpenHorn. The installers put the plug-in where hosts look: on Windows `Common Files\VST3` and
-`Common Files\CLAP`, on macOS `/Library/Audio/Plug-Ins` (`Components`, `VST3`, `CLAP`). On Linux unzip and copy
-`OpenHorn.vst3` to `~/.vst3` and `OpenHorn.clap` to `~/.clap`. The bundles alone, to copy by hand:
-[Windows](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-windows-x64.zip),
-[macOS](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-macos-arm64.zip).
+**Download** (more controls and lower latency than the browser, and the plug-in for a DAW):
+- **macOS, Apple silicon:** [one installer](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-macos-arm64.pkg) for the application and the plug-in (Audio
+  Unit, VST3, CLAP). Run it; either part can be left out under Customize. In Logic the plug-in is listed as
+  OpenHorn: OpenHorn.
+- **Windows, 64-bit:** [the application](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-windows-x64.exe) (one file, run it) and
+  [the plug-in's installer](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-windows-x64-setup.exe) (VST3 and CLAP).
+- **Linux:** the application is built from source, below; [the plug-in](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-linux-x64.zip) is a zip:
+  copy `OpenHorn.vst3` to `~/.vst3` and `OpenHorn.clap` to `~/.clap`.
 
-The Windows and macOS downloads are signed; the macOS ones are notarized by Apple. Any MIDI wind controller or keyboard that is
+After installing the plug-in, start your DAW (or let it scan for new plug-ins) and add OpenHorn as an instrument.
+The Windows and macOS downloads are signed; the macOS one is notarized by Apple. The plug-in's bundles alone, to copy
+by hand: [Windows](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-windows-x64.zip), [macOS](https://github.com/gazillion101/openhorn/releases/latest/download/OpenHorn-plugin-macos-arm64.zip).
+
+Any MIDI wind controller or keyboard that is
 plugged in is used; without one, the on-screen keyboard plays. Which MIDI input, how the controller sends its breath
 (breath controller, expression, volume or channel pressure: the first start asks), the sound card and the engine's
 rate are chosen on the Audio tab.
