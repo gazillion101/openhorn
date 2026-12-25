@@ -525,8 +525,21 @@ We thank these authors; none of them has reviewed this project, and any error in
 
 ## Spec
 
-`spec/VlSysex.agda` describes the SysEx framing of a Yamaha VL70-m, which the project uses as a reference device.
-Its implementation is not part of this repository.
+The rules the code must follow are written once, in Agda (`spec/`), and compiled to a small program, the oracle. The
+Rust tests (`rt/tests/spec.rs`) ask the oracle and compare its answers with the engine's own, on fixed cases and on
+random ones. A rule is changed in the spec first, then in the code.
+
+| Module | What it decides | Checked against |
+|---|---|---|
+| `spec/WxControl.agda` | How a wind controller's MIDI is read, which note is fingered, and how a note is brought into an instrument's range | `rt/src/control.rs` |
+| `spec/HornFile.agda` | Which horn files are accepted: the tone holes from the bell upward, holes and vents inside the bore, the lengths of the tables; and the fine-tuning rule | `rt/src/control.rs` (`horn_valid`) |
+| `spec/Strings.agda` | The bowed strings: tunings, which string plays a key and where it is stopped, a key outside the range, which string files are accepted | `rt/src/control.rs` (`string_place`, `strings_valid`) |
+
+`make spec-check` (inside `nix develop`) type-checks the spec, builds the oracle and runs these tests. The spec does
+not cover the physics; that is checked against measurements and recordings, as described above.
+
+`spec/VlSysex.agda` is apart from these: it describes the SysEx messages of a Yamaha VL70-m, the module the project
+was first developed beside. The code that used it is not in this repository.
 
 ## Licence
 
