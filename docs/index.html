@@ -70,7 +70,7 @@
     breath on a flute, in the lip on a saxophone, little on brass, none on a clarinet), a long note fading as it is held, more air for the high
     notes of a phrase, and a taper when you let go. How hard each note is played: press low on a key for loud, high on it for soft; on a MIDI
     keyboard, how hard you strike; on the computer keys, hold Shift for an accent. Slide to another key, or press the next one before letting go of the last, for a slur. On a MIDI keyboard,
-    how hard you strike sets how hard it blows. A wind controller's own breath is used as it comes. Hold a key and drag up to bite the reed, down to relax
+    how hard you strike sets how hard it blows, pressing into a held key swells it, the sustain pedal holds the breath (the next key is slurred) and the modulation wheel sets the vibrato. A wind controller's own breath is used as it comes. Hold a key and drag up to bite the reed, down to relax
     it. Computer keys: A W S E D F T G Y H U J K, Z and X shift the octave. The strip above shows the breath of the last four seconds.</div>
     <canvas id="scope" aria-label="Spectrum of the sound"></canvas>
     <div class="dim" style="margin-top:6px">The spectrum: how loud the sound is at each pitch, low on the left, high on the right. The tallest
@@ -289,19 +289,23 @@ $("start").onclick = async () => {
 };
 // A wind controller sends breath (controller 2) itself, and everything it sends goes through as it is. A keyboard never
 // does: its keys blow with the player's breath above, its velocity setting how hard, and the last key still held sounds
-// when another is let go (a slur).
+// when another is let go (a slur). Pressing into the keys (channel pressure) swells the note; the sustain pedal holds
+// the breath, so that keys let go sound on until it is lifted and the next key is slurred. As rt/src/player.rs `Controller`.
 const devices = {};
 function fromDevice(id, d) {
   if (d.length < 2 || d[0] < 0x80 || d[0] >= 0xF0) return;
-  const dev = devices[id] || (devices[id] = { wind: false, down: [] }), kind = d[0] >> 4, a = d[1], b = d.length > 2 ? d[2] : 0;
-  if (kind === 11 && a === 2 && !dev.wind) { dev.wind = true; post({ play: { silence: true } }); }
+  const dev = devices[id] || (devices[id] = { wind: false, down: [], pedal: false }), kind = d[0] >> 4, a = d[1], b = d.length > 2 ? d[2] : 0;
+  if (kind === 11 && a === 2 && !dev.wind) { dev.wind = true; dev.down = []; post({ play: { silence: true } }); }
   if (!dev.wind && kind === 14) { bend(((b << 7) | a) - 8192); return; }                                             // the bend wheel adds to the player's
   if (!dev.wind && kind === 11 && a === 1) { $("vib").value = Math.round(b / 127 * 100); knobs(); return; }            // the modulation wheel sets the vibrato
+  if (!dev.wind && kind === 13) { post({ play: { swell: a / 127 } }); return; }                                        // pressing into the keys swells the note
+  const sound = () => { const n = dev.down.length; if (!n) noteOff(); else if (dev.down[n - 1].k !== held) noteOn(dev.down[n - 1].k); };
+  if (!dev.wind && kind === 11 && a === 64) { dev.pedal = b >= 64; if (!dev.pedal) { dev.down = dev.down.filter((x) => x.on); sound(); } return; }
+  if (!dev.wind && kind === 11 && (a === 120 || a === 123)) { dev.down = []; sound(); return; }
   if (dev.wind || (kind !== 8 && kind !== 9)) { midi(d[0], a, b); return; }
-  dev.down = dev.down.filter((k) => k !== a);
-  if (kind === 9 && b > 0) { dev.down.push(a); noteOn(a, b / 127); }
-  else if (dev.down.length) noteOn(dev.down[dev.down.length - 1]);
-  else noteOff();
+  if (kind === 9 && b > 0) { dev.down = dev.down.filter((x) => x.k !== a); dev.down.push({ k: a, on: true }); noteOn(a, b / 127); return; }
+  if (dev.pedal) dev.down.forEach((x) => { if (x.k === a) x.on = false; }); else dev.down = dev.down.filter((x) => x.k !== a);
+  sound();
 }
 $("midi").onclick = async () => {
   try {

@@ -4,12 +4,12 @@ import UIKit
 
 /// The engine's controls (openhorn.h, oh_app_set): the number, the name each is saved under, where it starts.
 enum Control: Int, CaseIterable {
-    case volume = 0, transpose, written, room, breathFrom, breathGain, lip, bendRange, keysBreath, keysVibrato, keysLung
+    case volume = 0, transpose, written, room, breathFrom, breathGain, lip, bendRange, keysBreath, keysVibrato, keysLung, playedBy
 
     var saved: String { String(describing: self) }
     var start: Double {
         switch self {
-        case .volume, .transpose, .written, .breathFrom: return 0
+        case .volume, .transpose, .written, .breathFrom, .playedBy: return 0
         case .room, .breathGain, .lip, .keysVibrato: return 1
         case .bendRange: return 2
         case .keysBreath: return 90

@@ -444,6 +444,46 @@ pub struct Jet {
     /// this. Aimed off the edge, the two half-cycles differ: the even harmonics of a flute's tone. Too far off, the
     /// jet misses the edge and the note stops.
     pub angle: f64,
+    /// How the aim moves with the note: the angle is `angle` at A4, times (note's frequency / 440) to this power
+    /// elsewhere, between a third and three times `angle`. A player does not hold one aim over the whole range: on a
+    /// Persian ney recorded for us (2026-12-26) the low register has almost no even harmonics and the upper register
+    /// clear ones, which one angle cannot give (straight at the edge the half-cycles are alike; off it they differ).
+    /// Ours, to confirm: the form. 0: one aim for every note.
+    #[serde(default)]
+    pub turn: f64,
+    /// The mouth around the blown end: a Persian ney is held between the upper front teeth, half inside the mouth,
+    /// with the upper lip over its end, so the jet and the edge are in the front of the mouth and not in the open
+    /// air. That space is in the model as a volume of air (`mouth_v`, m^3) between the embouchure hole and an opening
+    /// under the lip (`mouth_a`, m^2, of acoustic length `mouth_l`, m) through which the sound leaves: the hole's
+    /// flow, and the jet's own, go into the volume, the opening's flow comes out of it and is what is heard from
+    /// that end. Its pressure stands against the blowing pressure, so the jet's speed follows it (the player's
+    /// mouth coupled to the jet as a pressure on its speed, not as a resonator in series: Auvray, Ernoult, Terrien,
+    /// Lagree, Fabre and Vergez, Acta Acustica 101, 2015). The volume and the opening are a resonator of their own
+    /// (c / 2 pi x sqrt(mouth_a / (mouth_v x mouth_l))) and, below it, more length on the hole: a ney blown with the
+    /// lips sounds a semitone higher than between the teeth (K. van den Doel, persianney.com).
+    /// Ours, to confirm (2026-12-26): the mouth as one volume and one opening; nobody has published this embouchure
+    /// as a model or measured it. `mouth_v` 0: the open air, as a flute.
+    #[serde(default)]
+    pub mouth_v: f64,
+    #[serde(default)]
+    pub mouth_a: f64,
+    #[serde(default)]
+    pub mouth_l: f64,
+    /// How far the jet's thickness follows its speed: when the speed changes by a part x of itself, the jet leaves
+    /// the lips thicker by `swell` x of its height, and that swelling travels to the edge at twice the speed of the
+    /// sideways wave, growing two thirds as fast (Auvray and others 2015, eq. 12-17: 4/5, at 0.8 and 0.4 of the
+    /// jet's speed, growing 0.2 and 0.3 per height). A jet that is thicker on one half-cycle than on the other
+    /// feeds the two sides unequally: even harmonics, up to 20 dB more or less by the phase between the mouth's
+    /// pressure and the tube's in their measurements. 0: a jet of one thickness.
+    #[serde(default)]
+    pub swell: f64,
+    /// How the jet's turbulence grows with its speed: `noise` is the turbulence at a Reynolds number of 1000 (jet
+    /// speed x `h` / 1.5e-5 m^2/s), times (Reynolds number / 1000)^`gust` elsewhere (held within 1/10 to 10 times). A
+    /// faster jet is more turbulent, so the upper registers, blown harder, carry more air than the low one: a soft
+    /// Persian ney's low register is nearly free of it (tone 24 dB over the air between the harmonics, the octave
+    /// above 16 dB, owner's recording, 2026-12-26). Ours, to confirm: the power law. 0: the same part at every speed.
+    #[serde(default)]
+    pub gust: f64,
     /// Effective distance between the two sources at the edge, as a factor on (4 / pi) sqrt(2 h W).
     pub delta: f64,
     /// Vena contracta of the flow separating at the edge (vortex shedding loss).
@@ -488,7 +528,7 @@ pub struct Jet {
 
 impl Default for Jet {
     fn default() -> Jet {
-        Jet { h: 1.0e-3, b: 10.0e-3, widen: 0.0, rise: 1.0, balance: 0.0, w_min: 3.0e-3, reach: 0.0, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02, lag: 0.0, hp: 0.0, focus: 0.0, channel: 0.0, flow: 0.0, smooth: 0.0, steep: 0.0 }
+        Jet { h: 1.0e-3, b: 10.0e-3, widen: 0.0, rise: 1.0, balance: 0.0, w_min: 3.0e-3, reach: 0.0, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02, lag: 0.0, hp: 0.0, focus: 0.0, channel: 0.0, flow: 0.0, smooth: 0.0, steep: 0.0, turn: 0.0, mouth_v: 0.0, mouth_a: 0.0, mouth_l: 0.0, swell: 0.0, gust: 0.0 }
     }
 }
 
@@ -976,6 +1016,12 @@ pub struct Engine {
     /// The jet's speed (m/s) when the windway has inertia (Jet::channel), and the jet's flow one step ago.
     e_uj: f64,
     e_qj: f64,
+    /// The mouth around the blown end (Jet::mouth_v): its pressure, Pa, and the flow out under the lip, m^3/s.
+    m_p: f64,
+    m_q: f64,
+    /// The jet's speed averaged over some 20 ms, and the swelling it left the lips with, sample by sample (Jet::swell).
+    e_ubar: f64,
+    e_hist_b: Vec<f64>,
     e_lp: [f64; 2],
     e_hp: [f64; 2],
     e_bp: [f64; 2],
@@ -1245,6 +1291,10 @@ impl Engine {
             e_q: 0.0,
             e_uj: 0.0,
             e_qj: 0.0,
+            m_p: 0.0,
+            m_q: 0.0,
+            e_ubar: 0.0,
+            e_hist_b: vec![0.0; if m.embouchure.is_some() { 4096 } else { 0 }],
             e_lp: [0.0; 2],
             e_hp: [0.0; 2],
             e_bp: [0.0; 2],
@@ -1419,7 +1469,7 @@ impl Engine {
             self.memo_f = self.jet_f;
             let j = &self.jet;
             self.jm = [(self.jet_f / 440.0).powf(j.rise), (j.w_min * (440.0 / self.jet_f).powf(j.reach).max(1.0)).min(j.w_max),
-                       if j.widen == 0.0 { j.b } else { j.b * (440.0 / self.jet_f).powf(j.widen).clamp(1.0, 2.2) }, j.angle.to_radians().tan()];
+                       if j.widen == 0.0 { j.b } else { j.b * (440.0 / self.jet_f).powf(j.widen).clamp(1.0, 2.2) }, (j.angle * if j.turn == 0.0 { 1.0 } else { (self.jet_f / 440.0).powf(j.turn).clamp(1.0 / 3.0, 3.0) }).to_radians().tan()];
             let l = &self.lips;
             let rel = self.jet_f / l.mu_at;
             self.bm = [rel.powf(l.rise), if l.mass_low == 0.0 { l.mu } else { l.mu * (l.mu_at / self.jet_f).powf(l.mass_low) }, if l.narrow == 0.0 { l.h0 } else { l.h0 / rel.powf(l.narrow) }];
@@ -1677,11 +1727,18 @@ impl Engine {
             self.e_hist[self.e_pos] = v_ac;
             // a flute player blows harder the higher the note, about in proportion to its frequency (Fletcher); the
             // pressure asked for (Params::pM times the breath's g) is that of A4
-            let pj = (d.pm * self.jm[0]).max(0.0);
+            let mouth = j.mouth_v > 0.0 && j.mouth_a > 0.0 && j.mouth_l > 0.0;
+            // in the mouth the jet is blown against the pressure standing around the edge
+            let pj = if mouth { (d.pm * self.jm[0] - self.m_p).max(0.0) } else { (d.pm * self.jm[0]).max(0.0) };
             let uj = if j.channel > 0.0 {
                 self.e_uj = (self.e_uj + self.dt * (pj - 0.5 * self.rho * self.e_uj * self.e_uj) / (self.rho * j.channel)).max(0.0);
                 self.e_uj
             } else { (2.0 * pj / self.rho).sqrt() };
+            if j.swell > 0.0 {
+                // the swelling the jet leaves the lips with now: its speed against its own average
+                self.e_ubar += (uj - self.e_ubar) * (self.dt / 0.02).min(1.0);
+                self.e_hist_b[self.e_pos] = if self.e_ubar > 1.0 { j.swell * j.h * ((uj - self.e_ubar) / self.e_ubar).clamp(-0.5, 0.5) } else { 0.0 };
+            }
             let mut drive = 0.0;
             let mut kick = 0.0;
             if j.flow > 0.0 {
@@ -1773,7 +1830,14 @@ impl Engine {
                 let eta = (j.growth * w / j.h).exp() * (j.h / uj) * vd;                       // the jet's displacement at the edge
                 // flow fed inside less outside: a jet with a Bickley velocity profile of half-width 2 h / 5 (as in the
                 // jet-drive papers). The offset from the edge makes the two half-cycles unequal: the even harmonics.
-                let bj = 0.4 * j.h;
+                let mut bj = 0.4 * j.h;
+                if j.swell > 0.0 {
+                    // the swelling arriving at the edge: it left the lips half the sideways wave's time ago
+                    let ds = (0.5 * delay).min((len - 2) as f64);
+                    let (si, sf) = (ds.floor() as usize, ds - ds.floor());
+                    let (a, b) = (self.e_hist_b[at(si)], self.e_hist_b[at(si + 1)]);
+                    bj = (bj + (j.growth * (2.0 / 3.0) * w / j.h).exp() * (a + (b - a) * sf)).clamp(0.25 * bj, 3.0 * bj);
+                }
                 let bw = self.jm[2];     // up to 2.2 times the width; never narrower than `b`
                 let mut q = bw * bj * uj * ((eta - w * self.jm[3]) / bj).tanh();
                 if let Some(vb) = pair_b {
@@ -1783,7 +1847,7 @@ impl Engine {
                 }
                 if j.noise > 0.0 {
                     self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
-                    q += bw * bj * uj * j.noise * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
+                    q += bw * bj * uj * j.noise * if j.gust == 0.0 { 1.0 } else { (uj * j.h / 1.5e-2).powf(j.gust).clamp(0.1, 10.0) } * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
                 }
                 let dd = j.delta * (4.0 / PI) * (2.0 * j.h * w).sqrt();
                 drive = self.rho * dd / self.e_area * (q - self.e_q) / self.dt;
@@ -1793,16 +1857,27 @@ impl Engine {
             }
             let loss = 0.5 * self.rho * (v_ac / j.vena) * (v_ac / j.vena).abs();
             let pn = self.p[e.node] as f64;
-            self.e_u += self.dt * ((pn + drive + kick + self.probe_pe - loss) / self.e_l - self.a_lo / e.radius * self.e_u);
+            let heard = if mouth {
+                // the hole opens into the mouth: its flow and the jet's fill the volume, the opening under the lip lets
+                // it out (its air's inertia, the loss of the flow separating at it, and the radiation loss a hole has)
+                self.e_u += self.dt * (pn - self.m_p + drive + kick + self.probe_pe - loss) / self.e_l;
+                let vl = self.m_q / j.mouth_a;
+                self.m_q += self.dt * ((self.m_p - 0.5 * self.rho * vl * vl.abs()) / (self.rho * j.mouth_l / j.mouth_a) - self.a_lo / (j.mouth_a / PI).sqrt() * self.m_q);
+                self.m_p += self.dt * self.rho * self.c * self.c / j.mouth_v * (self.e_u + uj * j.h * self.jm[2] - self.m_q);
+                self.m_q
+            } else {
+                self.e_u += self.dt * ((pn + drive + kick + self.probe_pe - loss) / self.e_l - self.a_lo / e.radius * self.e_u);
+                self.e_u
+            };
             self.e_pos = if self.e_pos + 1 == len { 0 } else { self.e_pos + 1 };
             if self.ring.is_empty() {
-                rad += self.e_u;
+                rad += heard;
             } else {
                 // heard after its own travel time, like every opening. Square to the tube (no delays) the embouchure
                 // hole and the first open hole are equally far and a flute's even harmonics, which leave them in
                 // opposite phase, cancel: that is a clarinet's spectrum, heard only from that one direction.
-                let (eu, k) = (self.e_u, self.hnode.len() + 1);
-                self.send(k, eu);
+                let k = self.hnode.len() + 1;
+                self.send(k, heard);
             }
         }
         // a buzzing membrane
@@ -2053,6 +2128,10 @@ impl Engine {
         self.e_q = 0.0;
         self.e_uj = 0.0;
         self.e_qj = 0.0;
+        self.m_p = 0.0;
+        self.m_q = 0.0;
+        self.e_ubar = 0.0;
+        self.e_hist_b.iter_mut().for_each(|x| *x = 0.0);
         self.e_lp = [0.0; 2];
         self.e_hp = [0.0; 2];
         self.e_bp = [0.0; 2];

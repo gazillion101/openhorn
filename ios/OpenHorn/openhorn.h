@@ -28,6 +28,7 @@ typedef struct {
 //  5 breath sensitivity, 0.25..4            6 lip: 1 = pitch bend is the lip
 //  7 lip bend range, semitones, 0..12       8 keys: the breath of a key played without a wind controller, 10..127
 //  9 keys: vibrato, 0..2                   10 keys: seconds one breath lasts, 2..20
+// 11 played by: 0 found out from what the controller sends, 1 a keyboard, 2 a wind controller
 
 // The instruments by family, as JSON text that lives as long as the program:
 // {"start":voice,"families":[{"name":"…","instruments":[{"name":"…","id":"…","voices":[{"voice":number,"name":"…"}]}]}]}

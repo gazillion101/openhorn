@@ -13,7 +13,12 @@ SPACE = [("fr", "p", .6, 1.7), ("pM", "p", .6, 1.7), ("wid", "p", .6, 1.7), ("a_
 # jet's length, w_min and w_max together), the player's pressure and crossing time. Ours, to confirm (2026-12-07).
 JET_SPACE = [("pM", "p", .6, 1.7), ("g_pp", "p", .7, 1.5), ("g_mf", "p", .7, 1.5), ("g_ff", "p", .7, 1.5), ("H_pp", "p", .7, 1.4), ("H_mf", "p", .7, 1.4), ("H_ff", "p", .7, 1.4), ("vent_h", "p", .7, 1.4), ("vent_g", "p", .8, 1.25),
              ("h", "j", .6, 1.7), ("w", "j", .7, 1.4), ("phase", "j", .7, 1.4), ("conv", "j", .7, 1.4), ("growth", "j", .6, 1.7), ("cut", "j", .4, 2.5), ("angle", "j", .25, 3), ("delta", "j", .6, 1.7), ("vena", "j", .7, 1.4),
-             ("noise", "j", .3, 4), ("balance", "j", .5, 1.5), ("out_lp_hz", "m", .5, 8), ("hole_nl", "m", .3, 3), ("breath_lo", "b", .7, 1.3), ("breath_span", "b", .4, 1.6)]
+             ("noise", "j", .3, 4), ("balance", "j", .5, 1.5), ("out_lp_hz", "m", .5, 8), ("hole_nl", "m", .3, 3), ("breath_lo", "b", .7, 1.3), ("breath_span", "b", .4, 1.6),
+             ("turn", "J", -2.0, 3.0)]      # "J": a value of the jet searched as it stands between the two limits, not as a factor on the model's own (which is 0)
+def factor(where, lo, hi, v): return float(lo + np.clip(v, 0, 1) * (hi - lo)) if where == "J" else float(np.exp(np.clip(v, 0, 1) * np.log(hi / lo)) * lo)
+def start(space, model):
+    """-> the search's own coordinates of the model as it is."""
+    return np.array([(model["params"]["jet"].get(k, 0.0) - lo) / (hi - lo) if w == "J" else np.log(1 / lo) / np.log(hi / lo) for k, w, lo, hi in space])
 # A brass instrument: the lips ("l": in params.lips) and the player's pressure. The tongue and its burst are left as built.
 # Ours, to confirm (2026-12-07).
 LIPS_SPACE = [("pM", "p", .6, 1.7), ("g_pp", "p", .7, 1.5), ("g_mf", "p", .7, 1.5), ("g_ff", "p", .7, 1.5), ("ratio", "l", .93, 1.1), ("q", "l", .5, 2), ("mu", "l", .5, 2), ("width", "l", .6, 1.7), ("h0", "l", .5, 2),
@@ -59,8 +64,9 @@ class Job:
     def build(s, x):
         m = json.loads(json.dumps(s.model)); b = {"breath_lo": 1.0, "breath_span": 1.0}
         for (k, where, lo, hi), v in zip(SPACE, x):
-            f = float(np.exp(np.clip(v, 0, 1) * np.log(hi / lo)) * lo)
-            if where == "p": m["params"][k] *= f
+            f = factor(where, lo, hi, v)
+            if where == "J": m["params"]["jet"][k] = f
+            elif where == "p": m["params"][k] *= f
             elif where in "jl":
                 for kk in (("w_min", "w_max") if k == "w" else (k,)): m["params"]["jet" if where == "j" else "lips"][kk] *= f
             elif where == "m": m[k] = min(m[k] * f, 20000.0) if k == "out_lp_hz" else m[k] * f
@@ -88,7 +94,7 @@ class Job:
         return cost, dict(dist=d, speak=speak, cents=cents, fund=fund, scale=sc)
 if __name__ == "__main__":
     recording, recp, model, W, outp = sys.argv[1:6]; o = dict(a.split("=") for a in sys.argv[6:]); low, high = int(o.get("low", 49)), int(o.get("high", 80)); gens, pop, secs = int(o.get("gens", 40)), int(o.get("pop", 20)), float(o.get("secs", 22))
-    J = Job(recording, json.load(open(recp)), model, W, secs, low, high); x0 = np.array([np.log(1 / lo) / np.log(hi / lo) for _, _, lo, hi in SPACE])
+    J = Job(recording, json.load(open(recp)), model, W, secs, low, high); x0 = start(SPACE, J.model)
     if "start" in o:      # repair: from an earlier result, every note of the horn at four breaths must speak (owner, 2026-12-07: "67, 68 don't talk properly")
         x0 = np.array(json.load(open(o["start"]))["x"]); J.step, J.ccs, J.wfail = 1, (55, 75, 95, 115), float(o.get("wfail", 1.0)); J.want = (J.high - J.low + 1) * 4
     t = time.time(); c0, i0 = J.run(x0, "base"); print(f"stretch from {J.t0:.1f} s, {secs:.0f} s; one render {time.time() - t:.1f} s; as built: cost {c0:.2f} {i0}", flush=True)
@@ -98,4 +104,4 @@ if __name__ == "__main__":
             xs = es.ask(); rs = list(ex.map(lambda a: J.run(a[1], a[0]), enumerate(xs))); es.tell(xs, [r[0] for r in rs]); j = int(np.argmin([r[0] for r in rs]))
             if rs[j][0] < best[0]: best = (rs[j][0], np.array(xs[j]), rs[j][1])
             print(f"gen {g}: best {best[0]:.2f} {({k: round(v, 3) for k, v in best[2].items()})}", flush=True)
-            json.dump(dict(x=list(map(float, best[1])), cost=best[0], info=best[2], factors={k: float(np.exp(np.clip(v, 0, 1) * np.log(hi / lo)) * lo) for (k, _, lo, hi), v in zip(SPACE, best[1])}), open(outp, "w"), indent=1)
+            json.dump(dict(x=list(map(float, best[1])), cost=best[0], info=best[2], factors={k: factor(w, lo, hi, v) for (k, w, lo, hi), v in zip(SPACE, best[1])}), open(outp, "w"), indent=1)

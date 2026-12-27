@@ -1,6 +1,6 @@
 //! The plug-in's window: the instrument by family, its presets, what the controller is doing, and the controls.
 //! The pictures of the app (the horn, the mouthpiece, the string instrument) are not here yet.
-use crate::{bank, Breath, HornParams, Meter};
+use crate::{bank, Breath, HornParams, Meter, Played};
 use nih_plug::prelude::*;
 use nih_plug_egui::egui::{self, Color32};
 use nih_plug_egui::{create_egui_editor, widgets::ParamSlider};
@@ -153,6 +153,15 @@ pub fn create(params: Arc<HornParams>, meter: Arc<Meter>) -> Option<Box<dyn Edit
                 toggle(ui, setter, "Fine tuning", &params.fine);
 
                 group(ui, "Wind controller");
+                ui.horizontal(|ui| {
+                    label(ui, LABEL, "Played by");
+                    let now = params.played_by.value().to_index();
+                    egui::ComboBox::from_id_salt("played").width(WIDE - 90.0).selected_text(Played::variants()[now]).show_ui(ui, |ui| {
+                        for (i, name) in Played::variants().iter().enumerate() {
+                            if ui.selectable_label(i == now, *name).clicked() && i != now { set(setter, &params.played_by, Played::from_index(i)) }
+                        }
+                    });
+                });
                 ui.horizontal(|ui| {
                     label(ui, LABEL, "Breath from");
                     let now = params.breath_from.value().to_index();
