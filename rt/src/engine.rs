@@ -109,6 +109,24 @@ pub struct Params {
     /// Turbulence in the jet through the reed gap: the flow fluctuates by this fraction (rms). The source of breath noise.
     #[serde(default)]
     pub reed_noise: f64,
+    /// The breath heard as air: the turbulence of the flow through the reed's slit as a sound of its own, beside
+    /// `reed_noise` (which wobbles the flow into the tube, is filtered by the tube and the output's low-pass like the
+    /// tone, and dies with the tone). Its strength follows the flow through the slit as it is at each instant, to the
+    /// power `air_law`, so it pulses with the reed and stays when the note is soft; it is heard from 1 to 7 kHz
+    /// without the output's low-pass. In three recordings of tenors the sound between the harmonics above 2 kHz is
+    /// 26 to 31 dB under the whole sound in soft and in loud playing alike, while the high harmonics fall 13 dB from
+    /// loud to soft; ours had it 45 dB under when soft (owner, 2026-12-27, of a fitted tenor: "the original is airy,
+    /// open. The fit is playing from a barrel"). `air`: the level, as a part of the flow. Ours, to confirm: all of it.
+    #[serde(default)]
+    pub air: f64,
+    /// A player is not a machine: the pitch wanders by this many cents (rms), slowly (under some 10 Hz), and the breath
+    /// with it by a two-hundredth of itself for each cent. In three recordings of tenors the pitch moves 1.8 to 2.1 cents
+    /// from one 21 ms frame to the next (median); ours, given the same notes and breath, 0.5 to 0.8 (2026-12-27).
+    /// Ours, to confirm: the amounts and the spectrum of the wander. 0: none.
+    #[serde(default)]
+    pub unsteady: f64,
+    #[serde(default = "one")]
+    pub air_law: f64,
     /// Where the lip presses on the reed: the free length from the tip to the lip, as a fraction of the reference
     /// (the facing, where every other reed value was fitted). A reed tapers to its tip, so its stiffness goes as
     /// 1 / length^2 and its resonance as 1 / length; the lip's damping acts on a shorter lever (1 / length); and the
@@ -897,6 +915,11 @@ pub struct Engine {
     k_reed: f64,
     lay: f64,
     reed_noise: f64,
+    air: f64,
+    air_law: f64,
+    /// The breath's air as sound this step (Params::air), before the voice's band filter.
+    pub air_out: f64,
+    rs_air: u64,
     /// How much of the reed noise sounds now (1: all). The voice lowers it at the bottom of the breath: the hiss of air
     /// grows much faster than the flow, and a controller at rest (breath not quite 0) would hiss on between notes.
     pub noise_gain: f64,
@@ -1196,6 +1219,10 @@ impl Engine {
             k_reed: m.params.k_reed,
             lay: m.params.lay,
             reed_noise: m.params.reed_noise,
+            air: m.params.air,
+            air_law: m.params.air_law,
+            air_out: 0.0,
+            rs_air: 987654321,
             noise_gain: 1.0,
             rs: 12345,
             lay_c: m.params.lay_c,
@@ -1574,6 +1601,12 @@ impl Engine {
                 if !self.held { ur += l.width * (self.lx * self.lv + (l.swing - self.ly) * self.lvx) }
             }
         }
+        if self.air > 0.0 {
+            // 1e-4 m^3/s is a flow a tenor's reed passes at a middle dynamic: `air_law` turns about it
+            self.rs_air = (self.rs_air * 1103515245 + 12345) % 2147483648;
+            let u = ur.abs();
+            self.air_out = if u < 2.0e-6 { 0.0 } else { self.air * self.noise_gain * 1.0e-4 * (u / 1.0e-4).powf(self.air_law).min(10.0) } * (self.rs_air as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
+        } else { self.air_out = 0.0 }
         if self.reed_noise > 0.0 {
             self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
             ur *= 1.0 + self.reed_noise * self.noise_gain * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
@@ -1957,6 +1990,8 @@ impl Engine {
         self.k_reed = par.k_reed;
         self.lay = par.lay;
         self.reed_noise = par.reed_noise;
+        self.air = par.air;
+        self.air_law = par.air_law;
         self.lay_c = par.lay_c;
         self.tip_open = par.tip_open;
         self.contact_kc = par.contact_kc;
