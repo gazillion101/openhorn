@@ -33,7 +33,8 @@ class OpenHorn extends AudioWorkletProcessor {
     if (m.breath !== undefined) p.breath = m.breath;
     if (m.vib !== undefined) p.vib = m.vib;
     if (m.manual !== undefined) p.manual = m.manual;
-    if (m.silence) { if (p.on && this.d) { this.x.oh_midi(this.d, 0xB0, 2, 0); this.x.oh_midi(this.d, 0xE0, 0, 64); } Object.assign(p, { on: false, rel: 0, lvl: 0, last: -1, lastBend: 0, key: null, manual: 0 }); }
+    if (m.swell !== undefined) p.swell = m.swell;                  // pressing into a key: the breath rises towards full
+    if (m.silence) { if (p.on && this.d) { this.x.oh_midi(this.d, 0xB0, 2, 0); this.x.oh_midi(this.d, 0xE0, 0, 64); } Object.assign(p, { on: false, rel: 0, lvl: 0, last: -1, lastBend: 0, key: null, manual: 0, swell: 0 }); }
     if (m.off && p.on && !p.rel) Object.assign(p, { rel: now, relFrom: p.lvl, relCents: p.cents });
     if (m.on !== undefined && p.st && this.d) {
       const st = p.st, k = m.on, fresh = !p.on || p.rel > 0;
@@ -67,6 +68,7 @@ class OpenHorn extends AudioWorkletProcessor {
       const vd = p.vib * p.vj * Math.min(1, Math.max(0, (tn - st.delay) / st.ramp));
       const vib = Math.sin(2 * Math.PI * p.rate * tn);
       v = p.breath * p.vel * p.vh * env * (1 + p.contour + p.bump * Math.exp(-tn / 0.12) + fade + wander) * empty * (1 + st.bv * vd * vib);
+      v += Math.max(0, 127 - v) * (p.swell || 0);
       const sc = Math.min(1, tn * 1000 / st.scoopMs);
       cents = -p.scoop * (1 - sc) * (1 - sc) + st.pv * vd * vib + 2 * Math.sin(0.9 * t + p.ph2);
     }

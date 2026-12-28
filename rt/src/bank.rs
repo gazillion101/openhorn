@@ -16,7 +16,7 @@ pub const HORNS: [(&str, &str, &str, i32); 23] = [
     ("Duduk in A", "duduk", include_str!("../duduk_v1.json"), 9),
     ("Flute", "flute", include_str!("../flute_v3.json"), 12),
     ("Kaval", "kaval", include_str!("../kaval_v2.json"), 12),
-    ("Ney", "ney", include_str!("../ney_v3.json"), 12),
+    ("Persian ney", "ney", include_str!("../ney_v3.json"), 12),
     ("Quena", "quena", include_str!("../quena_v1.json"), 12),
     ("Pan flute", "siku", include_str!("../siku_v1.json"), 12),
     ("Baroque recorder", "recorder", include_str!("../recorder_v2.json"), 12),
@@ -51,7 +51,7 @@ pub const NO_PLAIN: [&str; 1] = ["soprano"];
 pub const CHAIN: &str = include_str!("../chain.json");
 pub const PLAIN_LEVELS: &str = include_str!("../plain_levels.json");
 /// The built-in presets (rt/presets/), in the order they are offered.
-pub const PRESETS: [&str; 99] = [
+pub const PRESETS: [&str; 102] = [
     include_str!("../presets/01_alto_1.json"),
     include_str!("../presets/02_alto_2.json"),
     include_str!("../presets/03_alto_3.json"),
@@ -100,6 +100,9 @@ pub const PRESETS: [&str; 99] = [
     include_str!("../presets/134_kaval_a.json"),
     include_str!("../presets/141_ney_room.json"),
     include_str!("../presets/142_ney_hall.json"),
+    include_str!("../presets/143_ney_teeth_bright.json"),
+    include_str!("../presets/144_ney_teeth_soft.json"),
+    include_str!("../presets/145_ney_teeth_low.json"),
     include_str!("../presets/23_trumpet_1.json"),
     include_str!("../presets/24_trumpet_2.json"),
     include_str!("../presets/25_trombone_1.json"),
@@ -159,6 +162,9 @@ pub fn preset_model(base: &Model, pm: &serde_json::Value) -> Model {
     let mut model = base.clone();
     if let Some(v) = pm["out_lp_hz"].as_f64() { model.out_lp_hz = v.clamp(200.0, 20000.0) }
     if let Some(v) = pm["hole_nl"].as_f64() { model.hole_nl = v.clamp(0.0, 5.0) }
+    // the blown hole's acoustic length as this player closes it: a ney held in the teeth has the mouth around its end
+    // (Jet::mouth_v), which takes over part of that length; a factor on the horn's own
+    if let (Some(v), Some(e)) = (pm["embouchure_length"].as_f64(), model.embouchure.as_mut()) { e.length *= v.clamp(0.5, 1.5) }
     // single notes' own embouchure, fitted for this preset's reed and player (factors kept inside what the loader takes)
     if let Ok(t) = serde_json::from_value::<Vec<NoteEmb>>(pm["note_voicing"].clone()) {
         if t.iter().all(|e| e.valid()) { model.note_voicing = t }
@@ -367,6 +373,11 @@ pub struct Bank {
     chain0: ChainParams,
 }
 
+/// Whether the lip (pitch bend) bends the pitch when nothing was chosen: off for the flutes, whose players do not
+/// hold the instrument with a lip that tightens, on for the rest; and on for the ney and the kaval, whose notes are
+/// placed and bent with the lips and the angle all the time.
+pub fn lip_bends(kind: Kind) -> bool { !kind.jet() || matches!(kind, Kind::Ney | Kind::Kaval) }
+
 impl Bank {
     pub fn load() -> Result<Bank, String> {
         let mut horns = Vec::new();
@@ -418,6 +429,6 @@ impl Bank {
         let params = preset_params(&model.params, model.pitch, pp).unwrap_or_else(|| model.params.clone());
         let brass = matches!(model.kind, Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba);
         let coarse = if brass && model.coarse_ok(2.0) { 2.0 } else { 1.0 };
-        Setup { size: model.pitch + resize, lip_on: !model.kind.jet(), params, chain, transpose, breath_pct, vib, coarse, model }
+        Setup { size: model.pitch + resize, lip_on: lip_bends(model.kind), params, chain, transpose, breath_pct, vib, coarse, model }
     }
 }

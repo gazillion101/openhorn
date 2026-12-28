@@ -138,6 +138,11 @@ struct SettingsView: View {
                     Button("Bluetooth MIDI devices…") { bluetooth = true }
                     LoadLine(meters: engine.meters)
                     Text("The system lists: " + (midi.listed.isEmpty ? "nothing" : midi.listed.joined(separator: ", ")) + ". MIDI messages received: \(midi.received).").font(.footnote).foregroundColor(.secondary)
+                    Picker("Played by", selection: whole(.playedBy)) {
+                        Text("Found out from what it sends").tag(0)
+                        Text("A keyboard").tag(1)
+                        Text("A wind controller").tag(2)
+                    }
                     Picker("Breath from", selection: whole(.breathFrom)) {
                         Text("Breath controller (CC 2)").tag(0)
                         Text("Expression (CC 11)").tag(1)

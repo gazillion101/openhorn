@@ -10,7 +10,7 @@
 use nih_plug::prelude::*;
 use openhorn_rt::bank::Bank;
 use openhorn_rt::control::BreathFrom;
-use openhorn_rt::player::{Core, Loaded, Settings};
+use openhorn_rt::player::{Core, Loaded, PlayedBy, Settings};
 use std::num::NonZeroU32;
 use nih_plug::params::persist::PersistentField;
 use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
@@ -21,6 +21,16 @@ use std::sync::{Arc, Mutex, OnceLock};
 pub(crate) fn bank() -> &'static Bank {
     static B: OnceLock<Bank> = OnceLock::new();
     B.get_or_init(|| Bank::load().expect("the built-in horns and presets"))
+}
+
+#[derive(Enum, PartialEq, Clone, Copy)]
+pub(crate) enum Played {
+    #[name = "Found out from what it sends"]
+    Auto,
+    #[name = "A keyboard"]
+    Keys,
+    #[name = "A wind controller"]
+    Wind,
 }
 
 #[derive(Enum, PartialEq, Clone, Copy)]
@@ -102,6 +112,8 @@ pub(crate) struct HornParams {
     effects: BoolParam,
     #[id = "room"]
     room: FloatParam,
+    #[id = "played_by"]
+    pub(crate) played_by: EnumParam<Played>,
     #[id = "breath_from"]
     breath_from: EnumParam<Breath>,
     #[id = "breath_gain"]
@@ -154,6 +166,7 @@ impl Default for HornParams {
             fine: BoolParam::new("Fine tuning", false),
             effects: BoolParam::new("Effects, EQ and room", true),
             room: FloatParam::new("Room", 1.0, FloatRange::Linear { min: 0.0, max: 2.0 }).with_value_to_string(Arc::new(|v| format!("{:.0} %", v * 100.0))).with_string_to_value(Arc::new(percent)),
+            played_by: EnumParam::new("Played by", Played::Auto),
             breath_from: EnumParam::new("Breath from", Breath::Cc2),
             breath_gain: factor("Breath sensitivity", 0.5, 2.0),
             lip: BoolParam::new("Pitch bend is the lip", true),
@@ -182,6 +195,7 @@ struct Slot {
 fn settings_of(p: &HornParams) -> Settings {
     Settings {
         volume_db: p.volume.value() as f64, written: p.written.value(), transpose: p.transpose.value(), fine: p.fine.value(), effects: p.effects.value(), room: p.room.value() as f64,
+        played_by: match p.played_by.value() { Played::Auto => PlayedBy::Auto, Played::Keys => PlayedBy::Keys, Played::Wind => PlayedBy::Wind },
         breath_from: match p.breath_from.value() { Breath::Cc2 => BreathFrom::Cc2, Breath::Cc11 => BreathFrom::Cc11, Breath::Cc7 => BreathFrom::Cc7, Breath::Pressure => BreathFrom::Pressure },
         breath_gain: p.breath_gain.value() as f64, lip: p.lip.value(), bend_range: p.bend_range.value() as f64,
         emb: [p.emb_pressure.value() as f64, p.emb_opening.value() as f64, p.emb_damping.value() as f64, p.emb_lip.value() as f64],
@@ -344,7 +358,7 @@ mod tests {
     use super::*;
 
     fn settings() -> Settings {
-        Settings { volume_db: 0.0, written: false, transpose: 0, fine: false, effects: true, room: 0.0, breath_from: BreathFrom::Cc2, breath_gain: 1.0, lip: true, bend_range: 2.0, emb: [1.0; 4], keys_breath: 90.0, keys_vibrato: 0.0, keys_lung: 7.0 }
+        Settings { volume_db: 0.0, written: false, transpose: 0, fine: false, effects: true, room: 0.0, played_by: PlayedBy::Auto, breath_from: BreathFrom::Cc2, breath_gain: 1.0, lip: true, bend_range: 2.0, emb: [1.0; 4], keys_breath: 90.0, keys_vibrato: 0.0, keys_lung: 7.0 }
     }
 
     /// The pitch of the last 0.4 s, by autocorrelation, in Hz, and the level (RMS).
@@ -412,7 +426,7 @@ mod tests {
         let x = play(&mut c, &s, 1.0);
         assert!(x[x.len() - 4800..].iter().all(|v| v.abs() < 2e-3));
         c.midi(&s, 0xB0, 2, 80);
-        assert!(c.wind && !c.keys);
+        assert!(c.ctl.wind && !c.ctl.keys);
     }
 
     /// A host at 44.1 kHz or 96 kHz: the same pitch.

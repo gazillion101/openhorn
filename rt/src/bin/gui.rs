@@ -13,7 +13,8 @@ use std::sync::{Arc, Mutex};
 use openhorn_rt::bank::{self, KeyPlayer};
 use openhorn_rt::chain::{self, ChainParams};
 use openhorn_rt::check;
-use openhorn_rt::control::{decode_from, fingered, holes, place, vent, BreathFrom, Event, Kind};
+use openhorn_rt::control::{holes, place, vent, BreathFrom, Kind};
+use openhorn_rt::player::{Controller, PlayedBy};
 use openhorn_rt::engine::{air, Bore, Model, Params, Player, DX};
 use openhorn_rt::voice::Voice;
 
@@ -41,6 +42,8 @@ struct Shared {
     /// Cleared when a wind controller sends breath. kb_vib: vibrato for the keys, 0..100 (50 as fitted); kb_lung: how long one breath lasts, tenths of a second.
     kb_play: std::sync::atomic::AtomicBool,
     kb_vib: AtomicI32,
+    /// Where a keyboard's modulation wheel has put the vibrato, 0..100, until the window takes it (-1: nothing new).
+    kb_wheel: AtomicI32,
     kb_lung: AtomicU32,
     kb_base: AtomicU32,
     volume: AtomicU64,
@@ -61,8 +64,8 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 
 /// One instrument the app offers: its horn, and what is particular to it on screen. The instrument's own panels
 /// (`Panel::of`) are chosen by its kind; the panels after them (effects, EQ, room, audio, about) are the same for all.
-/// Whether the lip (pitch bend) bends the pitch on this instrument: as it was left, else off for the flutes, on for the rest.
-fn lip_of(lip: &std::collections::BTreeMap<String, bool>, id: &str, kind: Kind) -> bool { lip.get(id).copied().unwrap_or(!kind.jet()) }
+/// Whether the lip (pitch bend) bends the pitch on this instrument: as it was left, else as the bank has it (off for the flutes but the ney and the kaval, on for the rest).
+fn lip_of(lip: &std::collections::BTreeMap<String, bool>, id: &str, kind: Kind) -> bool { lip.get(id).copied().unwrap_or(bank::lip_bends(kind)) }
 
 struct Instrument {
     /// Name in the menu, and the word a preset file uses to say it belongs to this instrument ("instrument").
@@ -365,6 +368,7 @@ fn help(label: &str) -> &'static str {
         "reed opening (mm)" => "Gap between reed tip and mouthpiece at rest, set by the lip. A looser lip opens it: louder, brighter, and flatter.",
         "lip damping" => "How strongly the lip damps the reed. More damping gives a darker, steadier tone; less lets the reed ring and squeal.",
         "blowing pressure x" => "Upper register: blowing pressure relative to the lower register.",
+        "aim follows the note (0 = one aim)" => "How the aim moves over the range: the angle above is the one at A4, and is multiplied by (the note's frequency / 440) to this power, between a third and three times. Above 0 the low notes are aimed straighter at the edge (purer) and the high ones further into the hole (more of the octave in the tone); below 0 the other way round.",
         "jet angle (degrees into the hole)" => "Where you aim the air: 0 is straight at the far edge of the hole, positive is down into the hole (rolled in), negative over it. A little off the edge gives the flute its second harmonic; too far and the note stops.",
         "jet travel (part of the note's period)" => "How long the jet takes from the lips to the edge, as a part of the note's period. The player keeps this by moving the lips nearer for higher notes. Larger is flatter and holds the low register; smaller is sharper and overblows.",
         "lip opening height (mm)" => "Height of the slit between the lips. A thinner jet grows faster on its way and saturates sooner: brighter, more edge. A thicker one is rounder and needs more air.",
@@ -383,6 +387,7 @@ fn help(label: &str) -> &'static str {
         "breath noise in the jet" => "Turbulence of the jet: the breathy part of a flute's tone.",
         "blowing pressure at A4 (Pa)" => "Mouth pressure for A4 at a medium breath. The pressure for other notes follows their frequency (about 0.8 Pa per Hz on a real flute).",
         "reed opening x" => "Upper register: reed opening relative to the lower register. Players close up for high notes.",
+        "jet travel x" => "Upper register: the jet's travel from the lips to the edge relative to the lower register. Players bring the lips closer for high notes.",
         "lip damping x" => "Upper register: lip damping relative to the lower register. More holds high notes on pitch but they speak later.",
         "reed resonance (Hz)" => "The reed's own resonance. Lower is darker and more stable; near 3 kHz adds edge.",
         "reed stiffness (MPa/m; real about 10)" => "Pressure needed to close the reed by one metre of travel. Real reeds are near 10. A stiffer reed needs more breath and speaks later.",
@@ -1323,6 +1328,8 @@ impl eframe::App for App {
                         }
                     }
                 });
+                ui.label("The MIDI input is played by");
+                if played_choice(ui) { self.remember() }
                 ui.label("Breath is read from");
                 if breath_choice(ui) { self.remember() }
                 ui.label(egui::RichText::new("Wind controllers differ in how they send the breath; blow, and the one yours sends is marked. The lip (or bite) is read from pitch bend. Without a controller, use the keyboard at the bottom.").small().color(egui::Color32::from_gray(140)));
@@ -1482,7 +1489,7 @@ impl eframe::App for App {
                 }); }
 
                 } else {
-                ui.label(if kind.brass() { "The physical model itself: what the player does, the lips, the air in the bore." } else { "The physical model itself: what the player does, the reed, the air in the bore." });
+                ui.label(if kind.brass() { "The physical model itself: what the player does, the lips, the air in the bore." } else if kind.jet() { "The physical model itself: what the player does, the jet of air, the air in the bore." } else { "The physical model itself: what the player does, the reed, the air in the bore." });
                 if kind == Kind::Saxophone {
                     group(ui, "Reed and mouthpiece");
                     let st = if self.params.reed_strength > 0.0 { self.params.reed_strength } else { 3.0 };
@@ -1510,12 +1517,12 @@ impl eframe::App for App {
                         else if self.params.reed_strength > 0.0 { format!("Reed {:.0} % as stiff as the horn's own; tip opening {:.0} %; mouthpiece moved {} on the cork ({:+.2} cm³ of air) to keep the horn at pitch.", 100.0 / tip, 100.0 * tip, if self.params.cork_dv < 0.0 { "in" } else { "out" }, self.params.cork_dv * 1e6) }
                         else { "The reed and mouthpiece the horn was built with.".to_string() }).small().color(egui::Color32::from_gray(140)));
                 }
-                group(ui, if kind.brass() { "Player (what breath does to the lips)" } else { "Player (what breath does to the reed)" });
+                group(ui, if kind.brass() { "Player (what breath does to the lips)" } else if kind.jet() { "Player (what breath does to the jet)" } else { "Player (what breath does to the reed)" });
                 let p = &mut self.params;
                 ui.label(if p.g_thr > 0.0 { format!("Three anchors: soft (breath {:.0} %), medium ({:.0} %), full (100 %). The note starts to speak at {:.0} %.", p.b_pp * 100.0, p.b_mf * 100.0, p.b_thr * 100.0) } else { format!("Three anchors: soft (breath {:.0} %), medium ({:.0} %), full (100 %).", p.b_pp * 100.0, p.b_mf * 100.0) });
                 egui::Grid::new("player").show(ui, |ui| {
                     ui.label(""); ui.label("soft"); ui.label("medium"); ui.label("full"); ui.end_row();
-                    ui.label("blowing pressure").on_hover_text(if kind.brass() { "Mouth pressure at soft, medium and full breath, as a part of the blowing pressure under Lips. Higher is louder and brighter." } else { help("blowing pressure") });
+                    ui.label("blowing pressure").on_hover_text(if kind.brass() { "Mouth pressure at soft, medium and full breath, as a part of the blowing pressure under Lips. Higher is louder and brighter." } else if kind.jet() { "Mouth pressure at soft, medium and full breath, as a part of the blowing pressure under Jet. Higher is louder and leans to the upper register." } else { help("blowing pressure") });
                     for v in [&mut p.g_pp, &mut p.g_mf, &mut p.g_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.1..=2.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
                     if !kind.brass() {
@@ -1525,9 +1532,11 @@ impl eframe::App for App {
                         if ui.add(egui::DragValue::new(&mut mm).range(0.05..=3.5).speed(0.005).max_decimals(3)).changed() { *v = mm / 1000.0; params_changed = true }
                     }
                     ui.end_row();
+                    if !kind.jet() {        // the lip damps a reed; a jet has none
                     ui.label("lip damping").on_hover_text(help("lip damping"));
                     for v in [&mut p.qr_pp, &mut p.qr_mf, &mut p.qr_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.02..=3.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
+                    }
                     }
                 });
                 if !kind.jet() && !kind.brass() { params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false); }
@@ -1536,8 +1545,12 @@ impl eframe::App for App {
                 if kind != Kind::Duduk && !kind.brass() {       // a duduk has one register; brass has no register vent
                     group(ui, wd.upper);
                     params_changed |= slider(ui, "blowing pressure x", &mut p.vent_g, 0.5..=2.5, false);
-                    params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
-                    params_changed |= slider(ui, "lip damping x", &mut p.vent_qr, 0.3..=12.0, true);
+                    if kind.jet() {
+                        params_changed |= slider(ui, "jet travel x", &mut p.vent_h, 0.2..=1.5, false);
+                    } else {
+                        params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
+                        params_changed |= slider(ui, "lip damping x", &mut p.vent_qr, 0.3..=12.0, true);
+                    }
                 }
                 if kind.brass() {
                     group(ui, "Lips");
@@ -1558,6 +1571,7 @@ impl eframe::App for App {
                     group(ui, "Jet");
                     params_changed |= slider(ui, "blowing pressure at A4 (Pa)", &mut p.pM, 100.0..=1500.0, true);
                     params_changed |= slider(ui, "jet angle (degrees into the hole)", &mut p.jet.angle, -8.0..=8.0, false);
+                    params_changed |= slider(ui, "aim follows the note (0 = one aim)", &mut p.jet.turn, -2.0..=3.0, false);
                     params_changed |= slider(ui, "jet travel (part of the note's period)", &mut p.jet.phase, 0.05..=0.5, false);
                     let (mut h_mm, mut b_mm) = (p.jet.h * 1000.0, p.jet.b * 1000.0);
                     if slider(ui, "lip opening height (mm)", &mut h_mm, 0.3..=2.0, false) { p.jet.h = h_mm / 1000.0; params_changed = true }
@@ -1680,6 +1694,8 @@ impl App {
                 ui.spacing_mut().slider_width = if wide < 900.0 { 90.0 } else { 140.0 };       // a narrow window: shorter sliders, so that the three stay in one row
                 ui.add(egui::Slider::new(&mut self.kb_breath, 10.0..=127.0).text("breath for the keys").fixed_decimals(0)).on_hover_text("How hard the keys blow, by mouse or computer keyboard. A MIDI keyboard's velocity blows softer or harder around this.");
                 if wide < 800.0 { ui.end_row() }                     // a narrow window: the other two sliders on a row of their own
+                let wheel = sh.kb_wheel.swap(-1, Ordering::Relaxed);
+                if wheel >= 0 { self.kb_vib = wheel }
                 ui.add(egui::Slider::new(&mut self.kb_vib, 0..=100).text("vibrato")).on_hover_text("The player's vibrato on a held key: it comes in after a moment and widens as the breath runs out. 0 is a straight tone.");
                 ui.add(egui::Slider::new(&mut self.kb_lung, 2.0..=20.0).text("one breath (s)").fixed_decimals(0)).on_hover_text("How long a held key lasts before the player runs out of air and the note dies away. Louder notes use the air faster. The lungs fill again when all keys are up.");
                 sh.kb_vib.store(self.kb_vib, Ordering::Relaxed);
@@ -1832,7 +1848,7 @@ impl App {
     fn remember(&mut self) {
         let v = serde_json::json!({ "instrument": self.instruments[self.inst].id, "preset": if self.preset == 0 { "" } else { self.presets[self.preset].name.as_str() },
             "lip": self.lip, "volume": self.volume, "bend_range": self.bend_range, "fine": self.fine, "advanced": self.advanced, "scope": self.scope_on, "bare": !self.chain.enabled,
-            "audio_driver": OUT.lock().unwrap().0.clone(), "audio_output": OUT.lock().unwrap().1.clone(), "midi_input": MIDI_WANT.lock().unwrap().clone(), "breath_from": BREATH_IDS[BREATH_FROM.load(Ordering::Relaxed) as usize % 4], "engine_rate": RATE_IDS[ENGINE_RATE.load(Ordering::Relaxed) as usize % 3] }).to_string();
+            "audio_driver": OUT.lock().unwrap().0.clone(), "audio_output": OUT.lock().unwrap().1.clone(), "midi_input": MIDI_WANT.lock().unwrap().clone(), "breath_from": BREATH_IDS[BREATH_FROM.load(Ordering::Relaxed) as usize % 4], "played_by": PLAYED_IDS[PLAYED_BY.load(Ordering::Relaxed) as usize % 3], "engine_rate": RATE_IDS[ENGINE_RATE.load(Ordering::Relaxed) as usize % 3] }).to_string();
         if v == self.remembered { return }
         let _ = std::fs::create_dir_all(format!("{}/..", self.user_dir)).and_then(|_| std::fs::write(format!("{}/../last.json", self.user_dir), &v));
         self.remembered = v;
@@ -2008,7 +2024,7 @@ fn build_stream(sh: &Arc<Shared>, model: &Model, params: &Params, chain: &ChainP
         let (kvib, klung) = (s3.kb_vib.load(Ordering::Relaxed) as f64 / 50.0, s3.kb_lung.load(Ordering::Relaxed) as f64 / 10.0);
         let dt = 1.0 / cfg_rate;
         let reed = voice.has_tongue();
-        if !keys { voice.set_tongue(false) }
+        if !keys { voice.set_tongue(false); kp = KeyPlayer::default() }
         let mut pk = 0.0f64;
         local.clear();
         let vib = s3.vib.load(Ordering::Relaxed) as f64;
@@ -2056,10 +2072,9 @@ fn midi_open(sh: &Arc<Shared>, want: &str, any: bool) -> Result<(Option<midir::M
     // the named input; with no name asked for, any input that is not a loop-back ("Through")
     let found = ports.iter().find(|p| !want.is_empty() && midi.port_name(p).map(|n| n.contains(want)).unwrap_or(false))
         .or_else(|| if any { ports.iter().find(|p| midi.port_name(p).map(|n| !n.contains("Through")).unwrap_or(false)) } else { None }).cloned();
-    // a keyboard sends no breath: until the device has sent breath (CC 2), its held keys blow at a fixed breath
-    let (mut wind, mut down): (bool, Vec<u8>) = (false, Vec::new());
+    // a wind controller blows; a keyboard's keys are played with a breath of their own (player.rs `Controller`)
+    let mut ctl = Controller::new();
     let s2 = sh.clone();
-    let mut state: Option<u8> = None;
     // no instrument connected: the on-screen keyboard still plays
     Ok(match found {
         None => (None, format!("none (no input containing {want:?}): play the keyboard below")),
@@ -2074,40 +2089,20 @@ fn midi_open(sh: &Arc<Shared>, want: &str, any: bool) -> Result<(Option<midir::M
                         if f.is_breath(msg[0] >> 4, msg[1]) && (if msg[0] >> 4 == 13 { msg[1] } else { msg[2] }) > 0 { BREATH_SEEN[i].fetch_add(1, Ordering::Relaxed); }
                     }
                     // what the controller sent, with its time, so that a passage that went wrong can be played again offline (replay)
-                    println!("midi {:.4} {} {} {}", T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64(), msg[0], msg[1], msg[2]);
-                    let ev = decode_from(BreathFrom::ALL[BREATH_FROM.load(Ordering::Relaxed) as usize % 4], msg[0], msg[1], msg[2]);
-                    state = fingered(state, ev);
-                    if !wind {
-                        match ev {
-                            Event::Breath(_) => { wind = true; s2.kb_play.store(false, Ordering::Relaxed) }
-                            Event::NoteOn { .. } | Event::NoteOff { .. } => {
-                                down.retain(|k| *k != msg[1]);
-                                if msg[0] >> 4 == 9 && msg[2] > 0 { down.push(msg[1]) }
-                                match down.last() {
-                                    Some(k) => {
-                                        // velocity blows softer or harder around the keys' breath; a slur (a key under a held one) keeps the breath
-                                        if msg[0] >> 4 == 9 && msg[2] > 0 {
-                                            let base = s2.kb_base.load(Ordering::Relaxed) as f64;
-                                            s2.breath.store((base * (0.45 + 0.75 * msg[2] as f64 / 127.0)).clamp(10.0, 127.0) as u32, Ordering::Relaxed);
-                                        }
-                                        s2.kb_play.store(true, Ordering::Relaxed);
-                                        s2.key.store(*k as u32, Ordering::Relaxed);
-                                    }
-                                    None => s2.breath.store(0, Ordering::Relaxed),
-                                }
-                                return;
-                            }
-                            _ => {}
-                        }
+                    let t = T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64();
+                    println!("midi {t:.4} {} {} {}", msg[0], msg[1], msg[2]);
+                    let before = (ctl.key, ctl.breath, ctl.keys, ctl.wheel, ctl.bend);
+                    ctl.midi(t, PlayedBy::ALL[PLAYED_BY.load(Ordering::Relaxed) as usize % 3], BreathFrom::ALL[BREATH_FROM.load(Ordering::Relaxed) as usize % 4], s2.kb_base.load(Ordering::Relaxed) as f64, msg[0], msg[1], msg[2]);
+                    if ctl.bend != before.4 { s2.bend.store((ctl.bend * 8192.0).round() as i32, Ordering::Relaxed) }
+                    // the on-screen keyboard writes the same places: they are written here when the controller has moved them,
+                    // and at every message of a wind controller, whose breath takes over from any keys
+                    if ctl.wind || (ctl.key, ctl.breath, ctl.keys) != (before.0, before.1, before.2) {
+                        s2.kb_play.store(ctl.keys, Ordering::Relaxed);
+                        s2.breath.store((ctl.breath * 127.0).round() as u32, Ordering::Relaxed);
+                        if let Some(k) = ctl.key { s2.key.store(k as u32, Ordering::Relaxed) }
                     }
-                    match ev {
-                        Event::Breath(v) => { s2.kb_play.store(false, Ordering::Relaxed); s2.breath.store(v as u32, Ordering::Relaxed) }
-                        Event::Bend(v) => s2.bend.store(v as i32, Ordering::Relaxed),
-                        Event::NoteOn { .. } => {
-                            if let Some(k) = state { s2.key.store(k as u32, Ordering::Relaxed) }
-                        }
-                        Event::NoteOff { .. } | Event::Ignored => {}
-                    }
+                    // the modulation wheel moves the keys' vibrato (its slider follows)
+                    if ctl.wheel != before.3 { if let Some(w) = ctl.wheel { s2.kb_wheel.store((w * 100.0).round() as i32, Ordering::Relaxed) } }
                 }
             }, ()).map_err(|e| e.to_string())?;
             (Some(c), name)
@@ -2139,6 +2134,20 @@ static BREATH_FROM: AtomicU32 = AtomicU32::new(0);
 static BREATH_SEEN: [AtomicU32; 4] = [AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0)];
 const BREATH_IDS: [&str; 4] = ["cc2", "cc11", "cc7", "pressure"];
 const BREATH_NAMES: [&str; 4] = ["Breath controller (CC 2)", "Expression (CC 11)", "Volume (CC 7)", "Aftertouch (channel pressure)"];
+/// Who plays the MIDI input (an index into PlayedBy::ALL): found out from what it sends, or told.
+static PLAYED_BY: AtomicU32 = AtomicU32::new(0);
+const PLAYED_IDS: [&str; 3] = ["auto", "keys", "wind"];
+const PLAYED_NAMES: [&str; 3] = ["Found out from what it sends", "A keyboard", "A wind controller"];
+const PLAYED_HELP: [&str; 3] = [
+    "Breath on controller 2 is a wind controller's. On the other sources, breath that comes together with a note is a wind controller's, and a note with no breath is a key.",
+    "Every note is a key struck, played with a breath of its own. Breath that arrives, and pressing into the keys, swell the note; the pedal holds the breath; the modulation wheel sets the vibrato.",
+    "The keys only finger: nothing sounds until it is blown. Also for a breath controller beside a keyboard."];
+/// The choice of who plays, one line each. -> changed
+fn played_choice(ui: &mut egui::Ui) -> bool {
+    let was = PLAYED_BY.load(Ordering::Relaxed); let mut now = was;
+    for (i, name) in PLAYED_NAMES.iter().enumerate() { ui.radio_value(&mut now, i as u32, *name).on_hover_text(PLAYED_HELP[i]); }
+    PLAYED_BY.store(now, Ordering::Relaxed); now != was
+}
 /// The choice of the breath's source, one line each; a source the controller is sending now is marked. -> changed
 fn breath_choice(ui: &mut egui::Ui) -> bool {
     let was = BREATH_FROM.load(Ordering::Relaxed); let mut now = was;
@@ -2170,7 +2179,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (Kind::Duduk, _) => ("Duduk", "duduk", 9 + m.pitch),
             (Kind::Flute, _) => ("Flute", "flute", 12 + m.pitch),
             (Kind::Kaval, _) => ("Kaval", "kaval", 12 + m.pitch),
-            (Kind::Ney, _) => ("Ney", "ney", 12 + m.pitch),
+            (Kind::Ney, _) => ("Persian ney", "ney", 12 + m.pitch),
             (Kind::Quena, _) => ("Quena", "quena", 12 + m.pitch),
             (Kind::Siku, _) => ("Pan flute", "siku", 12 + m.pitch),
             (Kind::Kalyuka, _) => ("Kalyuka set", "kalyuka", 12 + m.pitch),
@@ -2253,7 +2262,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let hold: u32 = arg(&args, "--hold-key").map(|v| v.parse().unwrap()).unwrap_or(255);
     let transpose0 = instruments[start].transpose;
     let sh = Arc::new(Shared {
-        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), breath_pct: AtomicI32::new(100), vib: AtomicI32::new(0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), pad_db: AtomicI32::new(pad_db_of(model.pad_pop)), fine: std::sync::atomic::AtomicBool::new(fine0), lip_on: std::sync::atomic::AtomicBool::new(lip0), kb_play: std::sync::atomic::AtomicBool::new(false), kb_vib: AtomicI32::new(50), kb_lung: AtomicU32::new(70), kb_base: AtomicU32::new(90),
+        breath: AtomicU32::new(0), bend: AtomicI32::new(0), note: AtomicU32::new(255), key: AtomicU32::new(hold), transpose: AtomicI32::new(transpose0), breath_pct: AtomicI32::new(100), vib: AtomicI32::new(0), size: AtomicI32::new(model.pitch), listen: AtomicI32::new(model.listen_deg.round() as i32), buzz: AtomicI32::new(model.membrane.map_or(0, |m| (m.amount * 1000.0).round() as i32)), pad_db: AtomicI32::new(pad_db_of(model.pad_pop)), fine: std::sync::atomic::AtomicBool::new(fine0), lip_on: std::sync::atomic::AtomicBool::new(lip0), kb_play: std::sync::atomic::AtomicBool::new(false), kb_vib: AtomicI32::new(50), kb_wheel: AtomicI32::new(-1), kb_lung: AtomicU32::new(70), kb_base: AtomicU32::new(90),
         volume: AtomicU64::new(volume.to_bits()), bend_range: AtomicU64::new(bend_range.to_bits()), peak: AtomicU64::new(0),
         xruns: AtomicU32::new(0), resets: AtomicU32::new(0), load: AtomicU32::new(0), gaps: AtomicU32::new(0),
         new_chain: Mutex::new(None), new_params: Mutex::new(None), scope: Mutex::new((vec![0.0; SCOPE], 0)),
@@ -2265,6 +2274,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // the breath's source chosen before; never chosen: the app asks once
     let breath_known = last["breath_from"].as_str().and_then(|b| BREATH_IDS.iter().position(|i| *i == b));
     BREATH_FROM.store(breath_known.unwrap_or(0) as u32, Ordering::Relaxed);
+    PLAYED_BY.store(last["played_by"].as_str().and_then(|b| PLAYED_IDS.iter().position(|i| *i == b)).unwrap_or(0) as u32, Ordering::Relaxed);
     let (conn, midi_name) = if any_midi { let w = MIDI_WANT.lock().unwrap().clone(); midi_open(&sh, &w, true)? } else { midi_open(&sh, &want, false)? };
 
     // the output chosen last time; if it is gone (unplugged), the system's own
