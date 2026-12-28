@@ -125,6 +125,12 @@ pub struct Params {
     /// Ours, to confirm: the amounts and the spectrum of the wander. 0: none.
     #[serde(default)]
     pub unsteady: f64,
+    /// The breath that arrives is multiplied by this before the horn is blown (and held at 1): a reed fitted to a
+    /// recording has the recording's loud playing at the top of its range, which a player's breath seldom reaches
+    /// (a preset's "breath_gain" does the same for a preset, and multiplies with this). The fine-tuning table is
+    /// read at the breath as it arrives. 1: as it is.
+    #[serde(default = "one")]
+    pub breath_gain: f64,
     #[serde(default = "one")]
     pub air_law: f64,
     /// Where the lip presses on the reed: the free length from the tip to the lip, as a fraction of the reference

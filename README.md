@@ -208,6 +208,10 @@ Notes outside an instrument's range (`spec/WxControl.agda` `place`)
   and, above the top, the saxophones, oboe and the others keep the octaves.
 
 Instruments (new files; the earlier ones are kept)
+- `tenor_v14`: the tenor's reed, embouchure and sound fitted to three solo tenor recordings by how a line is played
+  (attacks, the spectrum by octave and its spread, air), with register stability in the search's score. Brighter and
+  more open than `tenor_v13`; the breath's air and a slow wander of pitch are part of it. Played "Plain" and "Room"
+  without the saxophone's exciter and EQ. The tenor's other presets keep the reed of `tenor_v13` and sound as before.
 - `alto_v29`: note 67 no longer drops an octave when slurred to. `tenor_v13`: sounding 54 and 55 in tune (they were
   up to 53 cents flat), 47 no longer jumps up, the low notes take more mouthpiece. `clarinet_v2`: breath noise a
   quarter. `flute_v3`, `ney_v3`: half the jet noise (flute) and an even level across the register break.

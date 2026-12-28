@@ -9,7 +9,7 @@ use crate::engine::{Model, NoteEmb, Params};
 pub const HORNS: [(&str, &str, &str, i32); 23] = [
     ("Alto saxophone", "alto", include_str!("../alto_v29.json"), 3),
     ("Soprano saxophone", "soprano", include_str!("../soprano_v7.json"), 10),
-    ("Tenor saxophone", "tenor", include_str!("../tenor_v13.json"), -2),
+    ("Tenor saxophone", "tenor", include_str!("../tenor_v14.json"), -2),
     ("Baritone saxophone", "baritone", include_str!("../baritone_v3.json"), -9),
     ("Clarinet in B flat", "clarinet", include_str!("../clarinet_v2.json"), 10),
     ("Oboe", "oboe", include_str!("../oboe_v1.json"), 12),
