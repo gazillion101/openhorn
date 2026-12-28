@@ -47,7 +47,7 @@
  "rev_size": 0.6,
  "rev_damp": 0.4,
  "dyn_db": 24.66725599035282,
- "name": "Persian ney",
+ "name": "Airy",
  "instrument": "ney",
  "model": {
   "out_lp_hz": 800.0

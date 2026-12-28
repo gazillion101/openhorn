@@ -1,6 +1,6 @@
 //! The plug-in's window: the instrument by family, its presets, what the controller is doing, and the controls.
 //! The pictures of the app (the horn, the mouthpiece, the string instrument) are not here yet.
-use crate::{bank, Breath, HornParams, Meter};
+use crate::{bank, Breath, HornParams, Meter, Played};
 use nih_plug::prelude::*;
 use nih_plug_egui::egui::{self, Color32};
 use nih_plug_egui::{create_egui_editor, widgets::ParamSlider};
@@ -154,6 +154,15 @@ pub fn create(params: Arc<HornParams>, meter: Arc<Meter>) -> Option<Box<dyn Edit
 
                 group(ui, "Wind controller");
                 ui.horizontal(|ui| {
+                    label(ui, LABEL, "Played by");
+                    let now = params.played_by.value().to_index();
+                    egui::ComboBox::from_id_salt("played").width(WIDE - 90.0).selected_text(Played::variants()[now]).show_ui(ui, |ui| {
+                        for (i, name) in Played::variants().iter().enumerate() {
+                            if ui.selectable_label(i == now, *name).clicked() && i != now { set(setter, &params.played_by, Played::from_index(i)) }
+                        }
+                    });
+                });
+                ui.horizontal(|ui| {
                     label(ui, LABEL, "Breath from");
                     let now = params.breath_from.value().to_index();
                     egui::ComboBox::from_id_salt("breath").width(WIDE - 90.0).selected_text(Breath::variants()[now]).show_ui(ui, |ui| {
@@ -168,9 +177,15 @@ pub fn create(params: Arc<HornParams>, meter: Arc<Meter>) -> Option<Box<dyn Edit
 
                 group(ui, "Embouchure");
                 slider(ui, setter, "Blowing pressure", &params.emb_pressure);
-                slider(ui, setter, "Reed opening", &params.emb_opening);
-                slider(ui, setter, "Lip damping", &params.emb_damping);
-                slider(ui, setter, "Lip position", &params.emb_lip);
+                // a flute or a ney has a jet of air and no reed: one control, under its own name
+                let kind = b.horns[horn].model.kind;
+                if kind.jet() {
+                    slider(ui, setter, "Jet travel", &params.emb_opening);
+                } else {
+                    slider(ui, setter, "Reed opening", &params.emb_opening);
+                    slider(ui, setter, "Lip damping", &params.emb_damping);
+                    slider(ui, setter, "Lip position", &params.emb_lip);
+                }
 
                 group(ui, "Keys, played without breath");
                 slider(ui, setter, "Breath", &params.keys_breath);

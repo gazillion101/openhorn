@@ -1,0 +1,97 @@
+{
+ "note": "A Persian ney in C held in the teeth, the mouth around its end (Jet::mouth_v): the horn and the player fitted to a recording of the upper registers (owner's, 2026-12-27; not in the repository), the rest of the range to three other players' recordings, with every note held and slurred with a loose and a tight lip, the owner's own playing over the register change, and an even loudness over the range in the search's cost. The air drifts (Jet::burst). Ours, to confirm: the ney's size (the smallest that has the recording's lowest notes) and the air aimed 8 dB under the recording's floor. Not given its own fine-tuning table. Fitted again the same day after the mouth was corrected (its opening radiates; the jet's speed reaches the edge after its travel time), with nothing but the note sounding added to the cost.",
+ "enabled": true,
+ "enh_drive": 0.0,
+ "enh_drive_breath": 0.0,
+ "enh_wet": 0.0,
+ "enh_hpf_hz": 400.0,
+ "filt_lo_hz": 20000.0,
+ "filt_hi_hz": 20000.0,
+ "filt_curve": 1.0,
+ "filt_q": 0.707,
+ "noise": 0.02,
+ "hpf_hz": 40.0,
+ "eq": [
+  [
+   200.0,
+   0.0,
+   0.7
+  ],
+  [
+   600.0,
+   0.0,
+   1.2
+  ],
+  [
+   1800.0,
+   0.0,
+   1.2
+  ],
+  [
+   3200.0,
+   0.0,
+   1.2
+  ],
+  [
+   6500.0,
+   0.0,
+   0.9
+  ]
+ ],
+ "res_wet": 0.0,
+ "res_fb": 0.0,
+ "gain": 0.729968252642252,
+ "dyn_db": 0.0,
+ "echo_mix": 0.0,
+ "echo_ms": 330.0,
+ "echo_fb": 0.0,
+ "rev_mix": 0.15,
+ "rev_size": 0.6,
+ "rev_damp": 0.4,
+ "name": "Bright, in C",
+ "transpose": 12,
+ "instrument": "ney",
+ "breath_gain": 1.45,
+ "params": {
+  "pM": 791.3337342492227,
+  "g_pp": 0.6175848956091134,
+  "g_mf": 1.0844592962614843,
+  "g_ff": 1.1971179534260226,
+  "H_pp": 0.0013100132487962363,
+  "H_mf": 0.0012724767640470828,
+  "H_ff": 0.0011999811709783555,
+  "vent_h": 0.873787301203983,
+  "vent_g": 1.3890759619003745,
+  "jet": {
+   "h": 0.0006605113991480984,
+   "w_min": 0.003369906179648961,
+   "w_max": 0.015561014570370579,
+   "phase": 0.1567239960233742,
+   "conv": 0.33989148637493133,
+   "growth": 0.21974287589821895,
+   "cut": 0.3089650408305811,
+   "angle": 1.080593827984881,
+   "delta": 5.170150501903919,
+   "vena": 0.48254419947055777,
+   "noise": 0.015201891858897925,
+   "widen": 1.359038862260822,
+   "reach": 0.09965900562898973,
+   "rise": 1.6971771608143056,
+   "balance": 0.32810988728866836,
+   "mouth_v": 4.208959133799082e-06,
+   "mouth_a": 0.0003486163368939958,
+   "mouth_l": 0.003471349057621895,
+   "channel": 0.0,
+   "turn": 0.63032575961393,
+   "swell": 0.5652664099913933,
+   "gust": 1.6126835555491041,
+   "burst": 0.3,
+   "flow": 0.0
+  }
+ },
+ "model": {
+  "out_lp_hz": 13495.404235875902,
+  "hole_nl": 0.6731289311204356,
+  "embouchure_length": 1.0102572325061425
+ }
+}

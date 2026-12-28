@@ -7,7 +7,7 @@
 //! allocates: call it away from the audio thread and, in an app, away from the thread that draws.
 use openhorn_rt::bank::{self, Bank};
 use openhorn_rt::control::BreathFrom;
-use openhorn_rt::player::{make, Core, Loaded, Settings};
+use openhorn_rt::player::{make, Core, Loaded, PlayedBy, Settings};
 use std::cell::UnsafeCell;
 use std::ffi::{c_char, CString};
 use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, Ordering::Relaxed};
@@ -71,11 +71,11 @@ impl Queue {
 }
 
 /// The controls (`oh_app_set`), in the header's order.
-const N_SET: usize = 11;
+const N_SET: usize = 12;
 
 fn defaults() -> [f64; N_SET] {
     let s = Settings::default();
-    [s.volume_db, s.transpose as f64, s.written as u8 as f64, s.room, 0.0, s.breath_gain, s.lip as u8 as f64, s.bend_range, s.keys_breath, s.keys_vibrato, s.keys_lung]
+    [s.volume_db, s.transpose as f64, s.written as u8 as f64, s.room, 0.0, s.breath_gain, s.lip as u8 as f64, s.bend_range, s.keys_breath, s.keys_vibrato, s.keys_lung, 0.0]
 }
 
 pub struct App {
@@ -114,7 +114,7 @@ impl App {
         Settings { volume_db: v(0).clamp(-60.0, 12.0), transpose: v(1).clamp(-36.0, 36.0) as i32, written: v(2) != 0.0, room: v(3).clamp(0.0, 2.0),
                    breath_from: match v(4) as i32 { 1 => BreathFrom::Cc11, 2 => BreathFrom::Cc7, 3 => BreathFrom::Pressure, _ => BreathFrom::Cc2 },
                    breath_gain: v(5).clamp(0.25, 4.0), lip: v(6) != 0.0, bend_range: v(7).clamp(0.0, 12.0), keys_breath: v(8).clamp(10.0, 127.0), keys_vibrato: v(9).clamp(0.0, 2.0),
-                   keys_lung: v(10).clamp(2.0, 20.0), ..d }
+                   keys_lung: v(10).clamp(2.0, 20.0), played_by: match v(11) as i32 { 1 => PlayedBy::Keys, 2 => PlayedBy::Wind, _ => PlayedBy::Auto }, ..d }
     }
 
     /// Make a voice ready at the rate last given; the audio thread takes it at its next block.

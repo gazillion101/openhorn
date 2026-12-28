@@ -1,0 +1,92 @@
+{
+ "note": "A Persian ney in A flat (4 semitones longer than ours; the same fingers sound a major third lower), held in the teeth and blown softly, without the mouth: fitted to a recording of a soft player (owner's, 2026-12-27; not in the repository) as 143 was. The air drifts (Jet::burst); the jet's own flow starts the note (Jet::flow, the share the edge sends inside). Ours, to confirm: the ney's size (the smallest that has the recording's lowest notes) and the air aimed 8 dB under the recording's floor. Not given its own fine-tuning table.",
+ "enabled": true,
+ "enh_drive": 0.0,
+ "enh_drive_breath": 0.0,
+ "enh_wet": 0.0,
+ "enh_hpf_hz": 400.0,
+ "filt_lo_hz": 20000.0,
+ "filt_hi_hz": 20000.0,
+ "filt_curve": 1.0,
+ "filt_q": 0.707,
+ "noise": 0.02,
+ "hpf_hz": 40.0,
+ "eq": [
+  [
+   200.0,
+   0.0,
+   0.7
+  ],
+  [
+   600.0,
+   0.0,
+   1.2
+  ],
+  [
+   1800.0,
+   0.0,
+   1.2
+  ],
+  [
+   3200.0,
+   0.0,
+   1.2
+  ],
+  [
+   6500.0,
+   0.0,
+   0.9
+  ]
+ ],
+ "res_wet": 0.0,
+ "res_fb": 0.0,
+ "gain": 0.729968252642252,
+ "dyn_db": 0.0,
+ "echo_mix": 0.0,
+ "echo_ms": 330.0,
+ "echo_fb": 0.0,
+ "rev_mix": 0.15,
+ "rev_size": 0.6,
+ "rev_damp": 0.4,
+ "name": "Soft, in A flat",
+ "transpose": 8,
+ "instrument": "ney",
+ "breath_gain": 1.45,
+ "params": {
+  "pM": 702.1732677116604,
+  "g_pp": 0.580521992893229,
+  "g_mf": 1.7810254078932106,
+  "g_ff": 0.9577228119763787,
+  "H_pp": 0.0007548092414046301,
+  "H_mf": 0.0007984506159437188,
+  "H_ff": 0.0007630607249333283,
+  "vent_h": 0.8957079923246599,
+  "vent_g": 1.6102916527108007,
+  "jet": {
+   "h": 0.0014314407843145458,
+   "w_min": 0.001499876536473289,
+   "w_max": 0.009572719033243453,
+   "phase": 0.24432666271554446,
+   "conv": 0.29703459697165335,
+   "growth": 0.40103116057299215,
+   "cut": 0.43715506986130476,
+   "angle": 2.2370235244777272,
+   "delta": 4.2062715886900675,
+   "vena": 0.4725650215223659,
+   "noise": 0.1159976580093883,
+   "widen": 0.7149648058843281,
+   "reach": 1.057122685806224,
+   "rise": 1.4999644497772762,
+   "balance": 0.2964356829500263,
+   "turn": 1.886186453795346,
+   "burst": 0.3,
+   "flow": -1.0
+  }
+ },
+ "model": {
+  "out_lp_hz": 473.52849417594905,
+  "hole_nl": 0.5272960336335576,
+  "embouchure_length": 1.0
+ },
+ "resize": -4
+}

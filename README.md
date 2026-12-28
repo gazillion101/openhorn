@@ -113,6 +113,14 @@ it the engine is in double precision and matches the Python reference to roundin
 The GUI listens on a MIDI input if there is one (choose it on the Audio tab). Breath is read from CC 2 and the lip
 from pitch bend, as a WX5 sends them, unless another breath source is chosen there. Without a controller, play the
 keyboard at the bottom of the window with the mouse or the computer keys.
+A MIDI keyboard plays too (`rt/src/player.rs` `Controller`, the same in the app, the plug-in and on the phone): a note
+that comes with no breath is a key struck, played with a breath of its own, harder the harder it is struck; the last key
+held sounds, and a key pressed before the last is let go is slurred. Pressing into the keys (channel pressure) swells the
+note, the sustain pedal holds the breath (keys let go sound on, the next key is slurred), and the modulation wheel sets
+the vibrato. Breath on controller 2 is always a wind controller's: from its first message the keys only finger. On the
+other breath sources, which a keyboard sends too, breath that comes together with a note (within 30 ms) or with no key
+sounding takes over, and a note with no breath is a key again. Or say which it is (Audio tab, "The MIDI input is played
+by"; in the plug-in and on the phone, "Played by"): a keyboard, a wind controller, or found out as above.
 `chain_natural.json` switches the effects off, apart from a little room reverb. `alto_v14.json` is the last
 straight-cone model, for comparison.
 
