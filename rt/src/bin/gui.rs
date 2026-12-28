@@ -64,8 +64,8 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 
 /// One instrument the app offers: its horn, and what is particular to it on screen. The instrument's own panels
 /// (`Panel::of`) are chosen by its kind; the panels after them (effects, EQ, room, audio, about) are the same for all.
-/// Whether the lip (pitch bend) bends the pitch on this instrument: as it was left, else off for the flutes, on for the rest.
-fn lip_of(lip: &std::collections::BTreeMap<String, bool>, id: &str, kind: Kind) -> bool { lip.get(id).copied().unwrap_or(!kind.jet()) }
+/// Whether the lip (pitch bend) bends the pitch on this instrument: as it was left, else as the bank has it (off for the flutes but the ney and the kaval, on for the rest).
+fn lip_of(lip: &std::collections::BTreeMap<String, bool>, id: &str, kind: Kind) -> bool { lip.get(id).copied().unwrap_or(bank::lip_bends(kind)) }
 
 struct Instrument {
     /// Name in the menu, and the word a preset file uses to say it belongs to this instrument ("instrument").
@@ -385,6 +385,7 @@ fn help(label: &str) -> &'static str {
         "breath noise in the jet" => "Turbulence of the jet: the breathy part of a flute's tone.",
         "blowing pressure at A4 (Pa)" => "Mouth pressure for A4 at a medium breath. The pressure for other notes follows their frequency (about 0.8 Pa per Hz on a real flute).",
         "reed opening x" => "Upper register: reed opening relative to the lower register. Players close up for high notes.",
+        "jet travel x" => "Upper register: the jet's travel from the lips to the edge relative to the lower register. Players bring the lips closer for high notes.",
         "lip damping x" => "Upper register: lip damping relative to the lower register. More holds high notes on pitch but they speak later.",
         "reed resonance (Hz)" => "The reed's own resonance. Lower is darker and more stable; near 3 kHz adds edge.",
         "reed stiffness (MPa/m; real about 10)" => "Pressure needed to close the reed by one metre of travel. Real reeds are near 10. A stiffer reed needs more breath and speaks later.",
@@ -1486,7 +1487,7 @@ impl eframe::App for App {
                 }); }
 
                 } else {
-                ui.label(if kind.brass() { "The physical model itself: what the player does, the lips, the air in the bore." } else { "The physical model itself: what the player does, the reed, the air in the bore." });
+                ui.label(if kind.brass() { "The physical model itself: what the player does, the lips, the air in the bore." } else if kind.jet() { "The physical model itself: what the player does, the jet of air, the air in the bore." } else { "The physical model itself: what the player does, the reed, the air in the bore." });
                 if kind == Kind::Saxophone {
                     group(ui, "Reed and mouthpiece");
                     let st = if self.params.reed_strength > 0.0 { self.params.reed_strength } else { 3.0 };
@@ -1514,12 +1515,12 @@ impl eframe::App for App {
                         else if self.params.reed_strength > 0.0 { format!("Reed {:.0} % as stiff as the horn's own; tip opening {:.0} %; mouthpiece moved {} on the cork ({:+.2} cm³ of air) to keep the horn at pitch.", 100.0 / tip, 100.0 * tip, if self.params.cork_dv < 0.0 { "in" } else { "out" }, self.params.cork_dv * 1e6) }
                         else { "The reed and mouthpiece the horn was built with.".to_string() }).small().color(egui::Color32::from_gray(140)));
                 }
-                group(ui, if kind.brass() { "Player (what breath does to the lips)" } else { "Player (what breath does to the reed)" });
+                group(ui, if kind.brass() { "Player (what breath does to the lips)" } else if kind.jet() { "Player (what breath does to the jet)" } else { "Player (what breath does to the reed)" });
                 let p = &mut self.params;
                 ui.label(if p.g_thr > 0.0 { format!("Three anchors: soft (breath {:.0} %), medium ({:.0} %), full (100 %). The note starts to speak at {:.0} %.", p.b_pp * 100.0, p.b_mf * 100.0, p.b_thr * 100.0) } else { format!("Three anchors: soft (breath {:.0} %), medium ({:.0} %), full (100 %).", p.b_pp * 100.0, p.b_mf * 100.0) });
                 egui::Grid::new("player").show(ui, |ui| {
                     ui.label(""); ui.label("soft"); ui.label("medium"); ui.label("full"); ui.end_row();
-                    ui.label("blowing pressure").on_hover_text(if kind.brass() { "Mouth pressure at soft, medium and full breath, as a part of the blowing pressure under Lips. Higher is louder and brighter." } else { help("blowing pressure") });
+                    ui.label("blowing pressure").on_hover_text(if kind.brass() { "Mouth pressure at soft, medium and full breath, as a part of the blowing pressure under Lips. Higher is louder and brighter." } else if kind.jet() { "Mouth pressure at soft, medium and full breath, as a part of the blowing pressure under Jet. Higher is louder and leans to the upper register." } else { help("blowing pressure") });
                     for v in [&mut p.g_pp, &mut p.g_mf, &mut p.g_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.1..=2.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
                     if !kind.brass() {
@@ -1529,9 +1530,11 @@ impl eframe::App for App {
                         if ui.add(egui::DragValue::new(&mut mm).range(0.05..=3.5).speed(0.005).max_decimals(3)).changed() { *v = mm / 1000.0; params_changed = true }
                     }
                     ui.end_row();
+                    if !kind.jet() {        // the lip damps a reed; a jet has none
                     ui.label("lip damping").on_hover_text(help("lip damping"));
                     for v in [&mut p.qr_pp, &mut p.qr_mf, &mut p.qr_ff] { params_changed |= ui.add(egui::DragValue::new(v).range(0.02..=3.0).speed(0.005).max_decimals(3)).changed() }
                     ui.end_row();
+                    }
                     }
                 });
                 if !kind.jet() && !kind.brass() { params_changed |= slider(ui, "lip position on the reed", &mut p.lip_pos, 0.5..=1.5, false); }
@@ -1540,8 +1543,12 @@ impl eframe::App for App {
                 if kind != Kind::Duduk && !kind.brass() {       // a duduk has one register; brass has no register vent
                     group(ui, wd.upper);
                     params_changed |= slider(ui, "blowing pressure x", &mut p.vent_g, 0.5..=2.5, false);
-                    params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
-                    params_changed |= slider(ui, "lip damping x", &mut p.vent_qr, 0.3..=12.0, true);
+                    if kind.jet() {
+                        params_changed |= slider(ui, "jet travel x", &mut p.vent_h, 0.2..=1.5, false);
+                    } else {
+                        params_changed |= slider(ui, "reed opening x", &mut p.vent_h, 0.2..=1.5, false);
+                        params_changed |= slider(ui, "lip damping x", &mut p.vent_qr, 0.3..=12.0, true);
+                    }
                 }
                 if kind.brass() {
                     group(ui, "Lips");
@@ -2165,7 +2172,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (Kind::Duduk, _) => ("Duduk", "duduk", 9 + m.pitch),
             (Kind::Flute, _) => ("Flute", "flute", 12 + m.pitch),
             (Kind::Kaval, _) => ("Kaval", "kaval", 12 + m.pitch),
-            (Kind::Ney, _) => ("Ney", "ney", 12 + m.pitch),
+            (Kind::Ney, _) => ("Persian ney", "ney", 12 + m.pitch),
             (Kind::Quena, _) => ("Quena", "quena", 12 + m.pitch),
             (Kind::Siku, _) => ("Pan flute", "siku", 12 + m.pitch),
             (Kind::Kalyuka, _) => ("Kalyuka set", "kalyuka", 12 + m.pitch),

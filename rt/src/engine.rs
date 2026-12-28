@@ -502,6 +502,16 @@ pub struct Jet {
     /// above 16 dB, owner's recording, 2026-12-26). Ours, to confirm: the power law. 0: the same part at every speed.
     #[serde(default)]
     pub gust: f64,
+    /// The air is not a steady hiss: its level drifts. In a soft Persian ney held in the teeth the sound above 2.5 kHz
+    /// (air, hardly any harmonics) strays from what the tone's level would give by 4.6 dB (rms) when smoothed over a
+    /// quarter of a second, and by no more than a steady noise does from one 21 ms frame to the next (owner, of a fit
+    /// with a steady noise: "in the original the noise is NOT steady. In our model it is constant"; of a first
+    /// form of this that moved within 4 and 40 ms: "the noise is very harsh"; 2026-12-27). Here the turbulence's
+    /// strength is a slow random walk held around 1: two parts, one keeping its value some 0.25 s and one some
+    /// 1.2 s, as the exponent of this many nepers (rms), the mean left where it was. Ours, to confirm: the form and
+    /// the two times; what moves it in a player (the lips, the aim) is not modelled. 0: a steady noise.
+    #[serde(default)]
+    pub burst: f64,
     /// Effective distance between the two sources at the edge, as a factor on (4 / pi) sqrt(2 h W).
     pub delta: f64,
     /// Vena contracta of the flow separating at the edge (vortex shedding loss).
@@ -540,13 +550,25 @@ pub struct Jet {
     /// window and the tube (2/3: a Poiseuille profile leaving a long windway). When the breath comes on, the rising
     /// flow raises the pressure under the window and sets the tube ringing before the jet's wave has grown: the start
     /// of a recorder's note (Verge 1995, ch. 3; Ernoult 2016, eq. 4.4-4.9). 0: off.
+    /// Below 0: a jet blown from the lips across an open hole (a flute, a ney) has no windway to say what part of it
+    /// goes in. There the part is the one the edge sends inside with the jet at rest, which the model has already:
+    /// the edge splits the jet by where its centre stands against it (the tanh of the drive below), and at rest the
+    /// centre is off the edge by the lip-to-edge distance times the tangent of the aim; so half of (1 + tanh(that
+    /// offset / the jet's half-width)) of the jet's flow enters, about 0.8 to 1 for an aim of 3 degrees into the
+    /// hole. The alternating part of that split is the drive itself (two sources `delta` apart); this is the
+    /// part that does not alternate, and it only acts while the jet's speed changes: when the breath comes on.
+    /// Without it a flute's note had to grow from the turbulence alone and began 35 to 45 dB under itself, 20 to
+    /// 45 ms before it was heard (owner, 2026-12-27, of every instrument: the starts are late; "What's the physics
+    /// here?!"). Ours, to confirm (2026-12-27): that the share at rest is the right one for the pulse, and the
+    /// mouth (`mouth_v`), which still takes the whole jet: the share entering the pipe is not taken off it there,
+    /// so this must stay 0 with a mouth.
     #[serde(default)]
     pub flow: f64,
 }
 
 impl Default for Jet {
     fn default() -> Jet {
-        Jet { h: 1.0e-3, b: 10.0e-3, widen: 0.0, rise: 1.0, balance: 0.0, w_min: 3.0e-3, reach: 0.0, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02, lag: 0.0, hp: 0.0, focus: 0.0, channel: 0.0, flow: 0.0, smooth: 0.0, steep: 0.0, turn: 0.0, mouth_v: 0.0, mouth_a: 0.0, mouth_l: 0.0, swell: 0.0, gust: 0.0 }
+        Jet { h: 1.0e-3, b: 10.0e-3, widen: 0.0, rise: 1.0, balance: 0.0, w_min: 3.0e-3, reach: 0.0, w_max: 12.0e-3, phase: 0.2, conv: 0.4, growth: 0.4, cut: 0.3, angle: 2.0, delta: 1.0, vena: 0.6, noise: 0.02, lag: 0.0, hp: 0.0, focus: 0.0, channel: 0.0, flow: 0.0, smooth: 0.0, steep: 0.0, turn: 0.0, mouth_v: 0.0, mouth_a: 0.0, mouth_l: 0.0, swell: 0.0, gust: 0.0, burst: 0.0 }
     }
 }
 
@@ -1042,9 +1064,17 @@ pub struct Engine {
     /// The mouth around the blown end (Jet::mouth_v): its pressure, Pa, and the flow out under the lip, m^3/s.
     m_p: f64,
     m_q: f64,
+    /// The part of that flow carried by the opening's own air (the rest passes as the sound it radiates).
+    m_qm: f64,
     /// The jet's speed averaged over some 20 ms, and the swelling it left the lips with, sample by sample (Jet::swell).
     e_ubar: f64,
+    /// The air's drift (Jet::burst): its own random numbers, and the two parts of the walk.
+    b_rs: i64,
+    b_fast: f64,
+    b_slow: f64,
     e_hist_b: Vec<f64>,
+    /// The jet's speed as it left the lips, sample by sample: with a mouth around the edge it reaches the edge later.
+    e_hist_uj: Vec<f64>,
     e_lp: [f64; 2],
     e_hp: [f64; 2],
     e_bp: [f64; 2],
@@ -1320,8 +1350,13 @@ impl Engine {
             e_qj: 0.0,
             m_p: 0.0,
             m_q: 0.0,
+            m_qm: 0.0,
             e_ubar: 0.0,
+            b_rs: 987654321,
+            b_fast: 0.0,
+            b_slow: 0.0,
             e_hist_b: vec![0.0; if m.embouchure.is_some() { 4096 } else { 0 }],
+            e_hist_uj: vec![0.0; if m.embouchure.is_some() { 4096 } else { 0 }],
             e_lp: [0.0; 2],
             e_hp: [0.0; 2],
             e_bp: [0.0; 2],
@@ -1762,7 +1797,11 @@ impl Engine {
             // pressure asked for (Params::pM times the breath's g) is that of A4
             let mouth = j.mouth_v > 0.0 && j.mouth_a > 0.0 && j.mouth_l > 0.0;
             // in the mouth the jet is blown against the pressure standing around the edge
-            let pj = if mouth { (d.pm * self.jm[0] - self.m_p).max(0.0) } else { (d.pm * self.jm[0]).max(0.0) };
+            // (no more than twice the blowing pressure: the mouth's own pressure can help the jet along or hold it back, but
+            // without breath there is no jet. Without this bound a pressure swinging below zero in the mouth drew a jet
+            // by itself and the low notes went on sounding after the breath had stopped; owner, 2026-12-27: "I am not
+            // blowing, but it generates noise")
+            let pj = if mouth { let pb = (d.pm * self.jm[0]).max(0.0); (pb - self.m_p).clamp(0.0, 2.0 * pb) } else { (d.pm * self.jm[0]).max(0.0) };
             let uj = if j.channel > 0.0 {
                 self.e_uj = (self.e_uj + self.dt * (pj - 0.5 * self.rho * self.e_uj * self.e_uj) / (self.rho * j.channel)).max(0.0);
                 self.e_uj
@@ -1772,12 +1811,18 @@ impl Engine {
                 self.e_ubar += (uj - self.e_ubar) * (self.dt / 0.02).min(1.0);
                 self.e_hist_b[self.e_pos] = if self.e_ubar > 1.0 { j.swell * j.h * ((uj - self.e_ubar) / self.e_ubar).clamp(-0.5, 0.5) } else { 0.0 };
             }
+            if mouth { self.e_hist_uj[self.e_pos] = uj }
             let mut drive = 0.0;
             let mut kick = 0.0;
-            if j.flow > 0.0 {
+            if j.flow != 0.0 {
                 // the jet's own flow, fed in under the window: as a pressure in the window's branch it is the
-                // window's inertance times the flow's rate of change
-                let qj = j.flow * uj * j.h * j.b;
+                // window's inertance times the flow's rate of change. Below 0: the part of the jet that the edge
+                // sends inside as it stands at rest (see Jet::flow)
+                let share = if j.flow > 0.0 { j.flow } else if uj > 1.0 {
+                    let w0 = ((j.phase * (d.h / 1.0e-3) * d.lip_pos / self.jet_f - j.lag).max(0.0) * j.conv * uj).clamp(self.jm[1], j.w_max);
+                    0.5 * (1.0 + (w0 * self.jm[3] / (0.4 * j.h)).tanh())
+                } else { 0.0 };
+                let qj = share * uj * j.h * j.b;
                 kick = -self.e_l * (qj - self.e_qj) / self.dt;
                 self.e_qj = qj;
             }
@@ -1872,15 +1917,38 @@ impl Engine {
                     bj = (bj + (j.growth * (2.0 / 3.0) * w / j.h).exp() * (a + (b - a) * sf)).clamp(0.25 * bj, 3.0 * bj);
                 }
                 let bw = self.jm[2];     // up to 2.2 times the width; never narrower than `b`
-                let mut q = bw * bj * uj * ((eta - w * self.jm[3]) / bj).tanh();
+                // The air that meets the edge now left the lips the jet's own travel time ago (the lip-to-edge distance
+                // over its speed). In the open air the speed only follows the breath and that fraction of a
+                // millisecond does not matter. With a mouth around the edge the speed follows the mouth's pressure,
+                // and taken at once it closed a loop with no delay in it: the mouth's own resonance (some 5 kHz) rang
+                // 40 to 50 dB over the note, a whistle (owner, 2026-12-27: "75 goes into autooscillations").
+                let uq = if mouth {
+                    let du = (w / uj / self.dt).min((len - 2) as f64);
+                    let (ui, uf) = (du.floor() as usize, du - du.floor());
+                    let (a, b) = (self.e_hist_uj[at(ui)], self.e_hist_uj[at(ui + 1)]);
+                    a + (b - a) * uf
+                } else { uj };
+                let mut q = bw * bj * uq * ((eta - w * self.jm[3]) / bj).tanh();
                 if let Some(vb) = pair_b {
                     // not physics: between two harmonics each drives half of the jet on its own, so that neither puts the other out
                     let eta_b = (j.growth * w / j.h).exp() * (j.h / uj) * vb;
-                    q = 0.6 * q + 0.6 * bw * bj * uj * ((eta_b - w * self.jm[3]) / bj).tanh();
+                    q = 0.6 * q + 0.6 * bw * bj * uq * ((eta_b - w * self.jm[3]) / bj).tanh();
                 }
                 if j.noise > 0.0 {
                     self.rs = (self.rs * 1103515245 + 12345) % 2147483648;
-                    q += bw * bj * uj * j.noise * if j.gust == 0.0 { 1.0 } else { (uj * j.h / 1.5e-2).powf(j.gust).clamp(0.1, 10.0) } * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
+                    let burst = if j.burst > 0.0 {
+                        let mut step = |z: &mut f64, tau: f64| {
+                            self.b_rs = (self.b_rs * 1103515245 + 12345) % 2147483648;
+                            let k = (self.dt / tau).min(1.0);
+                            *z += -*z * k + (2.0 * k).sqrt() * (self.b_rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
+                        };
+                        let (mut zf, mut zs) = (self.b_fast, self.b_slow);
+                        step(&mut zf, 0.25);
+                        step(&mut zs, 1.2);
+                        (self.b_fast, self.b_slow) = (zf, zs);
+                        (j.burst * (zf + zs) * std::f64::consts::FRAC_1_SQRT_2 - 0.5 * j.burst * j.burst).exp().min(8.0)
+                    } else { 1.0 };
+                    q += burst * bw * bj * uq * j.noise * if j.gust == 0.0 { 1.0 } else { (uj * j.h / 1.5e-2).powf(j.gust).clamp(0.1, 10.0) } * (self.rs as f64 / 1073741824.0 - 1.0) * 1.7320508075688772;
                 }
                 let dd = j.delta * (4.0 / PI) * (2.0 * j.h * w).sqrt();
                 drive = self.rho * dd / self.e_area * (q - self.e_q) / self.dt;
@@ -1895,7 +1963,17 @@ impl Engine {
                 // it out (its air's inertia, the loss of the flow separating at it, and the radiation loss a hole has)
                 self.e_u += self.dt * (pn - self.m_p + drive + kick + self.probe_pe - loss) / self.e_l;
                 let vl = self.m_q / j.mouth_a;
-                self.m_q += self.dt * ((self.m_p - 0.5 * self.rho * vl * vl.abs()) / (self.rho * j.mouth_l / j.mouth_a) - self.a_lo / (j.mouth_a / PI).sqrt() * self.m_q);
+                // The opening radiates: the sound it sends out is energy the mouth loses, the more the higher the
+                // frequency (a resistance rho w^2 / (4 pi c) for an opening in the open, in series with its air's
+                // inertia). Here as a resistance across that inertia, R = 4 pi c rho (l / S)^2, which is the same
+                // loss as long as the inertia's own reactance is under R. Without it the mouth and its opening
+                // were a resonator with next to no loss (only the flat loss below) and the jet made it whistle at
+                // its own resonance, some 5 kHz, over the note (owner, 2026-12-27: "75 goes into autooscillations");
+                // with it the resonance has a quality factor of 2 or 3, as an opening that size must.
+                let pd = self.m_p - 0.5 * self.rho * vl * vl.abs();
+                let lm = j.mouth_l / j.mouth_a;
+                self.m_qm += self.dt * (pd / (self.rho * lm) - self.a_lo / (j.mouth_a / PI).sqrt() * self.m_qm);
+                self.m_q = self.m_qm + pd / (4.0 * PI * self.c * self.rho * lm * lm);
                 self.m_p += self.dt * self.rho * self.c * self.c / j.mouth_v * (self.e_u + uj * j.h * self.jm[2] - self.m_q);
                 self.m_q
             } else {
@@ -2165,8 +2243,12 @@ impl Engine {
         self.e_qj = 0.0;
         self.m_p = 0.0;
         self.m_q = 0.0;
+        self.m_qm = 0.0;
         self.e_ubar = 0.0;
+        self.b_fast = 0.0;
+        self.b_slow = 0.0;
         self.e_hist_b.iter_mut().for_each(|x| *x = 0.0);
+        self.e_hist_uj.iter_mut().for_each(|x| *x = 0.0);
         self.e_lp = [0.0; 2];
         self.e_hp = [0.0; 2];
         self.e_bp = [0.0; 2];

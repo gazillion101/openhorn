@@ -177,9 +177,15 @@ pub fn create(params: Arc<HornParams>, meter: Arc<Meter>) -> Option<Box<dyn Edit
 
                 group(ui, "Embouchure");
                 slider(ui, setter, "Blowing pressure", &params.emb_pressure);
-                slider(ui, setter, "Reed opening", &params.emb_opening);
-                slider(ui, setter, "Lip damping", &params.emb_damping);
-                slider(ui, setter, "Lip position", &params.emb_lip);
+                // a flute or a ney has a jet of air and no reed: one control, under its own name
+                let kind = b.horns[horn].model.kind;
+                if kind.jet() {
+                    slider(ui, setter, "Jet travel", &params.emb_opening);
+                } else {
+                    slider(ui, setter, "Reed opening", &params.emb_opening);
+                    slider(ui, setter, "Lip damping", &params.emb_damping);
+                    slider(ui, setter, "Lip position", &params.emb_lip);
+                }
 
                 group(ui, "Keys, played without breath");
                 slider(ui, setter, "Breath", &params.keys_breath);

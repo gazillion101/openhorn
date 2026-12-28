@@ -13,6 +13,7 @@ def as_app(m0, p):
         else: m["params"][k] = v / r if (k.startswith("H_") or k == "wid") else v * r if k in ("fr", "k_reed") else v
     for k in ("out_lp_hz", "hole_nl", "note_voicing", "tune", "fine_breaths", "fine_cents"):
         if k in (p.get("model") or {}): m[k] = p["model"][k]
+    if "embouchure_length" in (p.get("model") or {}) and m.get("embouchure"): m["embouchure"]["length"] *= min(max(p["model"]["embouchure_length"], 0.5), 1.5)      # bank.rs preset_model
     return m
 def harmonics(X, df, f0, K=10):
     out = np.full((len(X), K), np.nan)
