@@ -16,7 +16,7 @@ p.update(name=name, instrument=inst, enh_drive=0.0, enh_drive_breath=0.0, enh_we
 p["breath_gain"] = 1.45      # the line is played on breath 60..124 (match.line); a player's is mostly 30..70 (app logs, 2026-12-07)
 if M.SIZE: p["resize"] = int(M.SIZE[1]) - m0.get("pitch", 0)      # the app scales the horn by this (gui.rs)
 for where, sub in (("j", "jet"), ("l", "lips")):      # the fitted values only: the app lays them over the horn's own jet or lips
-    ks = [kk for k, w, _, _ in O.SPACE if w == where for kk in (("w_min", "w_max") if k == "w" else (k,))]
+    ks = [kk for k, w, _, _ in O.SPACE if w.lower() == where for kk in (("w_min", "w_max") if k == "w" else (k,))]
     if ks: p["params"][sub] = {k: m["params"][sub][k] for k in ks}
 # single notes get their own embouchure where the fitted one does not make them speak (the vent changeover)
 import embouchure as E
@@ -24,6 +24,6 @@ m["note_voicing"] = []; table, before, after = E.fit(m, LOW, HIGH, W); p["model"
 t0, _, _ = E.fit(m0, LOW, HIGH, W, log=lambda x: print("the horn as built, " + x))
 # the whole line, effects off, and through the preset's own (empty) effects
 ev = J.events(b); full = O.Job(recording, rec, model, W, len(rec["f0"]) * rec["hop"] / rec["fs"] - 0.1, LOW, HIGH)
-print("whole line, as built: %.2f dB" % full.run(np.array([np.log(1 / lo) / np.log(hi / lo) for _, _, lo, hi in O.SPACE]), "fa")[1]["dist"], end=""); full.voicing = table; c, i = full.run(np.array(best["x"]), "fb"); print("; fitted: %.2f dB" % i["dist"], {k: round(v, 3) for k, v in i.items()})
+print("whole line, as built: %.2f dB" % full.run(O.start(O.SPACE, m0), "fa")[1]["dist"], end=""); full.voicing = table; c, i = full.run(np.array(best["x"]), "fb"); print("; fitted: %.2f dB" % i["dist"], {k: round(v, 3) for k, v in i.items()})
 y, fs = sf.read(f"{W}/ofb.wav"); pk = float(np.abs(y).max()); print("bare peak %.3f rms %.3f" % (pk, np.sqrt((y ** 2).mean())))
 print("factors", {k: round(v, 2) for k, v in best["factors"].items()})
