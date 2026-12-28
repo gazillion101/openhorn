@@ -670,3 +670,23 @@ fn string_file_with_another_tuning_is_refused() {
     m.strings.pop();
     assert!(!m.valid());
 }
+
+/// A preset that names a setup of its horn is played on that setup: the tenor's "dark" is tenor_v13's reed, player and
+/// per-note embouchure on the same tube, and the horn as its file has it is left alone for the presets that name none.
+#[test]
+fn a_preset_takes_its_horns_named_setup() {
+    let bank = openhorn_rt::bank::Bank::load().unwrap();
+    let old = Model::parse(include_str!("../tenor_v13.json"), "tenor_v13").unwrap();
+    let new = Model::parse(include_str!("../tenor_v14.json"), "tenor_v14").unwrap();
+    let dark = openhorn_rt::bank::with_setup(&new, "dark");
+    assert_eq!(dark.params, Params { air: 0.0, unsteady: 0.0, breath_gain: 1.0, ..old.params.clone() });
+    assert!(dark.note_voicing == old.note_voicing && dark.fine_cents == old.fine_cents && dark.out_lp_hz == old.out_lp_hz && dark.hole_nl == old.hole_nl);
+    // the presets fitted to a player are played on it, each with its own reed on top
+    let tenor = bank.horns.iter().position(|h| h.id == "tenor").unwrap();
+    for name in ["Rock", "Sonny Rollins", "Coleman Hawkins", "Breathy"] { assert!(bank.presets.iter().any(|p| p.inst == tenor && p.name == name && p.setup == "dark"), "{name}") }
+    let room = bank.setup(bank.find("Tenor saxophone: Room").expect("the tenor's Room"));
+    assert_eq!(room.params, new.params);
+    assert!(room.model.note_voicing == new.note_voicing && room.model.fine_cents == new.fine_cents);
+    // a setup the horn does not have: the horn as it is
+    assert!(openhorn_rt::bank::with_setup(&new, "none such").params == new.params);
+}

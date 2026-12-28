@@ -69,20 +69,7 @@
   "vent_h": 1.45,
   "vent_qr": 0.66,
   "vent_g": 1.2,
-  "reed_noise": 0.027087484619493448,
-  "a_phys": 1.8227775754634654,
-  "air": 0.0,
-  "b_mf": 0.65,
-  "b_pp": 0.36,
-  "b_thr": 0.16,
-  "breath_gain": 1.0,
-  "g_thr": 0.36,
-  "lip_palm": 0.75,
-  "low_below": 57,
-  "low_g": 0.8,
-  "low_h": 1.0,
-  "low_qr": 1.0,
-  "unsteady": 0.0
+  "reed_noise": 0.027087484619493448
  },
  "model": {
   "out_lp_hz": 6431.007534337136,
@@ -442,8 +429,7 @@
     4.0,
     9.0
    ]
-  ],
-  "tune": []
+  ]
  },
  "breath_gain": 1.45,
  "lvl_db": [
@@ -460,5 +446,6 @@
   -0.27
  ],
  "swell_hz": 864,
- "swell_db": 23.9
+ "swell_db": 23.9,
+ "setup": "dark"
 }

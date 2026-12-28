@@ -95,6 +95,8 @@ struct Preset {
     /// The horn's own values a preset may set: "out_lp_hz" (how dark it is heard), "hole_nl" (loss at the holes) and
     /// "note_voicing" (single notes' own embouchure).
     model: serde_json::Value,
+    /// The horn's setup this preset is played on ("setup": another mouthpiece, reed and player on the same tube; empty: the horn as its file has it).
+    setup: String,
     inst: Option<usize>,
 }
 
@@ -1794,8 +1796,8 @@ impl App {
         self.breath_pct = pr.breath_pct;
         self.vib = pr.vib;
         sh.vib.store(self.vib, Ordering::Relaxed);
-        let model = bank::preset_model(&self.instruments[i].model, &pr.model);
-        if i != self.inst || model.out_lp_hz != self.model.out_lp_hz || model.hole_nl != self.model.hole_nl || model.note_voicing != self.model.note_voicing || model.tune != self.model.tune || model.fine_cents != self.model.fine_cents || model.fine_breaths != self.model.fine_breaths {
+        let model = bank::preset_model(&bank::with_setup(&self.instruments[i].model, &pr.setup), &pr.model);
+        if i != self.inst || model.params != self.params0 || model.out_lp_hz != self.model.out_lp_hz || model.hole_nl != self.model.hole_nl || model.note_voicing != self.model.note_voicing || model.tune != self.model.tune || model.fine_cents != self.model.fine_cents || model.fine_breaths != self.model.fine_breaths {
             self.inst = i;
             self.model = model;
             self.model_path = self.instruments[i].path.clone();
@@ -1863,7 +1865,7 @@ impl App {
             .and_then(|_| serde_json::to_string_pretty(&v).map_err(|e| e.to_string()))
             .and_then(|s| std::fs::write(&path, s).map_err(|e| e.to_string()));
         if let Err(e) = w { return format!("save failed: {path}: {e}") }
-        let pr = Preset { name: name.to_string(), chain: self.chain.clone(), transpose: Some(self.transpose), resize: self.resize, breath_pct: self.breath_pct, vib: self.vib, params, model, inst: Some(self.inst) };
+        let pr = Preset { name: name.to_string(), chain: self.chain.clone(), transpose: Some(self.transpose), resize: self.resize, breath_pct: self.breath_pct, vib: self.vib, params, model, setup: String::new(), inst: Some(self.inst) };
         match (1..self.presets.len()).find(|&j| self.presets[j].name == name && self.presets[j].inst == Some(self.inst)) {
             Some(j) => { self.presets[j] = pr; self.preset = j }
             None => { self.presets.push(pr); self.preset = self.presets.len() - 1 }
@@ -2197,7 +2199,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Presets: the built-in ones (rt/presets/), then every .json in --presets DIR. A preset is a chain file that may
     // also carry "name", "transpose", and the instrument it is for: "instrument" (alto, tenor, soprano, baritone,
     // clarinet, duduk) or, in older files, "size" (the saxophone's pitch against the alto).
-    let mut presets = vec![Preset { name: "As started".to_string(), chain: chain0.clone(), transpose: None, resize: 0, breath_pct: 100, vib: 0, params: serde_json::Value::Null, model: serde_json::Value::Null, inst: None }];
+    let mut presets = vec![Preset { name: "As started".to_string(), chain: chain0.clone(), transpose: None, resize: 0, breath_pct: 100, vib: 0, params: serde_json::Value::Null, model: serde_json::Value::Null, setup: String::new(), inst: None }];
     let mut add = |t: &str, fallback: &str| -> Result<(), Box<dyn std::error::Error>> {
         let (c, v): (ChainParams, serde_json::Value) = (serde_json::from_str(t)?, serde_json::from_str(t)?);
         let inst = match v["instrument"].as_str() {
@@ -2205,7 +2207,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             None => { let size = v["size"].as_i64().unwrap_or(0) as i32; instruments.iter().position(|i| i.model.kind == Kind::Saxophone && i.model.pitch == size) }
         };
         // a preset for an instrument that is not on offer is left out
-        if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), resize: v["resize"].as_i64().unwrap_or(0).clamp(-12, 12) as i32, vib: v["vib"].as_i64().unwrap_or(0).clamp(-15, 15) as i32, breath_pct: (v["breath_gain"].as_f64().unwrap_or(1.0) * 100.0).round().clamp(50.0, 250.0) as i32, params: v["params"].clone(), model: v["model"].clone(), inst }) }
+        if inst.is_some() { presets.push(Preset { name: v["name"].as_str().unwrap_or(fallback).to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), resize: v["resize"].as_i64().unwrap_or(0).clamp(-12, 12) as i32, vib: v["vib"].as_i64().unwrap_or(0).clamp(-15, 15) as i32, breath_pct: (v["breath_gain"].as_f64().unwrap_or(1.0) * 100.0).round().clamp(50.0, 250.0) as i32, params: v["params"].clone(), model: v["model"].clone(), setup: v["setup"].as_str().unwrap_or("").to_string(), inst }) }
         Ok(())
     };
     for t in bank::PRESETS { add(t, "preset")? }

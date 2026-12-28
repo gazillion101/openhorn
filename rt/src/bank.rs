@@ -51,7 +51,7 @@ pub const NO_PLAIN: [&str; 1] = ["soprano"];
 pub const CHAIN: &str = include_str!("../chain.json");
 pub const PLAIN_LEVELS: &str = include_str!("../plain_levels.json");
 /// The built-in presets (rt/presets/), in the order they are offered.
-pub const PRESETS: [&str; 101] = [
+pub const PRESETS: [&str; 99] = [
     include_str!("../presets/01_alto_1.json"),
     include_str!("../presets/02_alto_2.json"),
     include_str!("../presets/03_alto_3.json"),
@@ -65,8 +65,6 @@ pub const PRESETS: [&str; 101] = [
     include_str!("../presets/57_alto_12.json"),
     include_str!("../presets/34_tenor_8.json"),
     include_str!("../presets/52_tenor_9.json"),
-    include_str!("../presets/58_tenor_10.json"),
-    include_str!("../presets/95_tenor_11.json"),
     include_str!("../presets/96_tenor_12.json"),
     include_str!("../presets/35_soprano_3.json"),
     include_str!("../presets/36_soprano_4.json"),
@@ -173,6 +171,16 @@ pub fn preset_model(base: &Model, pm: &serde_json::Value) -> Model {
     if let (Ok(b), Ok(c)) = (serde_json::from_value::<Vec<f64>>(pm["fine_breaths"].clone()), serde_json::from_value::<Vec<Vec<f64>>>(pm["fine_cents"].clone())) {
         if !b.is_empty() && b.len() <= 16 && c.len() == b.len() && b.iter().all(|x| x.is_finite() && (0.0..=1.0).contains(x)) && c.iter().all(|r| r.len() <= 128 && r.iter().all(|x| x.is_finite() && x.abs() <= 300.0)) { model.fine_breaths = b; model.fine_cents = c }
     }
+    model
+}
+
+/// A horn in one of its named setups (Model::setups; a preset's "setup"): the setup's own values over the horn's, both
+/// the reed and player and what a preset's "model" may set. No name, or one the horn does not have: the horn as it is.
+pub fn with_setup(base: &Model, name: &str) -> Model {
+    let Some(s) = base.setups.get(name) else { return base.clone() };
+    let mut model = preset_model(base, &s["model"]);
+    // written in the horn's own units: nothing is scaled
+    if let Some(p) = preset_params(&model.params, 0, &s["params"]) { model.params = p }
     model
 }
 
@@ -320,6 +328,8 @@ pub struct BankPreset {
     pub breath_pct: i32,
     pub params: serde_json::Value,
     pub model: serde_json::Value,
+    /// The horn's setup this preset is played on ("setup"; empty: the horn as its file has it).
+    pub setup: String,
     pub inst: usize,
 }
 
@@ -370,7 +380,7 @@ impl Bank {
                 None => { let size = v["size"].as_i64().unwrap_or(0) as i32; horns.iter().position(|i| i.model.kind == Kind::Saxophone && i.model.pitch == size) }
             };
             let Some(inst) = inst else { continue };
-            let p = BankPreset { name: v["name"].as_str().unwrap_or("preset").to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), resize: v["resize"].as_i64().unwrap_or(0).clamp(-12, 12) as i32, vib: v["vib"].as_i64().unwrap_or(0).clamp(-15, 15) as i32, breath_pct: (v["breath_gain"].as_f64().unwrap_or(1.0) * 100.0).round().clamp(50.0, 250.0) as i32, params: v["params"].clone(), model: v["model"].clone(), inst };
+            let p = BankPreset { name: v["name"].as_str().unwrap_or("preset").to_string(), chain: c, transpose: v["transpose"].as_i64().map(|t| t as i32), resize: v["resize"].as_i64().unwrap_or(0).clamp(-12, 12) as i32, vib: v["vib"].as_i64().unwrap_or(0).clamp(-15, 15) as i32, breath_pct: (v["breath_gain"].as_f64().unwrap_or(1.0) * 100.0).round().clamp(50.0, 250.0) as i32, params: v["params"].clone(), model: v["model"].clone(), setup: v["setup"].as_str().unwrap_or("").to_string(), inst };
             // a later preset with the name of an earlier one of the same horn takes its place
             match presets.iter().position(|q| q.name == p.name && q.inst == p.inst) { Some(j) => presets[j] = p, None => presets.push(p) }
         }
@@ -397,14 +407,14 @@ impl Bank {
         let (i, j) = self.voices[v.min(self.voices.len() - 1)];
         let h = &self.horns[i];
         let none = serde_json::Value::Null;
-        let (chain, pm, pp, transpose, resize, breath_pct, vib) = match j {
-            Some(j) => { let p = &self.presets[j]; (p.chain.clone(), &p.model, &p.params, p.transpose.unwrap_or(h.transpose), p.resize, p.breath_pct, p.vib) }
+        let (chain, pm, pp, setup, transpose, resize, breath_pct, vib) = match j {
+            Some(j) => { let p = &self.presets[j]; (p.chain.clone(), &p.model, &p.params, p.setup.as_str(), p.transpose.unwrap_or(h.transpose), p.resize, p.breath_pct, p.vib) }
             None => {
                 let room = self.presets.iter().find(|p| p.inst == i && p.name == "Room").map(|p| &p.chain);
-                (plain_chain(&self.chain0, h.id, h.model.kind, room), &none, &none, h.transpose, 0, 100, 0)
+                (plain_chain(&self.chain0, h.id, h.model.kind, room), &none, &none, "", h.transpose, 0, 100, 0)
             }
         };
-        let model = preset_model(&h.model, pm);
+        let model = preset_model(&with_setup(&h.model, setup), pm);
         let params = preset_params(&model.params, model.pitch, pp).unwrap_or_else(|| model.params.clone());
         let brass = matches!(model.kind, Kind::Trumpet | Kind::Trombone | Kind::Horn | Kind::Tuba);
         let coarse = if brass && model.coarse_ok(2.0) { 2.0 } else { 1.0 };

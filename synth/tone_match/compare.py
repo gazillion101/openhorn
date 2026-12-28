@@ -6,8 +6,15 @@ usage: python compare.py RECORDING REC.json MODEL.json BEST.json WORKDIR PRESET.
 import sys, json, subprocess, numpy as np, soundfile as sf
 import analyse as A, match as M, optimise as O, fit_noise as N
 def as_app(m0, p):
-    """The horn as the app builds it from a preset (gui.rs preset_params)."""
+    """The horn as the app builds it from a preset (bank.rs with_setup, preset_params, preset_model)."""
     m = json.loads(json.dumps(m0)); r = 2 ** (m0.get("pitch", 0) / 12)
+    su = (m0.get("setups") or {}).get(p.get("setup") or "")      # the horn's named setup the preset is played on (bank.rs with_setup): in the horn's own units
+    if su:
+        for k, v in (su.get("params") or {}).items():
+            if isinstance(v, dict): m["params"].setdefault(k, {}).update(v)
+            else: m["params"][k] = v
+        for k in ("out_lp_hz", "hole_nl", "note_voicing", "tune", "fine_breaths", "fine_cents"):
+            if k in (su.get("model") or {}): m[k] = su["model"][k]
     for k, v in (p.get("params") or {}).items():
         if isinstance(v, dict): m["params"].setdefault(k, {}).update(v)      # a saved preset carries every instrument's groups
         else: m["params"][k] = v / r if (k.startswith("H_") or k == "wid") else v * r if k in ("fr", "k_reed") else v

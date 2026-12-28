@@ -522,6 +522,11 @@ pub struct Model {
     pub holes: Vec<Hole>,
     #[serde(default)]
     pub vents: Vec<Vent>,
+    /// Named setups of this horn: another mouthpiece, reed and player on the same tube. Each is {"params": the reed and
+    /// player values that differ (in this horn's own units, not the alto's), "model": the values a preset's "model" may
+    /// set}. A preset takes one by name ("setup"); with none the horn is as the file has it (bank::with_setup).
+    #[serde(default)]
+    pub setups: std::collections::BTreeMap<String, serde_json::Value>,
     /// Tuning table: cents each note on the horn (49, 50, …) sounds off; the voice corrects it by resizing the horn.
     #[serde(default)]
     pub tune: Vec<f64>,
