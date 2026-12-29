@@ -51,7 +51,7 @@ pub const NO_PLAIN: [&str; 1] = ["soprano"];
 pub const CHAIN: &str = include_str!("../chain.json");
 pub const PLAIN_LEVELS: &str = include_str!("../plain_levels.json");
 /// The built-in presets (rt/presets/), in the order they are offered.
-pub const PRESETS: [&str; 104] = [
+pub const PRESETS: [&str; 106] = [
     include_str!("../presets/01_alto_1.json"),
     include_str!("../presets/02_alto_2.json"),
     include_str!("../presets/03_alto_3.json"),
@@ -66,6 +66,7 @@ pub const PRESETS: [&str; 104] = [
     include_str!("../presets/34_tenor_8.json"),
     include_str!("../presets/59_tenor_11.json"),
     include_str!("../presets/52_tenor_9.json"),
+    include_str!("../presets/98_tenor_14.json"),
     include_str!("../presets/96_tenor_12.json"),
     include_str!("../presets/35_soprano_3.json"),
     include_str!("../presets/36_soprano_4.json"),
@@ -85,6 +86,7 @@ pub const PRESETS: [&str; 104] = [
     include_str!("../presets/09_tenor_4.json"),
     include_str!("../presets/10_tenor_5.json"),
     include_str!("../presets/31_tenor_6.json"),
+    include_str!("../presets/97_tenor_13.json"),
     include_str!("../presets/32_tenor_7.json"),
     include_str!("../presets/58_tenor_10.json"),
     include_str!("../presets/13_clarinet_1.json"),
