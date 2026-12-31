@@ -16,15 +16,24 @@ jobs:
       matrix:
         include:
           - os: ubuntu-22.04
+            cpu: x86-64-v2
             lib: libopenhorn.so
             name: linux-x64
           - os: windows-latest
+            cpu: x86-64-v2
             lib: openhorn.dll
             name: windows-x64
           - os: macos-15
+            cpu: apple-m1
             lib: libopenhorn.dylib
             name: macos-arm64
     runs-on: ${{ matrix.os }}
+    env:
+      # For everyone's processor, not the build machine's. rt/.cargo/config.toml asks for the machine's own processor
+      # (right for a build one plays on that machine); here that gave a plug-in with AVX-512 instructions, which
+      # stops with "illegal instruction" on any processor without them. The engine still takes its AVX2 path where
+      # the processor has it: it looks when it starts.
+      RUSTFLAGS: -C target-cpu=${{ matrix.cpu }}
     steps:
       - uses: actions/checkout@v4
       - name: What the window needs to build (X11, OpenGL)

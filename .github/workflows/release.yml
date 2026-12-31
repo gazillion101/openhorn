@@ -1,8 +1,10 @@
 # Builds the native app for Windows (x64) and macOS (Apple silicon) when a version tag is pushed, and attaches both
 # to the GitHub release of that tag. The maintainer then signs both and replaces them on the release; the macOS zip
 # is replaced by a signed, notarized disk image, OpenHorn-macos-arm64.dmg.
+# Started by hand it builds the same and keeps both as artifacts of the run, without touching any release.
 name: release
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 permissions:
@@ -13,10 +15,18 @@ jobs:
       matrix:
         include:
           - os: windows-latest
+            cpu: x86-64-v2
             asset: OpenHorn-windows-x64.exe
           - os: macos-15
+            cpu: apple-m1
             asset: OpenHorn-macos-arm64.zip
     runs-on: ${{ matrix.os }}
+    env:
+      # For everyone's processor, not the build machine's. rt/.cargo/config.toml asks for the machine's own processor
+      # (right for a build one plays on that machine); here that gave a plug-in with AVX-512 instructions, which
+      # stops with "illegal instruction" on any processor without them. The engine still takes its AVX2 path where
+      # the processor has it: it looks when it starts.
+      RUSTFLAGS: -C target-cpu=${{ matrix.cpu }}
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -48,7 +58,12 @@ jobs:
           PLIST
           codesign --force --deep -s - OpenHorn.app
           ditto -c -k --keepParent OpenHorn.app "${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
       - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
