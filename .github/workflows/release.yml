@@ -1,5 +1,6 @@
-# Builds the native app for Windows (x64) and macOS (Apple silicon) when a version tag is pushed, and attaches both
-# to the GitHub release of that tag. The maintainer then signs both and replaces them on the release; the macOS zip
+# Builds the native app for Windows (x64), macOS (Apple silicon) and Linux (x64) when a version tag is pushed, and
+# attaches them to the GitHub release of that tag. The Linux app is built on the oldest Ubuntu the runners offer, so
+# that it starts on any system with that C library or a newer one; it is one program in a .tar.gz with a note beside it. The maintainer then signs both and replaces them on the release; the macOS zip
 # is replaced by a signed, notarized disk image, OpenHorn-macos-arm64.dmg.
 # Started by hand it builds the same and keeps both as artifacts of the run, without touching any release.
 name: release
@@ -17,6 +18,9 @@ jobs:
           - os: windows-latest
             cpu: x86-64-v2
             asset: OpenHorn-windows-x64.exe
+          - os: ubuntu-22.04
+            cpu: x86-64-v2
+            asset: OpenHorn-linux-x64.tar.gz
           - os: macos-15
             cpu: apple-m1
             asset: OpenHorn-macos-arm64.zip
@@ -29,6 +33,9 @@ jobs:
       RUSTFLAGS: -C target-cpu=${{ matrix.cpu }}
     steps:
       - uses: actions/checkout@v4
+      - name: What the app needs to build (sound and MIDI through ALSA)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Build
         working-directory: rt
         # single precision: what the app has been played and tuned with, and lighter
@@ -37,6 +44,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: cp rt/target/release/gui.exe "${{ matrix.asset }}"
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir OpenHorn-linux-x64
+          cp rt/target/release/gui OpenHorn-linux-x64/OpenHorn
+          cp packaging/linux/README.txt OpenHorn-linux-x64/README.txt
+          cp LICENSE OpenHorn-linux-x64/ 2>/dev/null || true
+          tar -czf "${{ matrix.asset }}" OpenHorn-linux-x64
       - name: Package (macOS)
         if: runner.os == 'macOS'
         run: |
